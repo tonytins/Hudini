@@ -35,11 +35,24 @@ form layout.
 ## Requirements
 
 - Swift 6.3 or later
+- macOS 15 or later on a Mac, which raylib-swift requires
 - [raylib-swift](https://github.com/tonytins/raylib-swift)
 
 Building raylib-swift requires the native development libraries for raylib's
 selected platform backend. On Linux, running a program that uses UIScript also
 requires `libxml2.so.2`, which `FoundationXML` links at runtime.
+
+### The main actor
+
+raylib draws and reads input on the thread that opened its window, so raylib-swift
+puts its functions on the main actor, and Hudini does the same with everything that
+draws or reads input: windows, the window manager, views, controls, panels, and the
+theme's drawing and measuring methods. Use them from the main actor. The simplest way
+is to make it your game target's default, as in the example below.
+
+The rest isn't tied to a thread. `UIScript`, its `.uis` reader, and `Appearance` are
+`Sendable` values that can be read on a background task, and so is `InterfaceTheme`
+itself, which can be built and passed anywhere and only draws on the main actor.
 
 ## Installation
 
@@ -49,6 +62,7 @@ the target that uses the library:
 ```swift
 let package = Package(
     name: "Game",
+    platforms: [.macOS(.v15)],
     dependencies: [
         .package(url: "https://github.com/tonytins/Hudini.git", branch: "main"),
         .package(url: "https://github.com/tonytins/raylib-swift", branch: "main"),
@@ -59,7 +73,9 @@ let package = Package(
             dependencies: [
                 .product(name: "Hudini", package: "hudini"),
                 .product(name: "Raylib", package: "raylib-swift"),
-            ]
+            ],
+            // Puts the game's code on the main actor, where raylib and Hudini draw.
+            swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
     ]
 )
@@ -327,9 +343,9 @@ came from.
 
 ## Supported Versions
 
-| Hudini | Minimum Swift version |
-| --- | --- |
-| Current | 6.3 |
+| Hudini | Minimum Swift version | Minimum macOS version |
+| --- | --- | --- |
+| Current | 6.3 | 15 |
 
 ## License
 

@@ -39,6 +39,12 @@ with no code of the demo's.
   different resolved version match the Swift interface.
 - Keep interface state updates separate from drawing where practical, and
   preserve existing behavior when changing public components.
+- Mark types that draw or read input `@MainActor`, as raylib-swift does with
+  raylib's functions. Leave the UIScript, `.uis`, and `Appearance` model
+  nonisolated so documents can be read off the main actor, and keep
+  `InterfaceTheme` `Sendable` with only its drawing and measuring methods on the
+  main actor. The test targets and the demo use main-actor default isolation;
+  the library doesn't, so its isolation shows on each declaration.
 - Add or update focused tests and the demo when a behavior change affects how
   callers use a component.
 
