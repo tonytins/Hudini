@@ -15,7 +15,6 @@ enum DemoChoice: String, CaseIterable {
 /// Shows the opening menu until the player picks a demo, and returns it, or `nil` to quit.
 ///
 /// With a `screenshot` path, it draws a few frames, saves the screen there, and returns `nil`.
-@MainActor
 func showMenu(theme: InterfaceTheme, screenshot: String?) -> DemoChoice? {
     SetWindowTitle("Hudini Demos")
     let script = loadUIScript(named: "menu")
@@ -60,12 +59,10 @@ func showMenu(theme: InterfaceTheme, screenshot: String?) -> DemoChoice? {
 }
 
 /// Whether a `--screenshot` failed to save, so the demo can exit with an error.
-@MainActor
 var screenshotFailed = false
 
 /// Saves the screen as an image for the demos' `--screenshot`, noting a failure in
 /// `screenshotFailed`.
-@MainActor
 func saveScreenshot(to path: String) {
     let image = LoadImageFromScreen()
     defer {

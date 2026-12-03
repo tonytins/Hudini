@@ -48,8 +48,8 @@ final class WindowPlacement {
     }
 
     private static func keep(_ position: Vector2, _ size: Vector2) -> Vector2 {
-        let right = max(0.0, Float(Int(GetScreenWidth())) - size.x)
-        let bottom = max(0.0, Float(Int(GetScreenHeight())) - size.y)
+        let right = max(0.0, Float(GetScreenWidth()) - size.x)
+        let bottom = max(0.0, Float(GetScreenHeight()) - size.y)
         return Vector2(
             x: min(max(position.x, 0.0), right),
             y: min(max(position.y, 0.0), bottom)

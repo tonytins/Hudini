@@ -132,10 +132,10 @@ func standLotBounds(groundBottom height: Int) -> Rectangle {
 func makePlaceholderTexture(for resource: UIScript.ImageResource) -> Texture2D {
     let path = resource.path ?? ""
     if path.hasPrefix("scroll/") {
-        return makeScrollBarPlaceholder(path: path, stateCount: Int(resource.stateCount))
+        return makeScrollBarPlaceholder(path: path, stateCount: resource.stateCount)
     }
     if resource.stateCount >= 4 {
-        return makeButtonPlaceholder(path: path, stateCount: Int(resource.stateCount))
+        return makeButtonPlaceholder(path: path, stateCount: resource.stateCount)
     }
     let (width, height) = placeholderSize(forPath: path)
     var image = GenImageColor(width, height, placeholderColor(forPath: path))
@@ -165,8 +165,8 @@ func makeScrollBarPlaceholder(path: String, stateCount: Int) -> Texture2D {
         ]
         var image = GenImageColor(width * max(stateCount, 1), height, states[0])
         defer { UnloadImage(image) }
-        for slice in 0..<Int(max(stateCount, 1)) {
-            let x = Int(slice) * width
+        for slice in 0..<max(stateCount, 1) {
+            let x = slice * width
             ImageDrawRectangle(&image, x, 0, width, height, states[min(slice, states.count - 1)])
             ImageDrawRectangleLines(&image, Rectangle(x: Float(x), y: 0, width: Float(width), height: Float(height)), 1, edge)
             let triangleInk = slice == 3 ? Color(r: 110, g: 110, b: 110, a: 255) : ink
@@ -213,7 +213,7 @@ func makeButtonPlaceholder(path: String, stateCount: Int) -> Texture2D {
     var image = GenImageColor(sliceSize * stateCount, sliceSize, placeholderColor(forPath: "bar"))
     defer { UnloadImage(image) }
     for (slice, color) in placeholderStateColors(forPath: path).enumerated() {
-        let x = Int(slice) * sliceSize
+        let x = slice * sliceSize
         if path.contains("debugSpeedArrow") {
             // A right-pointing triangle, drawn a column at a time.
             for column in 0..<sliceSize {
@@ -324,7 +324,6 @@ let peopleMarginY: Float = 11
 let lastPeoplePage = (residents.count - 1) / peoplePerPage
 var peoplePage = 0
 
-@MainActor
 func drawNeeds(in bounds: Rectangle) {
     let columnWidth = bounds.width / 2
     let rowHeight = bounds.height / 4
@@ -340,7 +339,6 @@ func drawNeeds(in bounds: Rectangle) {
     }
 }
 
-@MainActor
 func drawPeople(in bounds: Rectangle) {
     let first = peoplePage * peoplePerPage
     let onPage = residents[first..<min(first + peoplePerPage, residents.count)]
@@ -435,7 +433,6 @@ let demoText = UIText(directory: textDirectory)
 
 /// Returns the text a document's string refers to, or `nil` so the view reports it as missing.
 /// The table ID is the number at the end of the string's table, such as `DemoText:6`.
-@MainActor
 func demoString(_ resource: UIScript.StringResource) -> String? {
     guard let id = resource.table.split(separator: ":").last.flatMap({ Int($0) }) else {
         return nil
@@ -466,7 +463,6 @@ if isGlossy {
 SetConfigFlags(windowFlags)
 InitWindow(1024, 768, "Hudini Demos")
 // The host owns the fonts: they load after InitWindow and unload before CloseWindow.
-@MainActor
 func loadFont(at path: String) -> Font {
     let font = LoadFontEx(path, 32, nil, 0)
     guard IsFontValid(font) else {
@@ -486,7 +482,6 @@ let accents = [
 ]
 var accentIndex = 0
 
-@MainActor
 func makeTheme(accent: Color) -> InterfaceTheme {
     InterfaceTheme(
         accent: accent,
@@ -503,7 +498,6 @@ SetExitKey(.null)
 SetTargetFPS(60)
 
 /// Unloads the fonts and closes the window, for a run that ends before the Sims demo starts.
-@MainActor
 func finishWithoutSimsDemo() -> Never {
     for font in [font, monospaceFont].compactMap({ $0 }) {
         UnloadFont(font)
@@ -529,7 +523,6 @@ SetWindowTitle("Hudini Demo - The Sims Online Style")
 // The fonts appearance.xml names, by the file and size it gives, so each loads once however many
 // windows and themes use it. Paths are relative to the demo's resources.
 var appearanceFonts: [UIScript.FontResource: Font] = [:]
-@MainActor
 func loadAppearanceFont(_ resource: UIScript.FontResource) -> Font? {
     if let font = appearanceFonts[resource] {
         return font
@@ -539,7 +532,7 @@ func loadAppearanceFont(_ resource: UIScript.FontResource) -> Font? {
         log("appearance.xml names the font '\(resource.path)', which the demo doesn't have")
         return nil
     }
-    var font = LoadFontEx(url.path, Int(resource.size), nil, 0)
+    var font = LoadFontEx(url.path, resource.size, nil, 0)
     guard IsFontValid(font) else {
         log("Couldn't load the font at '\(url.path)'")
         return nil
@@ -553,14 +546,12 @@ func loadAppearanceFont(_ resource: UIScript.FontResource) -> Font? {
 }
 
 /// The demo's theme with the Sims appearance's fonts: Comic Neue in place of the default font.
-@MainActor
 func makeSimsTheme(accent: Color) -> InterfaceTheme {
     makeTheme(accent: accent).withFonts(from: appearance, loadFont: loadAppearanceFont)
 }
 theme = makeSimsTheme(accent: accents[accentIndex])
 
 var placeholderTextures: [Texture2D] = []
-@MainActor
 func makeView(_ script: UIScript) -> UIView {
     let view = UIView(
         script: script,
@@ -638,7 +629,6 @@ enum Mode: Int, CaseIterable {
 
 var mode = Mode.live
 
-@MainActor
 func showMode(_ newMode: Mode) {
     guard newMode != mode else {
         return
@@ -662,7 +652,6 @@ let panelControlsWithoutStand = [
     "dividerImage", "statusBarTimerEntry", "statusBarMessageWindow"
 ]
 
-@MainActor
 func placeStand(_ placement: StandPlacement) {
     standPlacement = placement
     let isInPanel = placement == .inPanel
@@ -684,7 +673,6 @@ let standCapacity: Float = 10
 var standCups = standCapacity
 var standEarnings: Float = 0
 
-@MainActor
 func showStand() {
     let price = stand.value(named: "PriceSlider") ?? 1
     stand.setText(String(format: "$%.2f", price), named: "PriceValue")
@@ -703,7 +691,6 @@ for (name, score) in [("garden", 72), ("kitchen", 45), ("livingRoom", 88), ("bed
     stats.setValue(score, named: name)
 }
 
-@MainActor
 func showVolume(_ value: Float, of slider: String) {
     options.setText("\(Int(value + 0.5))%", named: "\(slider)Value")
 }
@@ -713,7 +700,6 @@ for (name, volume) in [("music", 60), ("sound", 80)] as [(String, Float)] {
     showVolume(volume, of: name)
 }
 
-@MainActor
 func showPeoplePage(_ page: Int) {
     peoplePage = min(max(page, 0), lastPeoplePage)
     panel.setDisabled(peoplePage == 0, named: "previousPage")
@@ -756,7 +742,6 @@ let errorRevealSeconds: Double = 3
 var barReveal: Float = 1
 var barHeldOpenUntil: Double = 0
 
-@MainActor
 func showSpeed(_ index: Int) {
     speedIndex = index
     for (button, name) in barSpeedButtons.enumerated() {
@@ -764,14 +749,12 @@ func showSpeed(_ index: Int) {
     }
 }
 
-@MainActor
 func showErrorCount() {
     let count = simulatedErrors.count
     bar.setHidden(count == 0, named: "ErrorCount")
     bar.setText("\(count) \(count == 1 ? "Error" : "Errors")", named: "ErrorCount")
 }
 
-@MainActor
 func reportSimulatedError(_ message: String) {
     simulatedErrors.append(message)
     showErrorCount()
@@ -806,14 +789,12 @@ lotChoices.items = allLots
 var isMoveLotOpen = false
 
 /// Shows the lots whose names hold `search`, ignoring case, or every lot for an empty search.
-@MainActor
 func findLots(_ search: String) {
     lotChoices.items = search.isEmpty ? allLots : allLots.filter { $0.localizedCaseInsensitiveContains(search) }
     lotChoices.selectedIndex = nil
     moveLot.setDisabled(true, named: "moveConfirm")
 }
 
-@MainActor
 func openMoveLot() {
     chat.clearFocus()
     stand.clearFocus()
@@ -826,14 +807,12 @@ func openMoveLot() {
     isMoveLotOpen = true
 }
 
-@MainActor
 func closeMoveLot() {
     moveLot.clearFocus()
     isMoveLotOpen = false
 }
 
 // The demo takes any key. A real host would check it.
-@MainActor
 func confirmMoveLot() {
     guard let selected = lotChoices.selectedIndex else {
         return
@@ -847,7 +826,6 @@ standWindow.toolbarItems = ["Dock"]
 
 /// Gives every window, panel, and view the next accent. Nothing is rebuilt, so text, focus, and
 /// where the player moved each window all stay.
-@MainActor
 func showNextAccent() {
     accentIndex = (accentIndex + 1) % accents.count
     theme = makeSimsTheme(accent: accents[accentIndex])

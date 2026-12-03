@@ -28,7 +28,6 @@ import Hudini
 import Raylib
 
 /// Loads one of the city demo's documents from `Resources/city`.
-@MainActor
 func loadCityScript(named name: String) -> UIScript {
     do {
         guard let url = Bundle.module.url(forResource: name, withExtension: "uix", subdirectory: "city") else {
@@ -126,7 +125,6 @@ enum Tool: String, CaseIterable {
 
 /// A small city: its map, money, people, and calendar. The model is only meant to make the
 /// interface move, not to be a fair city simulation.
-@MainActor
 final class City {
     static let width = 64
     static let height = 45
@@ -258,7 +256,6 @@ final class City {
 // MARK: - Windows
 
 /// Closes or minimizes a window that asks, the way most of the city's windows want.
-@MainActor
 func handleCloseAndMinimize(_ event: WindowFrame.Event, of frame: WindowFrame, in windows: WindowManager) {
     switch event {
     case .closeRequested:
@@ -272,7 +269,6 @@ func handleCloseAndMinimize(_ event: WindowFrame.Event, of frame: WindowFrame, i
 
 /// A yes-or-no question in a modal window that dims what's behind it. One window serves every
 /// question: whoever asks passes what to do with the answer.
-@MainActor
 final class ConfirmWindow {
     let frame: WindowFrame
     private let view: UIView
@@ -310,7 +306,6 @@ final class ConfirmWindow {
 }
 
 /// The budget: taxes and funding, in a modal window that pauses the city.
-@MainActor
 final class BudgetWindow {
     let frame: WindowFrame
     private let view: UIView
@@ -374,7 +369,6 @@ final class BudgetWindow {
 }
 
 /// Demand for each zone, in a window that stays open and minimizes.
-@MainActor
 final class DemandWindow {
     let frame: WindowFrame
     private let view: UIView
@@ -433,7 +427,6 @@ final class DemandWindow {
 
 /// How to play, in a read-only text area that scrolls. The window resizes by its grip, and the
 /// area follows its edges.
-@MainActor
 final class HelpWindow {
     let frame: WindowFrame
 
@@ -473,7 +466,6 @@ final class HelpWindow {
 /// The city's name, edited in its title, with tabs for its figures, its ordinances, and its
 /// neighbours, as CityLimits' city panel has. The document's tabs switch themselves, so the panel
 /// only fills in figures and toggles ordinances.
-@MainActor
 final class CityPanelWindow {
     /// Each ordinance's button and what it costs a year.
     private static let ordinances = [
@@ -554,7 +546,6 @@ enum CityDemoEnding {
 }
 
 /// The city demo's HUD, windows, and loop.
-@MainActor
 final class CityDemo {
     private static let tileSize: Float = 16
     private static let iconSize = Vector2(x: 110, y: 22)

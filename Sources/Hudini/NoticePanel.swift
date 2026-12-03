@@ -39,7 +39,7 @@ public final class NoticePanel {
         let size = Vector2(x: Float(Self.width), y: Float(height))
         return frame.place(
             size: size,
-            at: Vector2(x: (Float(Int(GetScreenWidth())) - size.x) / 2, y: (Float(Int(GetScreenHeight())) - size.y) / 2)
+            at: Vector2(x: (Float(GetScreenWidth()) - size.x) / 2, y: (Float(GetScreenHeight()) - size.y) / 2)
         )
     }
 

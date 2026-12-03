@@ -51,8 +51,8 @@ public final class ConfirmPanel {
         frame.place(
             size: Vector2(x: Float(Self.width), y: Float(height)),
             at: Vector2(
-                x: Float((Int(GetScreenWidth()) - Self.width) / 2),
-                y: Float((Int(GetScreenHeight()) - height) / 2)
+                x: Float((GetScreenWidth() - Self.width) / 2),
+                y: Float((GetScreenHeight() - height) / 2)
             )
         )
     }
@@ -104,7 +104,7 @@ public final class ConfirmPanel {
         guard isOpen else {
             return
         }
-        DrawRectangle(0, 0, Int(GetScreenWidth()), Int(GetScreenHeight()), theme.overlay)
+        DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), theme.overlay)
         let bounds = bounds
         frame.draw(in: bounds)
         var y = Int(clamping: bounds.y) + WindowFrame.titleHeight + 12
