@@ -17,9 +17,9 @@ private func view(_ body: String) throws -> UIView {
 }
 
 // A 102-wide track leaves the 10-pixel thumb 90 pixels to travel inside its border.
-private let taxes = "<Slider name='taxes' x='0' y='0' width='102' height='10' minValue='0' maxValue='20' step='1'/>"
-private let volume = "<Slider name='volume' x='0' y='20' width='102' height='10' minValue='0' maxValue='100'/>"
-private let upright = "<Slider name='upright' x='200' y='0' width='10' height='102'/>"
+nonisolated private let taxes = "<Slider name='taxes' x='0' y='0' width='102' height='10' minValue='0' maxValue='20' step='1'/>"
+nonisolated private let volume = "<Slider name='volume' x='0' y='20' width='102' height='10' minValue='0' maxValue='100'/>"
+nonisolated private let upright = "<Slider name='upright' x='200' y='0' width='10' height='102'/>"
 
 @Test func aStepReadsOnlyOnASliderWithinItsRange() throws {
     let script = try UIScript(data: Data("<UIScript version='1'><Window width='9' height='9'/>\(taxes)</UIScript>".utf8))

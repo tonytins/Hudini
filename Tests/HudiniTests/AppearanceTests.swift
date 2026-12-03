@@ -55,7 +55,7 @@ private func appearance(_ body: String, root: String = "<Appearance version='1'>
 // MARK: Packed scroll bar art
 
 // The Sims Online's gizmo scroll bar, by the asset IDs about 30 of its windows define.
-private let gizmo = """
+nonisolated private let gizmo = """
     <Image name='scrollUp' assetID='0x0000031200000001' stateCount='4'/>
     <Image name='scrollDown' assetID='0x0000031100000001' stateCount='4'/>
     <Image name='scrollBar' assetID='0x0000031000000001'/>
@@ -331,7 +331,7 @@ func anAppearanceHoldsOnlyImagesStylesAndAScrollBar(body: String, element: Strin
 
 // MARK: Inheriting
 
-private let shared = """
+nonisolated private let shared = """
     <Appearance version='1'>
       <Image name='scrollThumb' path='shared/thumb.png'/>
       <Image name='scrollUp' path='shared/up.png' stateCount='4'/>
@@ -445,7 +445,7 @@ private func sharedAppearance() throws -> Appearance {
 
 // MARK: Resolving fonts
 
-private let fontAppearance = """
+nonisolated private let fontAppearance = """
     <Appearance version='1'>
       <Font name='text' path='fonts/text.ttf' size='32'/>
       <Font name='code' path='fonts/code.ttf' size='24'/>
@@ -458,7 +458,7 @@ private let fontAppearance = """
     """
 
 // A stand-in for a loaded font, told apart by its base size. A texture ID of 0 means it failed.
-private func fakeFont(_ baseSize: Int32, loaded: Bool = true) -> Font {
+private func fakeFont(_ baseSize: Int, loaded: Bool = true) -> Font {
     var font = Font()
     font.baseSize = baseSize
     font.texture.id = loaded ? 1 : 0
@@ -476,7 +476,7 @@ private final class FontLoader {
 
     func load(_ resource: UIScript.FontResource) -> Font? {
         requested.append(resource)
-        return failing.contains(resource.path) ? nil : fakeFont(Int32(resource.size))
+        return failing.contains(resource.path) ? nil : fakeFont(resource.size)
     }
 }
 

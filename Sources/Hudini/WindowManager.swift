@@ -22,6 +22,7 @@ import Raylib
 ///
 /// HUD panels that never stack, such as a control panel along the screen's edge, stay outside the
 /// manager: draw them first, and use `contains(_:)` with their own check to keep clicks off the game.
+@MainActor
 public final class WindowManager {
     /// Something one of the windows reported.
     public struct Event: Equatable {

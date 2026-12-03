@@ -83,6 +83,7 @@ public enum IconToolbar {
     /// Draws the toolbar and each icon. The host game provides icons and owns selection state.
     ///
     /// Set `showsBackground` to `false` when placing the buttons on a shared HUD surface.
+    @MainActor
     public static func draw(
         itemCount: Int,
         selectedIndex: Int?,

@@ -16,6 +16,7 @@ import Raylib
 ///
 /// Either way, close and minimize are requests: the frame never hides itself, and the host
 /// decides what happens.
+@MainActor
 public final class WindowFrame {
     /// How tall the title bar is.
     public static let titleHeight: Int = 30
@@ -635,7 +636,7 @@ public final class WindowFrame {
         DrawLine(edge, Int(clamping: strip.y), edge, Int(clamping: strip.y + strip.height), theme.border)
         theme.outlineRectangle(bounds, theme.border)
         let mouse = GetMousePosition()
-        BeginScissorMode(Int32(clamping: Int(strip.x)), Int32(clamping: Int(strip.y)), Int32(clamping: Int(strip.width)), Int32(clamping: Int(strip.height)))
+        BeginScissorMode(Int(clamping: strip.x), Int(clamping: strip.y), Int(clamping: strip.width), Int(clamping: strip.height))
         defer { EndScissorMode() }
         for (index, pane) in panes.enumerated() {
             guard let row = sidebarRowBounds(in: bounds, index), row.y + row.height <= strip.y + strip.height else {

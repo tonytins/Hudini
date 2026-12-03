@@ -4,6 +4,7 @@ import Raylib
 /// Wraps text into lines that fit a measured pixel width.
 public enum TextWrapper {
     /// Returns lines measured with raylib's default font at the given size.
+    @MainActor
     public static func lines(for text: String, fontSize: Int, maximumWidth: Int) -> [String] {
         lines(for: text, maximumWidth: maximumWidth) { MeasureText($0, fontSize) }
     }

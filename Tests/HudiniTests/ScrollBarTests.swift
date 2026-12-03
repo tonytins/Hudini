@@ -8,7 +8,7 @@ import Raylib
 import Testing
 
 // Headless, the 100-tall viewport shows five lines, so twenty items scroll fifteen.
-private let listBounds = Rectangle(x: 500, y: 500, width: 200, height: 100)
+nonisolated private let listBounds = Rectangle(x: 500, y: 500, width: 200, height: 100)
 
 private func overflowingList(itemCount: Int = 20, isSelectable: Bool = false) -> TextList {
     let list = TextList(items: (0..<itemCount).map { "Item \($0)" }, isSelectable: isSelectable)
@@ -29,8 +29,8 @@ private func release(_ list: TextList) {
     _ = list.updateScrollBar(in: listBounds, pointer: .zero, isPressed: false, isDown: false, time: 0)
 }
 
-private let upArrow = Vector2(x: 690, y: 505)
-private let downArrow = Vector2(x: 690, y: 595)
+nonisolated private let upArrow = Vector2(x: 690, y: 505)
+nonisolated private let downArrow = Vector2(x: 690, y: 595)
 
 @Test func aListThatFitsHasNoScrollBar() {
     let list = overflowingList(itemCount: 5)
@@ -239,14 +239,14 @@ private let downArrow = Vector2(x: 690, y: 595)
 
 // MARK: Packed art (docs/design/2026-11-26-packed-scroll-bar.md)
 
-private func texture(_ width: Int32, _ height: Int32) -> Texture2D {
+private func texture(_ width: Int, _ height: Int) -> Texture2D {
     var texture = Texture2D()
     texture.width = width
     texture.height = height
     return texture
 }
 
-private func art(_ width: Int32, _ height: Int32, states: Int = 1) -> ScrollBar.Art.Image {
+private func art(_ width: Int, _ height: Int, states: Int = 1) -> ScrollBar.Art.Image {
     ScrollBar.Art.Image(
         texture: texture(width, height),
         resource: UIScript.ImageResource(path: "art.png", assetID: nil, stateCount: states)
@@ -266,7 +266,7 @@ private func gizmo(slider: Bool = true, arrows: Bool = true) -> ScrollBar {
     return bar
 }
 
-private let packedBounds = Rectangle(x: 0, y: 0, width: 200, height: 200)
+nonisolated private let packedBounds = Rectangle(x: 0, y: 0, width: 200, height: 200)
 
 @Test func aPackedBarIsAsWideAsItsWidestPart() {
     #expect(gizmo().width == 21)

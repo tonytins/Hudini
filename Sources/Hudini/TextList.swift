@@ -8,6 +8,7 @@ import Raylib
 ///
 /// Once its lines don't all fit, the list draws a classic scroll bar down its right edge, taking
 /// 15 pixels from its text: arrows scroll a line, the track a page, and the thumb drags.
+@MainActor
 public final class TextList {
     private static let padding: Int = 6
     private static let lineGap: Int = 2

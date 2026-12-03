@@ -6,8 +6,8 @@ import Foundation
 import Raylib
 import Testing
 
-private let box = "x='0' y='0' width='100' height='60'"
-private let cells = "itemWidth='28' itemHeight='24'"
+nonisolated private let box = "x='0' y='0' width='100' height='60'"
+nonisolated private let cells = "itemWidth='28' itemHeight='24'"
 
 private func script(_ body: String, appearance: Appearance? = nil) throws -> UIScript {
     try UIScript(
@@ -214,7 +214,7 @@ func aGridRefusesValuesItCantUse(attributes: String, attribute: String, value: S
 
 // Cells 28 by 24 with the default spacing, and titles under them in the body size, 14: five
 // columns of 36 pixels and rows of 50 fit a 200 by 100 grid.
-private let viewBody = """
+nonisolated private let viewBody = """
 <String name='tealName' table='1' index='1'/>
 <String name='tealTip' table='1' index='2'/>
 <String name='gridTip' table='1' index='3'/>

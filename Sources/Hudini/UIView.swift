@@ -14,6 +14,7 @@ public typealias UIScriptView = UIView
 /// Create it once and keep it. The host draws any window frame or background
 /// behind the view, and it can place one view inside another by drawing it at a
 /// region's corner, or in a `WindowFrame`, without the document changing.
+@MainActor
 public final class UIView {
     private static let defaultMaximumLength = 256
     private static let defaultTextAreaMaximumLength = 65_536
@@ -1272,6 +1273,7 @@ public final class UIView {
 }
 
 /// A control a document styles, which its view restyles when the theme changes.
+@MainActor
 protocol StyledTextControl: AnyObject {
     var theme: InterfaceTheme { get set }
     func applyStyle(fontSize: Int?, textColor: Color?, backgroundColor: Color?, borderColor: Color?)

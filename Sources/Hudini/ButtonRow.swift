@@ -2,6 +2,7 @@ import Foundation
 import Raylib
 
 /// Draws and hit-tests a row of buttons aligned to a bottom-right corner.
+@MainActor
 public enum ButtonRow {
     private static let height: Int = 30
 

@@ -6,13 +6,13 @@ import Foundation
 import Raylib
 import Testing
 
-private let box = "x='0' y='0' width='10' height='10'"
+nonisolated private let box = "x='0' y='0' width='10' height='10'"
 
 private func script(_ body: String) throws -> UIScript {
     try UIScript(data: Data("<UIScript>\n<Window width='100' height='80'/>\n\(body)\n</UIScript>".utf8))
 }
 
-private let tabbed = """
+nonisolated private let tabbed = """
 <Image name='logo' path='logo.png'/>
 <ToolbarItem name='cityTab' title='City' tab='city'/>
 <ToolbarItem name='refresh' title='Refresh'/>
@@ -27,7 +27,7 @@ private let tabbed = """
 </Tab>
 """
 
-private let paned = """
+nonisolated private let paned = """
 <Sidebar name='places' width='120'/>
 <Pane name='general' title='General'>
   <TextField name='name' \(box)/>
@@ -350,7 +350,7 @@ private let paned = """
 // MARK: A sidebar in a frame
 
 // The document's window is 100 by 80, and the sidebar 120 wide.
-private let sidebarFrameBounds = Rectangle(x: 0, y: 0, width: 220, height: 110)
+nonisolated private let sidebarFrameBounds = Rectangle(x: 0, y: 0, width: 220, height: 110)
 
 private func rowCenter(_ frame: WindowFrame, _ index: Int) throws -> Vector2 {
     let row = try #require(frame.sidebarRowBounds(in: sidebarFrameBounds, index))

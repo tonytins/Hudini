@@ -12,6 +12,7 @@ import Raylib
 ///
 /// An area can remember its bounds through `place(in:)`, for example from a `FormLayout`, or
 /// receive them on each `update(in:)` and `draw(in:)`.
+@MainActor
 public final class TextArea: FormLayoutControl {
     private static let padding: Int = 6
     private static let lineGap: Int = 4
@@ -245,10 +246,8 @@ public final class TextArea: FormLayoutControl {
     /// Takes this frame's typing regardless of focus and reports whether the text changed.
     func takeTyping() -> Bool {
         let before = _text
-        var key = Int(GetCharPressed())
-        while key != 0 {
-            add(Character(codePoint: key))
-            key = Int(GetCharPressed())
+        while let character = GetCharPressed() {
+            add(Character(character))
         }
         for enter in [KeyboardKey.enter, KeyboardKey.kpEnter]
         where IsKeyPressed(enter) || IsKeyPressedRepeat(enter) {

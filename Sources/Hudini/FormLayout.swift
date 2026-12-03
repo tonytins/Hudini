@@ -1,6 +1,7 @@
 import Raylib
 
 /// A control that can be positioned by a `FormLayout`.
+@MainActor
 public protocol FormLayoutControl: AnyObject {
     /// The control's default height in a form.
     var formHeight: Float { get }
@@ -13,6 +14,7 @@ public protocol FormLayoutControl: AnyObject {
 }
 
 /// Calculates label and control positions for a vertically stacked form.
+@MainActor
 public final class FormLayout {
 
     private let descriptions: [Field]
@@ -35,6 +37,7 @@ public final class FormLayout {
     private var lastBounds: Rectangle?
 
     /// A labeled control's height in the form.
+    @MainActor
     public struct Field {
         public let label: String
         public let control: any FormLayoutControl

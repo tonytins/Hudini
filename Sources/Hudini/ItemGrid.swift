@@ -8,6 +8,7 @@ import Raylib
 /// scrolls by rows. A click chooses an item, ringed in the theme's accent, and a second click on it
 /// soon after makes a double-click, as a list's does. The grid draws nothing behind its items, so
 /// it sits on whatever is under it.
+@MainActor
 public final class ItemGrid {
     /// How far the ring around a chosen item sits outside its cell, which is also the room kept
     /// around the cells inside the grid's bounds.

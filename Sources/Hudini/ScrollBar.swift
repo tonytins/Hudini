@@ -11,6 +11,7 @@ import Raylib
 /// size (`docs/design/2026-11-26-packed-scroll-bar.md`). An arrow scrolls a line and
 /// the track a page, both repeating while held, and the thumb drags. A press on the bar belongs to
 /// the bar alone, so it never selects a row or moves focus.
+@MainActor
 struct ScrollBar {
     /// The classic bar's width, and how tall its arrows are: Aqua's 15 pixels.
     static let defaultWidth: Float = Appearance.defaultScrollBarWidth
@@ -43,6 +44,7 @@ struct ScrollBar {
     }
 
     /// The images a bar draws with, from an appearance. A part left out is drawn from the theme.
+    @MainActor
     struct Art {
         /// A loaded image and how it's sliced.
         struct Image {

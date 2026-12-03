@@ -6,8 +6,8 @@ import Foundation
 import Raylib
 import Testing
 
-private let bounds = Rectangle(x: 500, y: 500, width: 200, height: 100)
-private let cellSize = Vector2(x: 28, y: 24)
+nonisolated private let bounds = Rectangle(x: 500, y: 500, width: 200, height: 100)
+nonisolated private let cellSize = Vector2(x: 28, y: 24)
 
 private func grid(itemCount: Int, titles: UIScript.Grid.Titles = .below) -> ItemGrid {
     ItemGrid(

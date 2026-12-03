@@ -7,6 +7,7 @@ import Raylib
 ///
 /// A field can remember its bounds through `place(in:)`, for example from a `FormLayout`, or
 /// receive them on each `update(in:)` and `draw(in:)`.
+@MainActor
 public final class TextField: FormLayoutControl {
     private static let padding: Int = 6
 
@@ -193,10 +194,8 @@ public final class TextField: FormLayoutControl {
     /// Takes this frame's typing regardless of focus and reports whether the text changed.
     func takeTyping() -> Bool {
         let length = _text.count
-        var key = Int(GetCharPressed())
-        while key != 0 {
-            add(Character(codePoint: key))
-            key = Int(GetCharPressed())
+        while let character = GetCharPressed() {
+            add(Character(character))
         }
         if (IsKeyPressed(KeyboardKey.backspace) || IsKeyPressedRepeat(KeyboardKey.backspace)), _text.count > 0 {
             _text.removeLast()

@@ -2,6 +2,7 @@ import Foundation
 import Raylib
 
 /// A movable modal that asks the user to confirm or cancel an action.
+@MainActor
 public final class ConfirmPanel {
     private static let padding: Int = 16
 

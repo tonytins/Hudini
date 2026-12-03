@@ -2,6 +2,7 @@ import Foundation
 import Raylib
 
 /// A movable notice with a title, message, and dismiss button.
+@MainActor
 public final class NoticePanel {
     private static let padding: Int = 12
 

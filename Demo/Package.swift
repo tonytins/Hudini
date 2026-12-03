@@ -8,6 +8,7 @@ import PackageDescription
 
 let package = Package(
     name: "HudiniDemo",
+    platforms: [.macOS(.v15)],
     dependencies: [
         // The name keeps the product reference below working whatever the checkout's folder is called.
         .package(name: "Hudini", path: ".."),
@@ -35,7 +36,8 @@ let package = Package(
                 .copy("Resources/optionspanel.uix"),
                 .copy("Resources/statspanel.uix"),
                 .copy("Resources/uitext")
-            ]
+            ],
+            swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
         // Checks of the demo's own content, such as its text, which don't need a window.
         .testTarget(
@@ -43,7 +45,8 @@ let package = Package(
             dependencies: [
                 .product(name: "Hudini", package: "Hudini"),
                 .product(name: "SwiftCST", package: "swift-cst"),
-            ]
+            ],
+            swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
     ],
     swiftLanguageModes: [.v6]

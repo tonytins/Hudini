@@ -116,7 +116,7 @@ private func demoResource(_ name: String) -> URL {
         .standardizedFileURL
 }
 
-private let tenByTen = "x='0' y='0' width='10' height='10'"
+nonisolated private let tenByTen = "x='0' y='0' width='10' height='10'"
 
 private func document(_ body: String, root: String = "") -> Data {
     Data("<UIScript \(root)><Window width='100' height='80'/>\(body)</UIScript>".utf8)
@@ -126,7 +126,7 @@ private func script(_ body: String, root: String = "") throws -> UIScript {
     try UIScript(data: document(body, root: root))
 }
 
-private func stubTexture(width: Int32, height: Int32) -> Texture2D {
+private func stubTexture(width: Int, height: Int) -> Texture2D {
     var texture = Texture2D()
     texture.width = width
     texture.height = height
@@ -908,7 +908,7 @@ private func row(_ row: Int, of bounds: Rectangle) -> Vector2 {
     }
 }
 
-private let lotList = "<List name='lots' x='0' y='0' width='100' height='60' selectable='true'/>"
+nonisolated private let lotList = "<List name='lots' x='0' y='0' width='100' height='60' selectable='true'/>"
 
 @Test func viewReportsSelectionOnTheListUnderThePointer() throws {
     let view = UIView(script: try script(lotList))
@@ -1719,7 +1719,7 @@ func uisRejectsBrokenSyntax(text: String) {
 }
 
 // The real files are not in the repository, so this runs only where they exist locally.
-private let localUIScripts: URL = URL(fileURLWithPath: #filePath)
+nonisolated private let localUIScripts: URL = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent()
     .appendingPathComponent("../../stash.local/uiscripts")
     .standardizedFileURL
@@ -1836,7 +1836,7 @@ func uisReadsEveryLocalFile() throws {
 
 // MARK: Leopard view features
 
-private let sliders = """
+nonisolated private let sliders = """
 <Slider name='across' x='0' y='0' width='102' height='10' minValue='10' maxValue='20'/>
 <Slider name='down' x='200' y='0' width='10' height='102'/>
 <Slider name='forced' x='300' y='0' width='10' height='102' orientation='horizontal'/>
@@ -1958,7 +1958,7 @@ private let sliders = """
     #expect(view.bounds(named: "r", at: Vector2(x: 10, y: 20)) == Rectangle(x: 11, y: 22, width: 3, height: 4))
 }
 
-private let tooltipBody = """
+nonisolated private let tooltipBody = """
 <String name='tip' table='t' index='1'/>
 <String name='empty' table='t' index='2'/>
 <Button name='under' x='0' y='0' width='50' height='50' tooltip='tip'/>
@@ -2068,7 +2068,7 @@ private func tooltipView() throws -> UIView {
 // MARK: Text areas, monospace styles, and double-clicks
 
 // Three 20-pixel lines, with the area's padding and line gaps.
-private let threeLines = Rectangle(x: 0, y: 0, width: 200, height: 80)
+nonisolated private let threeLines = Rectangle(x: 0, y: 0, width: 200, height: 80)
 
 @Test func uiScriptReadsATextArea() throws {
     let loaded = try script("""
@@ -2227,8 +2227,8 @@ private let threeLines = Rectangle(x: 0, y: 0, width: 200, height: 80)
 // Without a window, text measures as empty, so each toolbar item is 20 pixels of padding wide. In a
 // 400-wide frame, the last item spans x 372 to 392 and the one before it 348 to 368. The close
 // button spans x 6 to 26, and a minimize button after it 26 to 46.
-private let frameBounds = Rectangle(x: 0, y: 0, width: 400, height: 200)
-private let titleBarDocument = """
+nonisolated private let frameBounds = Rectangle(x: 0, y: 0, width: 400, height: 200)
+nonisolated private let titleBarDocument = """
     <ToolbarItem name='back' title='Back'/>
     <ToolbarItem name='go' title='Go'/>
     <TitleField name='address' placeholder='Path'/>

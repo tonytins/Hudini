@@ -15,13 +15,3 @@ extension Int {
         }
     }
 }
-
-extension Character {
-    init(codePoint: Int) {
-        if let scalarValue = UInt32(exactly: codePoint), let scalar = Unicode.Scalar(scalarValue) {
-            self = Character(scalar)
-        } else {
-            self = "\u{FFFD}"
-        }
-    }
-}

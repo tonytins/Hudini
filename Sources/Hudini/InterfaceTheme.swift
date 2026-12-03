@@ -42,8 +42,9 @@ public struct InterfaceTheme: Sendable {
     /// use, and unload it before `CloseWindow`. Load it at the size it is mostly drawn at, since
     /// raylib scales its one atlas for other sizes. raylib's text filter is the host's to set too.
     ///
-    /// Marked unsafe because `Font` holds pointers. The theme never changes them, and raylib
-    /// draws from one thread, so only draw with a theme on the thread that owns the window.
+    /// Marked unsafe because `Font` holds pointers and isn't `Sendable`. The theme never changes
+    /// them, and only its main-actor drawing and measuring methods read them, so a theme can be
+    /// passed between threads while raylib still reads its fonts on the window's thread.
     public nonisolated(unsafe) let font: Font?
     /// A fixed-width font for text a UIScript `<Style>` marks `font="monospace"`, such as code or
     /// a terminal, or `nil` to draw that text in `font`.
@@ -282,6 +283,7 @@ public struct InterfaceTheme: Sendable {
     /// matches its controls.
     ///
     /// Call it while drawing, between `BeginDrawing` and `EndDrawing`.
+    @MainActor
     public func drawText(_ text: String, x: Int, y: Int, size: Int, color: Color) {
         guard let font = loadedFont else {
             DrawText(text, x, y, size, color)
@@ -293,6 +295,7 @@ public struct InterfaceTheme: Sendable {
     /// Returns how wide `drawText(_:x:y:size:color:)` draws `text`, in pixels.
     ///
     /// Measuring needs raylib's window, and returns zero before `InitWindow`.
+    @MainActor
     public func textWidth(of text: String, size: Int) -> Int {
         guard let font = loadedFont else {
             return MeasureText(text, size)
@@ -302,11 +305,13 @@ public struct InterfaceTheme: Sendable {
 
     /// Wraps `text` into lines that fit `maximumWidth` pixels when drawn with
     /// `drawText(_:x:y:size:color:)`, breaking between words where it can. See `TextWrapper`.
+    @MainActor
     public func wrappedLines(for text: String, size: Int, maximumWidth: Int) -> [String] {
         TextWrapper.lines(for: text, maximumWidth: maximumWidth) { textWidth(of: $0, size: size) }
     }
 
     /// `text`, cut and ended with an ellipsis when it's wider than `room` pixels.
+    @MainActor
     func fitted(_ text: String, size: Int, in room: Float) -> String {
         let ellipsis = "..."
         guard Float(textWidth(of: text, size: size)) > room else {
@@ -324,6 +329,7 @@ public struct InterfaceTheme: Sendable {
     private static let cornerSegments = 8
 
     /// Fills a shape with the theme's corners, or a plain rectangle when `cornerRadius` is zero.
+    @MainActor
     public func fillRectangle(_ bounds: Rectangle, _ color: Color) {
         let radius = cornerRadius(for: bounds)
         guard radius > 0 else {
@@ -334,6 +340,7 @@ public struct InterfaceTheme: Sendable {
     }
 
     /// Outlines a shape with the theme's corners, drawing inside `bounds` as a square outline does.
+    @MainActor
     public func outlineRectangle(_ bounds: Rectangle, _ color: Color, thickness: Float = 1) {
         // raylib draws a rounded outline outside its rectangle and a square one inside.
         let inner = Rectangle(
@@ -352,6 +359,7 @@ public struct InterfaceTheme: Sendable {
 
     /// Fills a title bar, rounding only its top corners, from `titleBar` to `titleBarBottom`, the way
     /// `WindowFrame` does.
+    @MainActor
     public func fillTitleBar(_ bar: Rectangle) {
         let radius = cornerRadius(for: bar)
         guard radius > 0 || titleBarBottom != nil else {
@@ -371,6 +379,7 @@ public struct InterfaceTheme: Sendable {
 
     /// Shades a sidebar down a window's left edge with the title bar's color, rounding its bottom-left
     /// corner by `radius` to follow the window's.
+    @MainActor
     func fillSidebar(_ strip: Rectangle, radius: Float) {
         let rowCount = Int(clamping: strip.height)
         let cornerRows = min(Int(radius.rounded(.up)), rowCount)

@@ -95,7 +95,7 @@ func loadUIS(named name: String) -> UIScript {
     }
 }
 
-func drawPropertyLot(groundBottom height: Int32) {
+func drawPropertyLot(groundBottom height: Int) {
     let width = GetScreenWidth()
     ClearBackground(Color(r: 116, g: 173, b: 212, a: 255))
     DrawRectangle(0, height / 2, width, height / 2, Color(r: 91, g: 148, b: 85, a: 255))
@@ -116,12 +116,12 @@ func drawPropertyLot(groundBottom height: Int32) {
     DrawText("EXAMPLE HOST", 20, 36, 16, Color(r: 255, g: 255, b: 255, a: 255))
     let stand = standLotBounds(groundBottom: height)
     DrawRectangleRec(stand, Color(r: 240, g: 214, b: 90, a: 255))
-    DrawRectangle(Int32(stand.x) - 4, Int32(stand.y) - 8, Int32(stand.width) + 8, 8, Color(r: 196, g: 74, b: 66, a: 255))
-    DrawText("Lemonade", Int32(stand.x) + 4, Int32(stand.y) + 8, 12, Color(r: 28, g: 38, b: 48, a: 255))
-    DrawText("Click the stand to use it", Int32(stand.x) - 30, Int32(stand.y) - 26, 12, Color(r: 28, g: 38, b: 48, a: 255))
+    DrawRectangle(Int(stand.x) - 4, Int(stand.y) - 8, Int(stand.width) + 8, 8, Color(r: 196, g: 74, b: 66, a: 255))
+    DrawText("Lemonade", Int(stand.x) + 4, Int(stand.y) + 8, 12, Color(r: 28, g: 38, b: 48, a: 255))
+    DrawText("Click the stand to use it", Int(stand.x) - 30, Int(stand.y) - 26, 12, Color(r: 28, g: 38, b: 48, a: 255))
 }
 
-func standLotBounds(groundBottom height: Int32) -> Rectangle {
+func standLotBounds(groundBottom height: Int) -> Rectangle {
     Rectangle(x: 720, y: Float(height) - 130, width: 70, height: 56)
 }
 
@@ -132,10 +132,10 @@ func standLotBounds(groundBottom height: Int32) -> Rectangle {
 func makePlaceholderTexture(for resource: UIScript.ImageResource) -> Texture2D {
     let path = resource.path ?? ""
     if path.hasPrefix("scroll/") {
-        return makeScrollBarPlaceholder(path: path, stateCount: Int32(resource.stateCount))
+        return makeScrollBarPlaceholder(path: path, stateCount: Int(resource.stateCount))
     }
     if resource.stateCount >= 4 {
-        return makeButtonPlaceholder(path: path, stateCount: Int32(resource.stateCount))
+        return makeButtonPlaceholder(path: path, stateCount: Int(resource.stateCount))
     }
     let (width, height) = placeholderSize(forPath: path)
     var image = GenImageColor(width, height, placeholderColor(forPath: path))
@@ -151,12 +151,12 @@ func makePlaceholderTexture(for resource: UIScript.ImageResource) -> Texture2D {
 /// slider is one 13x96 image: a channel with rounded ends in its top 72 rows, which the bar cuts in
 /// thirds so the ends keep their shape, and an 11x18 thumb with grip lines in its bottom 24.
 /// Move Lot's own slider has an orange thumb.
-func makeScrollBarPlaceholder(path: String, stateCount: Int32) -> Texture2D {
+func makeScrollBarPlaceholder(path: String, stateCount: Int) -> Texture2D {
     let ink = Color(r: 255, g: 249, b: 157, a: 255)
     let edge = Color(r: 119, g: 136, b: 153, a: 255)
     let clear = Color(r: 0, g: 0, b: 0, a: 0)
     if path.contains("up") || path.contains("down") {
-        let (width, height): (Int32, Int32) = (21, 8)
+        let (width, height) = (21, 8)
         let states = [
             Color(r: 55, g: 72, b: 90, a: 255),
             Color(r: 30, g: 42, b: 54, a: 255),
@@ -166,12 +166,12 @@ func makeScrollBarPlaceholder(path: String, stateCount: Int32) -> Texture2D {
         var image = GenImageColor(width * max(stateCount, 1), height, states[0])
         defer { UnloadImage(image) }
         for slice in 0..<Int(max(stateCount, 1)) {
-            let x = Int32(slice) * width
+            let x = Int(slice) * width
             ImageDrawRectangle(&image, x, 0, width, height, states[min(slice, states.count - 1)])
             ImageDrawRectangleLines(&image, Rectangle(x: Float(x), y: 0, width: Float(width), height: Float(height)), 1, edge)
             let triangleInk = slice == 3 ? Color(r: 110, g: 110, b: 110, a: 255) : ink
             // Four rows, 1 to 7 pixels wide, wide and flat like TSO's.
-            for row in Int32(0)..<4 {
+            for row in 0..<4 {
                 let half = path.contains("up") ? row : 3 - row
                 ImageDrawRectangle(&image, x + 10 - half, 2 + row, (half * 2) + 1, 1, triangleInk)
             }
@@ -179,7 +179,7 @@ func makeScrollBarPlaceholder(path: String, stateCount: Int32) -> Texture2D {
         return LoadTextureFromImage(image)
     }
     // The slider: track above, thumb below, on a transparent ground.
-    let (width, height): (Int32, Int32) = (13, 96)
+    let (width, height) = (13, 96)
     var image = GenImageColor(width, height, clear)
     defer { UnloadImage(image) }
     let channel = Color(r: 16, g: 24, b: 32, a: 255)
@@ -187,7 +187,7 @@ func makeScrollBarPlaceholder(path: String, stateCount: Int32) -> Texture2D {
     ImageDrawRectangle(&image, 0, 4, 1, 64, edge)
     ImageDrawRectangle(&image, width - 1, 4, 1, 64, edge)
     // Rounded ends, narrowing over four rows at the top and bottom of the 72-row track.
-    for row: Int32 in 0..<4 {
+    for row in 0..<4 {
         let inset = 3 - row
         ImageDrawRectangle(&image, inset, row, width - (2 * inset), 1, row == 0 ? edge : channel)
         ImageDrawRectangle(&image, inset, 71 - row, width - (2 * inset), 1, row == 0 ? edge : channel)
@@ -202,18 +202,18 @@ func makeScrollBarPlaceholder(path: String, stateCount: Int32) -> Texture2D {
     ImageDrawRectangle(&image, 1, 75, 11, 18, fill)
     ImageDrawRectangle(&image, 1, 75, 11, 2, cap)
     ImageDrawRectangle(&image, 1, 91, 11, 2, cap)
-    for y: Int32 in [80, 83, 86] {
+    for y in [80, 83, 86] {
         ImageDrawRectangle(&image, 3, y, 7, 1, ink)
     }
     return LoadTextureFromImage(image)
 }
 
-func makeButtonPlaceholder(path: String, stateCount: Int32) -> Texture2D {
+func makeButtonPlaceholder(path: String, stateCount: Int) -> Texture2D {
     let sliceSize = placeholderSliceSize(forPath: path)
     var image = GenImageColor(sliceSize * stateCount, sliceSize, placeholderColor(forPath: "bar"))
     defer { UnloadImage(image) }
     for (slice, color) in placeholderStateColors(forPath: path).enumerated() {
-        let x = Int32(slice) * sliceSize
+        let x = Int(slice) * sliceSize
         if path.contains("debugSpeedArrow") {
             // A right-pointing triangle, drawn a column at a time.
             for column in 0..<sliceSize {
@@ -281,7 +281,7 @@ func placeholderColor(forPath path: String) -> Color {
     return Color(r: 45, g: 62, b: 84, a: 255)
 }
 
-func placeholderSize(forPath path: String) -> (width: Int32, height: Int32) {
+func placeholderSize(forPath path: String) -> (width: Int, height: Int) {
     if path.contains("mood") {
         return (30, 30)
     }
@@ -297,7 +297,7 @@ func placeholderSize(forPath path: String) -> (width: Int32, height: Int32) {
     return (490, 60)
 }
 
-func placeholderSliceSize(forPath path: String) -> Int32 {
+func placeholderSliceSize(forPath path: String) -> Int {
     if path.contains("moodPanel") {
         return 48
     }
@@ -539,7 +539,7 @@ func loadAppearanceFont(_ resource: UIScript.FontResource) -> Font? {
         log("appearance.xml names the font '\(resource.path)', which the demo doesn't have")
         return nil
     }
-    var font = LoadFontEx(url.path, Int32(resource.size), nil, 0)
+    var font = LoadFontEx(url.path, Int(resource.size), nil, 0)
     guard IsFontValid(font) else {
         log("Couldn't load the font at '\(url.path)'")
         return nil
@@ -1076,7 +1076,7 @@ while running && !WindowShouldClose() {
         || pointer.y >= panelTop
 
     if !notice.isOpen, !isMoveLotOpen, !isOverInterface, IsMouseButtonPressed(MouseButton.left),
-       CheckCollisionPointRec(pointer, standLotBounds(groundBottom: Int32(panelTop))), standPlacement == .closed {
+       CheckCollisionPointRec(pointer, standLotBounds(groundBottom: Int(panelTop))), standPlacement == .closed {
         placeStand(.inPanel)
         showMode(.live)
     }
@@ -1094,7 +1094,7 @@ while running && !WindowShouldClose() {
     }
 
     BeginDrawing()
-    drawPropertyLot(groundBottom: Int32(panelTop))
+    drawPropertyLot(groundBottom: Int(panelTop))
     DrawText(
         isOverInterface ? "Pointer: interface" : "Pointer: lot",
         20,
@@ -1102,7 +1102,7 @@ while running && !WindowShouldClose() {
         14,
         Color(r: 255, g: 255, b: 255, a: 255)
     )
-    DrawRectangle(0, Int32(panelTop), Int32(screenSize.x), Int32(panelHeight), theme.titleBarBottom ?? theme.titleBar)
+    DrawRectangle(0, Int(panelTop), Int(screenSize.x), Int(panelHeight), theme.titleBarBottom ?? theme.titleBar)
     modePanel.draw(at: panelOrigin) { name, regionBounds in
         switch name {
         case "motives":

@@ -411,7 +411,7 @@ final class DemandWindow {
         let chart = script.styles["chart"]?.resolved(in: theme)
         theme.fillRectangle(bounds, chart?.backgroundColor ?? theme.inputBackground)
         let middle = bounds.y + (bounds.height / 2)
-        DrawLine(Int32(bounds.x), Int32(middle), Int32(bounds.x + bounds.width), Int32(middle), theme.border)
+        DrawLine(Int(bounds.x), Int(middle), Int(bounds.x + bounds.width), Int(middle), theme.border)
         let bars: [(style: String, value: Float)] = [
             ("residential", demand.residential),
             ("commercial", demand.commercial),
@@ -828,7 +828,7 @@ final class CityDemo {
         }
         let statusBounds = panelBounds(status, at: statusOrigin)
         DrawRectangleRec(statusBounds, theme.panel)
-        DrawLine(0, Int32(statusBounds.y), Int32(statusBounds.width), Int32(statusBounds.y), theme.border)
+        DrawLine(0, Int(statusBounds.y), Int(statusBounds.width), Int(statusBounds.y), theme.border)
         status.draw(at: statusOrigin) { _, bounds in
             drawTicker(in: bounds)
         }
@@ -845,11 +845,11 @@ final class CityDemo {
         for y in 0..<City.height {
             for x in 0..<City.width {
                 let tile = city.tile(x, y)
-                let left = Int32(Float(x) * Self.tileSize)
-                let top = Int32(Float(y) * Self.tileSize)
-                DrawRectangle(left, top, Int32(Self.tileSize), Int32(Self.tileSize), tile.color)
+                let left = Int(Float(x) * Self.tileSize)
+                let top = Int(Float(y) * Self.tileSize)
+                DrawRectangle(left, top, Int(Self.tileSize), Int(Self.tileSize), tile.color)
                 if tile.isZone || tile == .road || tile == .park {
-                    DrawRectangleLines(left, top, Int32(Self.tileSize), Int32(Self.tileSize), Color(r: 0, g: 0, b: 0, a: 60))
+                    DrawRectangleLines(left, top, Int(Self.tileSize), Int(Self.tileSize), Color(r: 0, g: 0, b: 0, a: 60))
                 }
                 if let letter = tile.letter {
                     theme.drawText(letter, x: Int(left) + 5, y: Int(top) + 3, size: 10, color: Color(r: 20, g: 24, b: 30, a: 255))
@@ -885,7 +885,7 @@ final class CityDemo {
         let size = theme.textSizes.body
         let width = Float(max(1, theme.textWidth(of: text, size: size)))
         let start = bounds.x - tickerOffset.truncatingRemainder(dividingBy: width)
-        BeginScissorMode(Int32(bounds.x), Int32(bounds.y), Int32(bounds.width), Int32(bounds.height))
+        BeginScissorMode(Int(bounds.x), Int(bounds.y), Int(bounds.width), Int(bounds.height))
         var x = start
         while x < bounds.x + bounds.width {
             theme.drawText(text, x: Int(x), y: Int(bounds.y) + 1, size: size, color: theme.secondaryText)

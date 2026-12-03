@@ -2,6 +2,7 @@ import Foundation
 import Raylib
 
 /// Stores a window's position and keeps it within the screen while it is dragged.
+@MainActor
 final class WindowPlacement {
     private let titleHeight: Int
 
