@@ -362,8 +362,10 @@ because Hudini ships no game assets.
 See [the documentation](docs/README.md) for the format, roadmap, and where Hudini
 came from.
 
-The API reference is a DocC catalog in `Sources/Hudini/Hudini.docc`, with each public
-symbol's comment. Build it, or preview it in a browser, with:
+The [API reference](https://tonytins.github.io/Hudini/documentation/hudini/) is
+published from `main` to GitHub Pages. Its source is the DocC catalog in
+`Sources/Hudini/Hudini.docc` and each public symbol's comment. Build it, or preview it
+in a browser, with:
 
 ```sh
 swift package generate-documentation --target Hudini

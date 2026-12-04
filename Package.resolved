@@ -1,5 +1,5 @@
 {
-  "originHash" : "58dc022c3735d9255bf41df0f81e3d3eac69cd10dbb4e2a8a512dd98d7c7aab1",
+  "originHash" : "f5cdc108bffbdf5a6efd9a4bfdee5c20a9612344ba77a6f7a65fee2ab9d9eab1",
   "pins" : [
     {
       "identity" : "raylib-swift",
@@ -13,7 +13,7 @@
     {
       "identity" : "swift-docc-plugin",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-docc-plugin",
+      "location" : "https://github.com/swiftlang/swift-docc-plugin",
       "state" : {
         "revision" : "647c708be89f834fa6a6d4945442793a77ddf5b6",
         "version" : "1.5.0"

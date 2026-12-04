@@ -1,0 +1,71 @@
+name: Documentation
+
+# Builds the DocC documentation on every pull request, so broken links fail the check, and
+# publishes it to GitHub Pages on every push to main. The site is built in ./site, since ./docs
+# holds the project's own documents.
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main", "release/*" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: swift:6.4-noble
+
+    steps:
+    - uses: actions/checkout@v7
+    # Documenting Hudini compiles raylib-swift, which builds raylib against X11 and GL.
+    - name: Install X11 and GL headers
+      run: |
+        apt-get update
+        apt-get install -y --no-install-recommends \
+          libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev libgl1-mesa-dev
+    - name: Build documentation
+      run: |
+        swift package --allow-writing-to-directory ./site \
+          generate-documentation --target Hudini \
+          --warnings-as-errors \
+          --disable-indexing \
+          --transform-for-static-hosting \
+          --hosting-base-path Hudini \
+          --source-service github \
+          --source-service-base-url "https://github.com/${{ github.repository }}/blob/${{ github.sha }}" \
+          --checkout-path "$GITHUB_WORKSPACE" \
+          --output-path ./site
+    - name: Redirect the site root to the documentation
+      run: |
+        echo '<!doctype html><meta http-equiv="refresh" content="0; url=documentation/hudini/">' > ./site/index.html
+    - name: Upload documentation
+      if: github.event_name != 'pull_request'
+      uses: actions/upload-pages-artifact@v5
+      with:
+        path: ./site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+
+    permissions:
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}documentation/hudini/
+
+    steps:
+    - name: Deploy to GitHub Pages
+      id: deployment
+      uses: actions/deploy-pages@v5
