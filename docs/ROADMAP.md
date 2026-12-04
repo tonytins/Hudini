@@ -21,7 +21,8 @@ iteration of The Sims' interface. The chat window and live panel are stepping
 stones toward it, so components the demo does not currently show remain part of
 the library.
 
-Milestones use cat-named Mac OS X releases as inspiration only. They are
+Milestones are named after big cats, the first ones after Mac OS X's releases, as
+inspiration only. They are
 ordered stages, not promises to implement every behavior from the legacy
 scripts. Stop when the outcomes below are met and Hudini can support both
 examples through a small, reusable interface model and renderer. A `.uis`
@@ -250,3 +251,19 @@ pictures, colors, or tiles, as a palette or a picker does.
   one, reporting the chosen item's name.
 - [x] Show it in the CityLimits demo: the tool palette is a grid, with the zones as
   circles in their map colors.
+
+## Lynx — Editors, desktops, and menus
+
+Pick up what Hudini's users have run into since Mountain Lion. Depot needs to find a
+grid's items. Distro Tycoon 2 is a desktop, so its windows have to stay clear of its
+menu bar and dock, and it needs the global menu bar VentureOS's spec describes, even
+as the only game that does. Stacks of controls are left for later.
+
+- [x] Let editors find a grid's items: `ItemGrid.cell(of:in:)` and
+  `scroll(toShow:in:)`, for Depot's frame map.
+- [ ] Give the window manager a work area the host sets, so windows open and drag
+  between the panels, as VentureOS's do.
+- [ ] Draw a global menu bar from Swift, and read VentureOS's
+  [`<Menu>`](https://github.com/tonytins/VentureOS/blob/main/docs/uiscript/README.md#menus)
+  into it, merging the focused window's menus.
+- [ ] Document the library with DocC: a catalog, and comments rewritten for it.

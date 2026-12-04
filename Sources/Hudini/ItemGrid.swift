@@ -195,8 +195,12 @@ public final class ItemGrid {
         firstRow = min(max(firstRow, 0), max(0, shape.rows - shape.visibleRows))
     }
 
-    /// The cell of the item at `index` at `bounds`, or `nil` when it isn't showing.
-    func cell(of index: Int, in bounds: Rectangle) -> Rectangle? {
+    /// Returns the cell of the item at `index` at `bounds`, or `nil` when there's no such item or
+    /// it's scrolled out of view.
+    ///
+    /// The cell is the item's picture, swatch, or tile only. It leaves out the title under it and
+    /// the ring drawn around the chosen item, so an editor can draw its own selection on it.
+    public func cell(of index: Int, in bounds: Rectangle) -> Rectangle? {
         let shape = shape(in: bounds)
         clampScroll(shape)
         let row = index / shape.columns - firstRow
@@ -315,6 +319,22 @@ public final class ItemGrid {
     public func scroll(byRows rowCount: Int, in bounds: Rectangle) {
         firstRow += rowCount
         clampScroll(shape(in: bounds))
+    }
+
+    /// Scrolls the fewest rows that bring the item at `index` into view at `bounds`. Does nothing
+    /// for an index outside `items`.
+    public func scroll(toShow index: Int, in bounds: Rectangle) {
+        guard items.indices.contains(index) else {
+            return
+        }
+        let shape = shape(in: bounds)
+        let row = index / shape.columns
+        if row < firstRow {
+            firstRow = row
+        } else if row >= firstRow + shape.visibleRows {
+            firstRow = row - shape.visibleRows + 1
+        }
+        clampScroll(shape)
     }
 
     /// Moves through the rows by a mouse wheel reading, where positive values, a wheel turned

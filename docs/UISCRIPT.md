@@ -173,6 +173,10 @@ stretch to fill their cells, colors draw as circles, and an item with neither is
 plain tile with its title inside. The chosen item is ringed in the theme's accent.
 A grid draws nothing behind its items.
 
+Two kinds of item refuse the document: one with both `image` and `color`
+(`conflictingAttributes`), and a plain one with no `title` or `string`, which would
+have nothing to show (`emptyGridItem`).
+
 A click on an item chooses it and reports `.selected` with the grid's name, the
 item's index, and its `name` as `item`, or `nil` for an item without one. A second
 click on it soon after reports `.submittedItem` with the same three. While the
@@ -191,6 +195,12 @@ wallpapers.items = files.map { file in
 // Or one of the document's images:
 wallpapers.items.append(.init(name: "earthset", title: "Earthset", content: view.gridPicture(named: "earthset")))
 ```
+
+An editor or a host that needs to know where the items are, such as for drawing its
+own selection or for keyboard navigation, asks the grid at the bounds it's drawn at.
+`cell(of:in:)` returns an item's cell, without its title or the ring, or `nil` while
+the item is scrolled out of view, and `scroll(toShow:in:)` scrolls the fewest rows
+that bring it into view.
 
 The host owns the textures it passes in, as it owns those `loadImage` returns. The
 CityLimits demo's tool palette,
@@ -506,6 +516,8 @@ The spec's change log is in
 [VentureOS's spec](https://github.com/tonytins/VentureOS/blob/main/docs/uiscript/README.md#change-log),
 including the changes made while Hudini kept it. Changes to Hudini's reader:
 
+- **2026-12-04:** `ItemGrid.cell(of:in:)` is public, and `scroll(toShow:in:)` is new,
+  so an editor such as Depot can find and show a grid's items.
 - **2026-11-26:** An appearance's `<ScrollBar>` takes `slider`, one image packing the
   track and the thumb as The Sims Online does, and then draws every part at its own
   size (`Appearance.ScrollBar.slider`). It refuses `thumb`, `track`, `thumbCap`, and

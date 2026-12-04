@@ -60,6 +60,16 @@ private func middle(row: Int, column: Int) -> Vector2 {
     #expect(items.cell(of: 0, in: bounds) == Rectangle(x: 503, y: 503, width: 28, height: 24))
     #expect(items.cell(of: 7, in: bounds) == Rectangle(x: 503 + 72, y: 553, width: 28, height: 24))
     #expect(items.cell(of: 10, in: bounds) == nil)
+    #expect(items.cell(of: -1, in: bounds) == nil)
+}
+
+@Test func cellsFollowTheFewerColumnsBesideAScrollBar() {
+    let wide = Rectangle(x: 500, y: 500, width: 214, height: 100)
+
+    // Twelve items fit six columns, so the seventh starts the second row. With a thirteenth
+    // the bar takes room, five columns fit, and the seventh is the second row's second.
+    #expect(grid(itemCount: 12).cell(of: 6, in: wide) == Rectangle(x: 503, y: 553, width: 28, height: 24))
+    #expect(grid(itemCount: 13).cell(of: 6, in: wide) == Rectangle(x: 503 + 36, y: 553, width: 28, height: 24))
 }
 
 // MARK: Finding items
@@ -155,6 +165,32 @@ private func middle(row: Int, column: Int) -> Vector2 {
     #expect(items.firstRow == 3)
     items.scroll(byRows: -100, in: bounds)
     #expect(items.firstRow == 0)
+}
+
+@Test func scrollingToShowAnItemMovesTheFewestRows() {
+    // Five rows of five, two showing. Item 17 is on row 3.
+    let items = grid(itemCount: 24)
+
+    #expect(items.cell(of: 17, in: bounds) == nil)
+    items.scroll(toShow: 17, in: bounds)
+    #expect(items.firstRow == 2)
+    #expect(items.cell(of: 17, in: bounds) == Rectangle(x: 503 + 72, y: 553, width: 28, height: 24))
+    // Already showing, so nothing moves.
+    items.scroll(toShow: 12, in: bounds)
+    #expect(items.firstRow == 2)
+    // Above the view, the row becomes the first.
+    items.scroll(toShow: 6, in: bounds)
+    #expect(items.firstRow == 1)
+    #expect(items.cell(of: 6, in: bounds) == Rectangle(x: 503 + 36, y: 503, width: 28, height: 24))
+}
+
+@Test func scrollingToShowNoItemLeavesTheRowsAlone() {
+    let items = grid(itemCount: 24)
+    items.scroll(byRows: 2, in: bounds)
+
+    items.scroll(toShow: 24, in: bounds)
+    items.scroll(toShow: -1, in: bounds)
+    #expect(items.firstRow == 2)
 }
 
 @Test func theWheelScrollsByRowsAndCarriesPartsOfOne() {
