@@ -272,3 +272,15 @@ as the only game that does. Stacks of controls are left for later.
 - [x] Show it in a third demo, PearOS: a pretend desktop whose bar follows the window
   in front.
 - [ ] Document the library with DocC: a catalog, and comments rewritten for it.
+
+## Later
+
+Pinned, not scheduled. Each waits for a game that needs it.
+
+- **Menus inside a window.** A menu bar and its menus are separate pieces, so a host
+  without a global menu bar should be able to show a document's menus in the
+  window's own menu bar instead, as Windows does. The host chooses, which lets a
+  game build a desktop of either style, or a management sim treat the global bar as
+  its application's menu.
+- **Stacks.** `HStack` and `VStack` containers that lay out controls in a row or a
+  column, which the UIScript spec doesn't have yet.
