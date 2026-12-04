@@ -186,6 +186,26 @@ public final class WindowFrame {
         placement.isDragging
     }
 
+    /// Where on the screen the window may go, or `nil`, the default, for the whole screen.
+    ///
+    /// Leave out the room a game's HUD panels or a desktop's menu bar take, so windows can't
+    /// slide under them. The title bar stays inside the area, with at least 40 pixels of it
+    /// showing across, so it can always be grabbed again; the rest of the window may hang past
+    /// the area's sides and bottom. A resize stops at the area's right and bottom edges.
+    ///
+    /// The area applies the next time the window is placed, so set it again when the screen or a
+    /// panel changes size. A `WindowManager` sets it on every window it opens from its own
+    /// `workArea`.
+    public var workArea: Rectangle? {
+        get { placement.area }
+        set { placement.area = newValue }
+    }
+
+    /// The area the window is kept in: `workArea`, or the screen without one.
+    var currentWorkArea: Rectangle {
+        placement.currentArea
+    }
+
     /// Whether the document lets the window be resized, by a grip in its bottom-right corner. Only
     /// a frame around a view can be, when its document's `<Window>` says `resizable="true"`.
     public var isResizable: Bool {
@@ -222,24 +242,20 @@ public final class WindowFrame {
     }
 
     /// Sizes the content so the grip follows the pointer, no smaller than the document allows and
-    /// no larger than fits on the screen from the window's corner, and ends the resize when the
+    /// no larger than fits in the work area from the window's corner, and ends the resize when the
     /// button is let go. Controls follow their edge offsets.
-    func resize(
-        to point: Vector2,
-        isHeld: Bool,
-        in bounds: Rectangle,
-        screen: Vector2 = Vector2(x: Float(GetScreenWidth()), y: Float(GetScreenHeight()))
-    ) {
+    func resize(to point: Vector2, isHeld: Bool, in bounds: Rectangle) {
         guard let view, let start = resizeStart else {
             return
         }
+        let area = currentWorkArea
         let smallest = view.script.window.minSize ?? view.script.window.size
         let width = start.size.x + point.x - start.pointer.x
         let height = start.size.y + point.y - start.pointer.y
         view.setWindowSize(Vector2(
             // The sidebar keeps its width, and the content takes the rest.
-            x: max(smallest.width, min(width, screen.x - bounds.x - sidebarWidth)),
-            y: max(smallest.height, min(height, screen.y - bounds.y - Float(Self.titleHeight)))
+            x: max(smallest.width, min(width, area.x + area.width - bounds.x - sidebarWidth)),
+            y: max(smallest.height, min(height, area.y + area.height - bounds.y - Float(Self.titleHeight)))
         ))
         if !isHeld {
             resizeStart = nil
@@ -307,14 +323,14 @@ public final class WindowFrame {
         }
     }
 
-    /// Returns bounds at the saved position or `start`, constrained to the screen.
+    /// Returns bounds at the saved position or `start`, kept within reach in the `workArea`.
     public func place(size: Vector2, at start: Vector2) -> Rectangle {
         placement.bounds(size: size, initialOrigin: start)
     }
 
     /// Returns bounds that fit the view, its sidebar, and the title bar, at the saved position or
-    /// `start`, constrained to the screen. A frame around the host's own content has no size of its
-    /// own, so use `place(size:at:)` for one.
+    /// `start`, kept within reach in the `workArea`. A frame around the host's own content has no
+    /// size of its own, so use `place(size:at:)` for one.
     public func place(at start: Vector2) -> Rectangle {
         let size = view?.windowSize ?? .zero
         return place(size: Vector2(x: size.x + sidebarWidth, y: size.y + Float(Self.titleHeight)), at: start)

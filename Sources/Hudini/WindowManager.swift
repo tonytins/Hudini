@@ -22,6 +22,8 @@ import Raylib
 ///
 /// HUD panels that never stack, such as a control panel along the screen's edge, stay outside the
 /// manager: draw them first, and use `contains(_:)` with their own check to keep clicks off the game.
+/// Set `workArea` to the room the panels leave, so windows open there and can't be dragged under
+/// them.
 @MainActor
 public final class WindowManager {
     /// Something one of the windows reported.
@@ -60,6 +62,20 @@ public final class WindowManager {
     /// Creates a manager with no windows.
     public init() {}
 
+    /// Where windows open and may be dragged, or `nil`, the default, for the whole screen.
+    ///
+    /// Leave out the room the host's panels take, such as a menu bar along the top or a control
+    /// panel along the bottom. New windows open centered in it, and every open window's title bar
+    /// stays inside it, as `WindowFrame.workArea` describes. Setting it passes it to every open
+    /// window, so set it again when the screen or a panel changes size.
+    public var workArea: Rectangle? {
+        didSet {
+            for entry in entries {
+                entry.frame.workArea = workArea
+            }
+        }
+    }
+
     /// The open windows from back to front, minimized ones included.
     public var windows: [WindowFrame] {
         entries.map(\.frame)
@@ -94,8 +110,8 @@ public final class WindowManager {
     ///
     /// - Parameters:
     ///   - window: A frame made with `WindowFrame(view:)`.
-    ///   - start: Where its corner goes the first time. Without one, it opens centered on the
-    ///     screen, a little down and right of the last window opened.
+    ///   - start: Where its corner goes the first time. Without one, it opens centered in the
+    ///     `workArea`, a little down and right of the last window opened.
     ///   - modal: Whether it stays above every other window and takes all input while open. A
     ///     modal window can't be minimized.
     ///   - dimsBehind: Whether a modal window dims everything drawn before it with the theme's
@@ -113,6 +129,7 @@ public final class WindowManager {
             restore(window)
             return
         }
+        window.workArea = workArea
         let oldFront = frontWindow
         let entry = Entry(
             frame: window,
@@ -252,12 +269,15 @@ public final class WindowManager {
         entries.firstIndex { $0.frame === window }
     }
 
+    // Centered in the work area, then stepped down and right for each window opened, wrapping
+    // after six. Called after the window takes the manager's work area.
     private func cascadedStart(for window: WindowFrame) -> Vector2 {
-        let size = window.place(at: .zero)
+        let area = window.currentWorkArea
+        let size = window.place(at: Vector2(x: area.x, y: area.y))
         let offset = Self.cascade * Float(openedCount % 6)
         return Vector2(
-            x: max(0, ((Float(GetScreenWidth()) - size.width) / 2) + offset),
-            y: max(0, ((Float(GetScreenHeight()) - size.height) / 2) + offset - Self.cascade)
+            x: max(area.x, area.x + ((area.width - size.width) / 2) + offset),
+            y: max(area.y, area.y + ((area.height - size.height) / 2) + offset - Self.cascade)
         )
     }
 

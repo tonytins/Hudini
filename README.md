@@ -316,6 +316,19 @@ a row of icons. HUD panels that never stack, like a control panel along the scre
 edge, stay outside the manager. A document can describe one with `<Panel edge="bottom">`
 in place of `<Window>`, and `panelOrigin(onScreen:)` gives where its view goes.
 
+Tell the manager the room the panels leave with `workArea`, and set it again when the
+screen or a panel changes size. New windows open centered in it, and a window's title
+bar stays inside it, so a window can't slide under a menu bar or a status bar and get
+stuck there. The rest of a window may hang past the area's sides and bottom, as long
+as 40 pixels of its title bar show, and a resize stops at the area's edges. Without a
+work area, the whole screen is the area. A `WindowFrame` placed without a manager has
+a `workArea` of its own.
+
+```swift
+// A 30-pixel menu bar along the top, and a 40-pixel dock along the bottom.
+windows.workArea = Rectangle(x: 0, y: 30, width: screenWidth, height: screenHeight - 70)
+```
+
 ### More examples
 
 The demo in [`Demo`](Demo) opens on a menu with two runnable demos. It's a package

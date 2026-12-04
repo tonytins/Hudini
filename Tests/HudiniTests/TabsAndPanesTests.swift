@@ -411,8 +411,9 @@ private func rowCenter(_ frame: WindowFrame, _ index: Int) throws -> Vector2 {
     let grip = Vector2(x: bounds.width - 4, y: bounds.height - 4)
 
     #expect(frame.beginResizing(at: grip, in: bounds))
-    // Far past a 400-wide screen: the content stops where the window meets its edge.
-    frame.resize(to: Vector2(x: 900, y: 100), isHeld: false, in: bounds, screen: Vector2(x: 400, y: 300))
+    // Far past a 400-wide work area: the content stops where the window meets its edge.
+    frame.workArea = Rectangle(x: 0, y: 0, width: 400, height: 300)
+    frame.resize(to: Vector2(x: 900, y: 100), isHeld: false, in: bounds)
     #expect(view.windowSize.x == 400 - 120)
     #expect(frame.place(at: .zero).width == 400)
 }

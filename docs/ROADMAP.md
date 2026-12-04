@@ -261,8 +261,9 @@ as the only game that does. Stacks of controls are left for later.
 
 - [x] Let editors find a grid's items: `ItemGrid.cell(of:in:)` and
   `scroll(toShow:in:)`, for Depot's frame map.
-- [ ] Give the window manager a work area the host sets, so windows open and drag
+- [x] Give the window manager a work area the host sets, so windows open and drag
   between the panels, as VentureOS's do.
+- [x] Show it in the CityLimits demo: windows stay above the status bar.
 - [ ] Draw a global menu bar from Swift, and read VentureOS's
   [`<Menu>`](https://github.com/tonytins/VentureOS/blob/main/docs/uiscript/README.md#menus)
   into it, merging the focused window's menus.

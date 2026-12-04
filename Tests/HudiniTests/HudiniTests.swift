@@ -2649,23 +2649,23 @@ private func resizableScript(minimum: Bool) throws -> UIScript {
     #expect(!resizable.isResizeGrip(at: Vector2(x: 100, y: 60), in: resizableBounds))
 }
 
-@Test func draggingTheGripResizesWithinTheDocumentsSmallestSizeAndTheScreen() throws {
+@Test func draggingTheGripResizesWithinTheDocumentsSmallestSizeAndTheWorkArea() throws {
     let view = UIView(script: try resizableScript(minimum: true))
     let frame = WindowFrame(view: view)
+    frame.workArea = Rectangle(x: 0, y: 0, width: 400, height: 300)
     let bounds = frame.place(at: .zero)
-    let screen = Vector2(x: 400, y: 300)
 
     #expect(frame.beginResizing(at: Vector2(x: 195, y: 125), in: bounds))
     #expect(frame.isResizing)
-    frame.resize(to: Vector2(x: 245, y: 145), isHeld: true, in: bounds, screen: screen)
+    frame.resize(to: Vector2(x: 245, y: 145), isHeld: true, in: bounds)
     #expect(view.windowSize.x == 250)
     #expect(view.windowSize.y == 120)
     // Smaller than the document allows stops at its minimum.
-    frame.resize(to: Vector2(x: 0, y: 0), isHeld: true, in: bounds, screen: screen)
+    frame.resize(to: Vector2(x: 0, y: 0), isHeld: true, in: bounds)
     #expect(view.windowSize.x == 120)
     #expect(view.windowSize.y == 60)
-    // Larger than the screen stops at its edge, with the title bar counted.
-    frame.resize(to: Vector2(x: 900, y: 900), isHeld: false, in: bounds, screen: screen)
+    // Larger than the work area stops at its edge, with the title bar counted.
+    frame.resize(to: Vector2(x: 900, y: 900), isHeld: false, in: bounds)
     #expect(view.windowSize.x == 400)
     #expect(view.windowSize.y == 300 - Float(WindowFrame.titleHeight))
     #expect(!frame.isResizing)
@@ -2679,7 +2679,8 @@ private func resizableScript(minimum: Bool) throws -> UIScript {
     let bounds = frame.place(at: .zero)
 
     #expect(frame.beginResizing(at: Vector2(x: 195, y: 125), in: bounds))
-    frame.resize(to: Vector2(x: 0, y: 0), isHeld: false, in: bounds, screen: Vector2(x: 400, y: 300))
+    frame.workArea = Rectangle(x: 0, y: 0, width: 400, height: 300)
+    frame.resize(to: Vector2(x: 0, y: 0), isHeld: false, in: bounds)
     #expect(view.windowSize.x == 200)
     #expect(view.windowSize.y == 100)
 }

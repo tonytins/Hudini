@@ -1,10 +1,17 @@
 import Foundation
 import Raylib
 
-/// Stores a window's position and keeps it within the screen while it is dragged.
+/// Stores a window's position and keeps its title bar within reach in the work area.
 @MainActor
 final class WindowPlacement {
+    /// How much of the title bar stays showing when a window is dragged past the area's left or
+    /// right side, as VentureOS keeps it, so it can be grabbed again.
+    static let reachableWidth: Float = 40
+
     private let titleHeight: Int
+
+    /// Where the window may go, or `nil` for the whole screen.
+    var area: Rectangle?
 
     private var position: Vector2? = nil
 
@@ -21,7 +28,7 @@ final class WindowPlacement {
 
     /// Returns the window's current bounds, using `initialOrigin` until it is moved.
     func bounds(size: Vector2, initialOrigin: Vector2) -> Rectangle {
-        let position = Self.keep(position ?? initialOrigin, size)
+        let position = keep(position ?? initialOrigin, size)
         return Rectangle(x: position.x, y: position.y, width: size.x, height: size.y)
     }
 
@@ -43,16 +50,27 @@ final class WindowPlacement {
         guard isDragging else {
             return
         }
-        position = Self.keep(point - grab, windowSize)
+        position = keep(point - grab, windowSize)
         isDragging = isHeld
     }
 
-    private static func keep(_ position: Vector2, _ size: Vector2) -> Vector2 {
-        let right = max(0.0, Float(GetScreenWidth()) - size.x)
-        let bottom = max(0.0, Float(GetScreenHeight()) - size.y)
+    /// The area the window is kept in: `area`, or the screen without one.
+    var currentArea: Rectangle {
+        area ?? Rectangle(x: 0, y: 0, width: Float(GetScreenWidth()), height: Float(GetScreenHeight()))
+    }
+
+    // The title bar stays inside the area, top to bottom, with at least `reachableWidth` of it
+    // showing across, so the rest of the window may hang past the sides and the bottom. An area
+    // too small for that pins the window to its top-left corner.
+    private func keep(_ position: Vector2, _ size: Vector2) -> Vector2 {
+        let area = currentArea
+        let reach = min(Self.reachableWidth, size.x)
+        let left = area.x + reach - size.x
+        let right = max(area.x, area.x + area.width - reach)
+        let bottom = max(area.y, area.y + area.height - Float(titleHeight))
         return Vector2(
-            x: min(max(position.x, 0.0), right),
-            y: min(max(position.y, 0.0), bottom)
+            x: min(max(position.x, left), right),
+            y: min(max(position.y, area.y), bottom)
         )
     }
 }

@@ -5,7 +5,8 @@
 // - HUD panels that never stack, outside the WindowManager: the tool palette (city/tools.uix), the
 //   overview with its minimap (city/overview.uix), and the status bar with its news ticker
 //   (city/status.uix), a <Panel> along the screen's bottom. The host draws them under the windows and
-//   keeps clicks on them off the map. The tool palette is a <Grid>: the zones are circles in their
+//   keeps clicks on them off the map. The manager's work area ends above the status bar, so windows
+//   can't be dragged under it. The tool palette is a <Grid>: the zones are circles in their
 //   map colors, the other tools plain tiles, and choosing one reports its name.
 // - Windows run by a WindowManager, each a small class with its own handler, so its logic lives with
 //   it rather than in one big switch in the game loop:
@@ -624,6 +625,7 @@ final class CityDemo {
     }
 
     private func setUp(scene: String?) {
+        keepWindowsAboveStatusBar()
         let width = Float(GetScreenWidth())
         cityPanel.open(in: windows, at: Vector2(x: 130, y: 70))
         demand.open(in: windows, at: Vector2(x: width - 216, y: 200))
@@ -661,6 +663,12 @@ final class CityDemo {
             fail("city/status.uix must describe a panel.")
         }
         return origin
+    }
+
+    // Windows open and drag above the status bar, so it never hides a title bar. The tool palette
+    // and overview sit in corners rather than along an edge, so windows may pass over them.
+    private func keepWindowsAboveStatusBar() {
+        windows.workArea = Rectangle(x: 0, y: 0, width: screen.x, height: statusOrigin.y)
     }
 
     private func panelBounds(_ view: UIView, at origin: Vector2) -> Rectangle {
@@ -704,6 +712,7 @@ final class CityDemo {
     private func update() {
         // The status bar is a panel along the bottom, stretched to the screen's width.
         status.setWindowSize(Vector2(x: screen.x, y: status.windowSize.y))
+        keepWindowsAboveStatusBar()
         let pointer = GetMousePosition()
         let isPressed = IsMouseButtonPressed(.left)
         let wasTyping = cityPanel.isTyping
