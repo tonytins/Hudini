@@ -13,9 +13,16 @@ public enum ButtonRow {
     /// How tall the row is.
     public static let rowHeight: Int = height
 
-    /// Returns the index of the enabled button containing `point`, or `nil` if there is none.
-    /// Missing enabled flags leave buttons enabled. Pass the theme the row is drawn with, so
-    /// buttons are measured the same way.
+    /// Finds the enabled button under a point.
+    ///
+    /// - Parameters:
+    ///   - point: The point to test, in screen coordinates.
+    ///   - corner: The row's bottom-right corner.
+    ///   - labels: The buttons' labels, left to right.
+    ///   - enabled: Whether each button is enabled, or `nil` for all of them. A button with no flag
+    ///     is enabled.
+    ///   - theme: The theme the row is drawn with, so buttons are measured the same way.
+    /// - Returns: The index of the enabled button containing `point`, or `nil` if there is none.
     public static func buttonIndex(
         at point: Vector2,
         endingAt corner: Vector2,
@@ -31,7 +38,15 @@ public enum ButtonRow {
         return nil
     }
 
-    /// Draws the row. Disabled buttons are dimmed; missing enabled flags leave buttons enabled.
+    /// Draws the row. Disabled buttons are dimmed.
+    ///
+    /// - Parameters:
+    ///   - labels: The buttons' labels, left to right.
+    ///   - corner: The row's bottom-right corner.
+    ///   - mousePosition: The pointer, which highlights the enabled button under it.
+    ///   - enabled: Whether each button is enabled, or `nil` for all of them. A button with no flag
+    ///     is enabled.
+    ///   - theme: The theme to draw with.
     public static func draw(
         labels: [String],
         endingAt corner: Vector2,

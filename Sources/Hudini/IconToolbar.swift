@@ -7,7 +7,12 @@ public enum IconToolbar {
     private static let padding: Float = 6
     private static let barHeight = buttonSize + (padding * 2)
 
-    /// Returns the toolbar's bounds inside an area for the given item count.
+    /// Returns the toolbar's bounds in the bottom-left corner of an area.
+    ///
+    /// - Parameters:
+    ///   - itemCount: How many buttons the toolbar holds.
+    ///   - area: The area the toolbar sits in.
+    ///   - inset: The room between the toolbar and the area's left and bottom edges.
     public static func bounds(
         itemCount: Int,
         in area: Rectangle,
@@ -30,7 +35,14 @@ public enum IconToolbar {
         )
     }
 
-    /// Returns a button's bounds, or `nil` when `index` is outside the toolbar.
+    /// Returns a button's bounds.
+    ///
+    /// - Parameters:
+    ///   - index: The button's position, from the left.
+    ///   - itemCount: How many buttons the toolbar holds.
+    ///   - area: The area the toolbar sits in.
+    ///   - inset: The room between the toolbar and the area's left and bottom edges.
+    /// - Returns: The button's bounds, or `nil` when `index` is outside the toolbar.
     public static func buttonBounds(
         at index: Int,
         itemCount: Int,
@@ -57,7 +69,14 @@ public enum IconToolbar {
         )
     }
 
-    /// Returns the index of the button containing `point`, or `nil` when none does.
+    /// Finds the button under a point.
+    ///
+    /// - Parameters:
+    ///   - point: The point to test, in screen coordinates.
+    ///   - itemCount: How many buttons the toolbar holds.
+    ///   - area: The area the toolbar sits in.
+    ///   - inset: The room between the toolbar and the area's left and bottom edges.
+    /// - Returns: The index of the button containing `point`, or `nil` when none does.
     public static func buttonIndex(
         at point: Vector2,
         itemCount: Int,
@@ -80,9 +99,19 @@ public enum IconToolbar {
         return nil
     }
 
-    /// Draws the toolbar and each icon. The host game provides icons and owns selection state.
+    /// Draws the toolbar and each icon. The host provides the icons and owns the selection.
     ///
-    /// Set `showsBackground` to `false` when placing the buttons on a shared HUD surface.
+    /// - Parameters:
+    ///   - itemCount: How many buttons the toolbar holds.
+    ///   - selectedIndex: The selected button, or `nil` for none.
+    ///   - mousePosition: The pointer, which highlights the button under it.
+    ///   - area: The area the toolbar sits in.
+    ///   - inset: The room between the toolbar and the area's left and bottom edges.
+    ///   - theme: The theme to draw with.
+    ///   - showsBackground: Whether to draw the toolbar's background. Pass `false` when the buttons
+    ///     sit on a shared HUD surface.
+    ///   - drawIcon: Draws one button's icon, given its index, its bounds, and the color to draw
+    ///     it in, which is the accent while it's selected or under the pointer.
     @MainActor
     public static func draw(
         itemCount: Int,

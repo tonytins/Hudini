@@ -271,7 +271,7 @@ as the only game that does. Stacks of controls are left for later.
   game that needs them.
 - [x] Show it in a third demo, PearOS: a pretend desktop whose bar follows the window
   in front.
-- [ ] Document the library with DocC: a catalog, and comments rewritten for it.
+- [x] Document the library with DocC: a catalog, and comments rewritten for it.
 
 ## Later
 

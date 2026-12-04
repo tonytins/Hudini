@@ -69,7 +69,7 @@ public struct InterfaceTheme: Sendable {
     /// The sizes components draw their text at, in pixels.
     ///
     /// Title bars, buttons, and panels keep their heights, so a size much larger than the default
-    /// can outgrow them. `TextField`, `TextArea`, `TextList`, and a UIScript `<Style>` can each
+    /// can outgrow them. ``TextField``, ``TextArea``, ``TextList``, and a UIScript `<Style>` can each
     /// set their own size, which wins over these.
     public struct TextSizes: Sendable {
         /// Window titles.
@@ -78,9 +78,9 @@ public struct InterfaceTheme: Sendable {
         public let label: Int
         /// Lists, panel messages, toolbar items, the notice button, and UIScript text and buttons.
         public let body: Int
-        /// `ButtonRow` and `ConfirmPanel` buttons.
+        /// ``ButtonRow`` and ``ConfirmPanel`` buttons.
         public let button: Int
-        /// `TextField` and `TextArea`.
+        /// ``TextField`` and ``TextArea``.
         public let input: Int
         /// UIScript tooltips, and text in the `caption` size role.
         public let tooltip: Int
@@ -90,6 +90,8 @@ public struct InterfaceTheme: Sendable {
         public let largeTitle: Int
 
         /// Creates a set of sizes, all positive. Unspecified sizes use Hudini's standard ones.
+        ///
+        /// Each parameter sets the property of the same name.
         public init(
             title: Int = 16,
             label: Int = 16,
@@ -115,7 +117,10 @@ public struct InterfaceTheme: Sendable {
         }
     }
 
-    /// Creates a theme. Anything unspecified uses Hudini's standard look.
+    /// Creates a theme. Anything left out uses Hudini's standard look.
+    ///
+    /// Each parameter sets the property of the same name. Without `isDark`, the theme goes by how
+    /// dark `panel` is.
     public init(
         accent: Color = Color(r: 240, g: 190, b: 90, a: 255),
         inputBackground: Color = Color(r: 0, g: 0, b: 0, a: 255),
@@ -225,17 +230,21 @@ public struct InterfaceTheme: Sendable {
         replacingFonts(font: font, monospaceFont: monospaceFont)
     }
 
-    /// Returns this theme with the fonts `appearance`'s `<Fonts>` names in place of its own.
+    /// Returns this theme with the fonts an appearance's `<Fonts>` names in place of its own.
     ///
-    /// `loadFont` is called for each font `<Fonts>` names, after `InitWindow`. As with the theme's
-    /// own fonts, the host owns them: it caches them, so a font a `UIView` also loads isn't loaded
-    /// twice, and unloads them before `CloseWindow`. A font `<Fonts>` leaves out, or that
-    /// `loadFont` can't supply, keeps the theme's, so the host's `loadFont` is the place to report
-    /// a font that didn't load.
+    /// As with the theme's own fonts, the host owns the ones `loadFont` supplies: it caches them, so a
+    /// font a ``UIView`` also loads isn't loaded twice, and unloads them before `CloseWindow`. A font
+    /// `<Fonts>` leaves out, or that `loadFont` can't supply, keeps the theme's, so the host's
+    /// `loadFont` is the place to report a font that didn't load.
     ///
-    /// Pass the result to every component the game draws, including `WindowFrame`, `ButtonRow`,
-    /// and `NoticePanel`, and call this again on a new theme, such as when switching to dark mode.
+    /// Pass the result to every component the game draws, including ``WindowFrame``, ``ButtonRow``,
+    /// and ``NoticePanel``, and call this again on a new theme, such as when switching to dark mode.
     /// See `docs/design/2026-11-25-fonts.md`.
+    ///
+    /// - Parameters:
+    ///   - appearance: The appearance whose `<Fonts>` names the fonts.
+    ///   - loadFont: Loads a font file at a size, after `InitWindow`, or returns `nil` when it can't.
+    /// - Returns: A copy of this theme with the appearance's fonts.
     public func withFonts(from appearance: Appearance, loadFont: (UIScript.FontResource) -> Font?) -> InterfaceTheme {
         guard let fonts = appearance.themeFonts else {
             return self
@@ -283,6 +292,13 @@ public struct InterfaceTheme: Sendable {
     /// matches its controls.
     ///
     /// Call it while drawing, between `BeginDrawing` and `EndDrawing`.
+    ///
+    /// - Parameters:
+    ///   - text: The text to draw.
+    ///   - x: The left edge, in pixels.
+    ///   - y: The top edge, in pixels.
+    ///   - size: The text size, in pixels.
+    ///   - color: The text's color.
     @MainActor
     public func drawText(_ text: String, x: Int, y: Int, size: Int, color: Color) {
         guard let font = loadedFont else {
@@ -292,9 +308,13 @@ public struct InterfaceTheme: Sendable {
         DrawTextEx(font, text, Vector2(x: Float(x), y: Float(y)), Float(size), fontSpacing, color)
     }
 
-    /// Returns how wide `drawText(_:x:y:size:color:)` draws `text`, in pixels.
+    /// Returns how wide ``drawText(_:x:y:size:color:)`` draws `text`, in pixels.
     ///
     /// Measuring needs raylib's window, and returns zero before `InitWindow`.
+    ///
+    /// - Parameters:
+    ///   - text: The text to measure.
+    ///   - size: The text size, in pixels.
     @MainActor
     public func textWidth(of text: String, size: Int) -> Int {
         guard let font = loadedFont else {
@@ -304,7 +324,13 @@ public struct InterfaceTheme: Sendable {
     }
 
     /// Wraps `text` into lines that fit `maximumWidth` pixels when drawn with
-    /// `drawText(_:x:y:size:color:)`, breaking between words where it can. See `TextWrapper`.
+    /// ``drawText(_:x:y:size:color:)``, breaking between words where it can. See ``TextWrapper``.
+    ///
+    /// - Parameters:
+    ///   - text: The text to wrap.
+    ///   - size: The text size, in pixels.
+    ///   - maximumWidth: The widest a line may be, in pixels.
+    /// - Returns: The lines, top to bottom.
     @MainActor
     public func wrappedLines(for text: String, size: Int, maximumWidth: Int) -> [String] {
         TextWrapper.lines(for: text, maximumWidth: maximumWidth) { textWidth(of: $0, size: size) }
@@ -329,6 +355,10 @@ public struct InterfaceTheme: Sendable {
     private static let cornerSegments = 8
 
     /// Fills a shape with the theme's corners, or a plain rectangle when `cornerRadius` is zero.
+    ///
+    /// - Parameters:
+    ///   - bounds: The shape to fill.
+    ///   - color: The fill color.
     @MainActor
     public func fillRectangle(_ bounds: Rectangle, _ color: Color) {
         let radius = cornerRadius(for: bounds)
@@ -340,6 +370,11 @@ public struct InterfaceTheme: Sendable {
     }
 
     /// Outlines a shape with the theme's corners, drawing inside `bounds` as a square outline does.
+    ///
+    /// - Parameters:
+    ///   - bounds: The shape to outline.
+    ///   - color: The outline's color.
+    ///   - thickness: The outline's width, in pixels.
     @MainActor
     public func outlineRectangle(_ bounds: Rectangle, _ color: Color, thickness: Float = 1) {
         // raylib draws a rounded outline outside its rectangle and a square one inside.
@@ -358,7 +393,7 @@ public struct InterfaceTheme: Sendable {
     }
 
     /// Fills a title bar, rounding only its top corners, from `titleBar` to `titleBarBottom`, the way
-    /// `WindowFrame` does.
+    /// ``WindowFrame`` does.
     @MainActor
     public func fillTitleBar(_ bar: Rectangle) {
         let radius = cornerRadius(for: bar)
@@ -397,7 +432,7 @@ public struct InterfaceTheme: Sendable {
         }
     }
 
-    /// Returns the radius `fillRectangle(_:_:)` draws `bounds` with: `cornerRadius`, or the largest
+    /// Returns the radius ``fillRectangle(_:_:)`` draws `bounds` with: `cornerRadius`, or the largest
     /// that fits a smaller shape.
     public func cornerRadius(for bounds: Rectangle) -> Float {
         max(0, min(cornerRadius, min(bounds.width, bounds.height) / 2))

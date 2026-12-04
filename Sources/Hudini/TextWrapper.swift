@@ -3,17 +3,28 @@ import Raylib
 
 /// Wraps text into lines that fit a measured pixel width.
 public enum TextWrapper {
-    /// Returns lines measured with raylib's default font at the given size.
+    /// Wraps text into lines measured with raylib's default font.
+    ///
+    /// - Parameters:
+    ///   - text: The text to wrap.
+    ///   - fontSize: The text size, in pixels.
+    ///   - maximumWidth: The widest a line may be, in pixels.
+    /// - Returns: The lines, top to bottom.
     @MainActor
     public static func lines(for text: String, fontSize: Int, maximumWidth: Int) -> [String] {
         lines(for: text, maximumWidth: maximumWidth) { MeasureText($0, fontSize) }
     }
 
-    /// Returns lines that fit `maximumWidth` according to `width`.
+    /// Wraps text into lines no wider than a measure allows.
     ///
-    /// Lines break between words. A word too wide for a whole line breaks between
-    /// its characters. A single character always takes a line, even if it does
-    /// not fit.
+    /// Lines break between words. A word too wide for a whole line breaks between its characters. A
+    /// single character always takes a line, even if it does not fit.
+    ///
+    /// - Parameters:
+    ///   - text: The text to wrap.
+    ///   - maximumWidth: The widest a line may be.
+    ///   - width: Measures a piece of text, in the same units as `maximumWidth`.
+    /// - Returns: The lines, top to bottom.
     public static func lines(
         for text: String,
         maximumWidth: Int,

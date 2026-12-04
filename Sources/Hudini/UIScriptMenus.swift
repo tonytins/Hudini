@@ -4,13 +4,20 @@ extension UIScript {
     /// A drop-down menu for a global menu bar, as a desktop shows the focused app's menus along the
     /// top of the screen.
     ///
-    /// A document's menus come from `<Menu>` elements, in `UIScript.menus`. A host builds its own,
-    /// such as an app or system menu, with `init(name:title:hotkey:role:entries:)`, and puts both
-    /// in a `MenuBar`, with `merging(_:into:)` when its menus take a document's by role.
+    /// A document's menus come from `<Menu>` elements, in ``UIScript/menus``. A host builds its own,
+    /// such as an app or system menu, with ``UIScript/Menu/init(name:title:hotkey:role:entries:)``, and puts both
+    /// in a ``MenuBar``, with ``UIScript/Menu/merging(_:into:)`` when its menus take a document's by role.
     public struct Menu: Equatable, Sendable {
         /// The host's standard menu a document's menu adds to.
         public enum Role: String, CaseIterable, Sendable {
-            case file, edit, view, help
+            /// The menu for opening, saving, and closing documents.
+            case file
+            /// The menu for undo, the clipboard, and selection.
+            case edit
+            /// The menu for how things are shown.
+            case view
+            /// The menu for help and information about the app.
+            case help
         }
 
         /// One line of a menu.
@@ -38,6 +45,8 @@ extension UIScript {
         public var entries: [Entry]
 
         /// Creates a menu.
+        ///
+        /// Each parameter sets the property of the same name.
         public init(name: String, title: String, hotkey: Character? = nil, role: Role? = nil, entries: [Entry] = []) {
             self.name = name
             self.title = title
@@ -61,11 +70,16 @@ extension UIScript {
 
         /// Returns a menu bar's menus for a host with menus of its own and a document in focus.
         ///
-        /// The host's menus come first, then the document's. A document menu with a `role`, or
-        /// titled exactly `File`, `Edit`, `View`, or `Help`, joins the host menu with that role
-        /// instead: its entries go first, then a separator, then the host's, and a host item gives
-        /// way to a document item with the same shortcut. A document menu whose role no host menu
-        /// has stays a menu of its own.
+        /// The host's menus come first, then the document's. A document menu with a ``role``, or titled
+        /// exactly `File`, `Edit`, `View`, or `Help`, joins the host menu with that role instead: its
+        /// entries go first, then a separator, then the host's, and a host item gives way to a document
+        /// item with the same shortcut. A document menu whose role no host menu has stays a menu of its
+        /// own.
+        ///
+        /// - Parameters:
+        ///   - document: The menus of the document in focus, such as the front window's.
+        ///   - host: The host's own menus. Give each standard one its ``role``.
+        /// - Returns: The menus for the bar, left to right.
         public static func merging(_ document: [Menu], into host: [Menu]) -> [Menu] {
             var merged = host
             for menu in document {
@@ -104,6 +118,8 @@ extension UIScript {
         public var shortcut: Shortcut?
 
         /// Creates an item.
+        ///
+        /// Each parameter sets the property of the same name.
         public init(name: String, title: String, hotkey: Character? = nil, shortcut: Shortcut? = nil) {
             self.name = name
             self.title = title
@@ -128,8 +144,15 @@ extension UIScript {
         /// The letter or digit, uppercased.
         public let key: Character
 
-        /// Creates a shortcut, or returns `nil` when it holds neither Ctrl nor Alt, or `key` isn't
-        /// one ASCII letter or digit.
+        /// Creates a shortcut.
+        ///
+        /// - Parameters:
+        ///   - control: Whether Ctrl is held.
+        ///   - alt: Whether Alt is held.
+        ///   - shift: Whether Shift is held.
+        ///   - key: One ASCII letter or digit, in either case.
+        /// - Returns: `nil` when the shortcut holds neither Ctrl nor Alt, or `key` isn't one ASCII letter
+        ///   or digit.
         public init?(control: Bool = false, alt: Bool = false, shift: Bool = false, key: Character) {
             guard control || alt, Self.isLetterOrDigit(key) else {
                 return nil

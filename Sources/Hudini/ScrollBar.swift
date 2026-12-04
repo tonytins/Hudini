@@ -1,6 +1,6 @@
 import Raylib
 
-/// The scroll bar a `TextList` or `TextArea` draws down its right edge once its lines don't all
+/// The scroll bar a ``TextList`` or ``TextArea`` draws down its right edge once its lines don't all
 /// fit, so a game never has to place a control beside one to scroll it.
 ///
 /// Without art it's VentureOS's classic bar, drawn from the theme: 15 pixels wide, taken from the

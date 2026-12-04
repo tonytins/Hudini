@@ -43,7 +43,11 @@ public final class NoticePanel {
         )
     }
 
-    /// Presents the notice with a title and message.
+    /// Presents the notice.
+    ///
+    /// - Parameters:
+    ///   - title: The panel's title.
+    ///   - message: The notice's text.
     public func show(title: String, message: String) {
         frame.title = title
         self.message = message

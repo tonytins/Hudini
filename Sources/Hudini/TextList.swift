@@ -131,8 +131,16 @@ public final class TextList {
     }
 
 
-    /// Creates a text list using the host's ordered items. Without a `fontSize`, it uses the
-    /// theme's `body` size.
+    /// Creates a list of the host's items.
+    ///
+    /// - Parameters:
+    ///   - items: The items, top to bottom.
+    ///   - fontSize: The text's size, or `nil` for the theme's `body` size.
+    ///   - theme: The colors and size the list draws with.
+    ///   - textColor: The text's color, or `nil` for the theme's.
+    ///   - backgroundColor: The background's color, or `nil` for the theme's.
+    ///   - borderColor: The border's color, or `nil` for the theme's.
+    ///   - isSelectable: Whether clicking an item selects it.
     public init(
         items: [String] = [],
         fontSize: Int? = nil,
@@ -156,7 +164,7 @@ public final class TextList {
     /// selection on a selectable list.
     ///
     /// A press on the scroll bar, and the pointer until it's let go, belong to the bar, so they
-    /// never select an item. Positive values passed to `scroll(byLines:)` move toward older
+    /// never select an item. Positive values passed to ``scroll(byLines:)`` move toward older
     /// content. Returns an event when a click selects a different item, or when a second click on
     /// the same item within `doubleClickInterval` makes a double-click.
     @discardableResult
@@ -236,8 +244,13 @@ public final class TextList {
         return result.tookPointer
     }
 
-    /// Returns the index of the item drawn at `point`, or `nil` when no item is there. An item
-    /// that wraps covers all of its lines. This works whether or not the list is selectable.
+    /// Finds the item drawn under a point. An item that wraps covers all of its lines. This works
+    /// whether or not the list is selectable.
+    ///
+    /// - Parameters:
+    ///   - point: The point to test, in screen coordinates.
+    ///   - bounds: Where the list is drawn.
+    /// - Returns: The item's index, or `nil` when no item is there.
     public func itemIndex(at point: Vector2, in bounds: Rectangle) -> Int? {
         prepareLines(for: bounds)
         let distance = point.y - bounds.y - Float(Self.padding)

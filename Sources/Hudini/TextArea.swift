@@ -10,7 +10,7 @@ import Raylib
 /// The caret stays at the end of the text, and typing scrolls it back into view. The built-in
 /// raylib font draws printable ASCII, so other characters are ignored.
 ///
-/// An area can remember its bounds through `place(in:)`, for example from a `FormLayout`, or
+/// An area can remember its bounds through `place(in:)`, for example from a ``FormLayout``, or
 /// receive them on each `update(in:)` and `draw(in:)`.
 @MainActor
 public final class TextArea: FormLayoutControl {
@@ -106,8 +106,19 @@ public final class TextArea: FormLayoutControl {
     /// placeholder is placed the same way.
     public var alignment: UIScript.TextAlignment = .left
 
-    /// Creates an area that accepts at most `maximumLength` characters, counting line breaks.
-    /// Without a `fontSize`, it uses the theme's `input` size.
+    /// Creates a text area.
+    ///
+    /// - Parameters:
+    ///   - text: The text it starts with.
+    ///   - maximumLength: The most characters it accepts, counting line breaks.
+    ///   - fontSize: The text's size, or `nil` for the theme's `input` size.
+    ///   - theme: The colors and size the area draws with.
+    ///   - placeholder: Text shown in the secondary color while the area is empty, or `nil` for none.
+    ///   - textColor: The text's color, or `nil` for the theme's.
+    ///   - backgroundColor: The background's color, or `nil` for the theme's.
+    ///   - borderColor: The border's color, or `nil` for the theme's.
+    ///   - isReadOnly: Whether the area only displays text. See ``isReadOnly``.
+    ///   - follows: Whether it stays at its last line as text arrives. See ``follows``.
     public convenience init(
         text: String = "",
         maximumLength: Int,
@@ -198,12 +209,12 @@ public final class TextArea: FormLayoutControl {
         (lineCount * lineHeight) - TextArea.lineGap + (TextArea.padding * 2)
     }
 
-    /// The area's default four-line height when used in a `FormLayout`.
+    /// The area's default four-line height when used in a ``FormLayout``.
     public var formHeight: Float {
         Float(height(forLineCount: 4))
     }
 
-    /// Assigns the area's bounds, for example when placing it in a `FormLayout`.
+    /// Assigns the area's bounds, for example when placing it in a ``FormLayout``.
     public func place(in bounds: Rectangle) {
         self.bounds = bounds
     }
@@ -310,7 +321,7 @@ public final class TextArea: FormLayoutControl {
     }
 
 
-    /// Moves through the text. Positive values reveal earlier lines, as for `TextList`.
+    /// Moves through the text. Positive values reveal earlier lines, as for ``TextList``.
     public func scroll(byLines lineCount: Int) {
         firstLine = min(max(firstLine - lineCount, 0), lastFirstLine)
     }
@@ -416,7 +427,7 @@ public final class TextArea: FormLayoutControl {
             }
     }
 
-    /// The first line the area shows, after the last `update(in:)` or `draw(in:)`.
+    /// The first line the area shows, after the last ``update(in:)`` or ``draw(in:)``.
     var firstVisibleLine: Int {
         firstLine
     }

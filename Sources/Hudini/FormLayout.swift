@@ -1,6 +1,6 @@
 import Raylib
 
-/// A control that can be positioned by a `FormLayout`.
+/// A control that can be positioned by a ``FormLayout``.
 @MainActor
 public protocol FormLayoutControl: AnyObject {
     /// The control's default height in a form.
@@ -25,7 +25,7 @@ public final class FormLayout {
     private let footerHeight: Float
     private let bottomInset: Float
     /// The theme whose `label` size the labels get room for. Setting it lays the form out again on
-    /// the next `layout(in:)`. A form doesn't own its controls, so set their themes too.
+    /// the next ``layout(in:)``. A form doesn't own its controls, so set their themes too.
     public var theme: InterfaceTheme {
         didSet {
             lastBounds = nil
@@ -39,8 +39,12 @@ public final class FormLayout {
     /// A labeled control's height in the form.
     @MainActor
     public struct Field {
+        /// The text drawn above the control.
         public let label: String
+
+        /// The control the form places.
         public let control: any FormLayoutControl
+
         private let customHeight: Float?
 
         /// The control's height: the one given when creating the field, or the control's form
@@ -50,6 +54,10 @@ public final class FormLayout {
         }
 
         /// Creates a field using the control's default form height.
+        ///
+        /// - Parameters:
+        ///   - label: The text drawn above the control.
+        ///   - control: The control the form places.
         public init(label: String, control: any FormLayoutControl) {
             precondition(control.formHeight > 0, "control formHeight must be positive")
             self.label = label
@@ -58,6 +66,11 @@ public final class FormLayout {
         }
 
         /// Creates a field with a custom control height.
+        ///
+        /// - Parameters:
+        ///   - label: The text drawn above the control.
+        ///   - control: The control the form places.
+        ///   - height: The control's height. Must be positive.
         public init(label: String, control: any FormLayoutControl, height: Float) {
             precondition(height > 0, "height must be positive")
             self.label = label
@@ -68,21 +81,33 @@ public final class FormLayout {
 
     /// The calculated positions for one label and its control.
     public struct FieldFrames {
+        /// The field's label.
         public let label: String
+
+        /// The label's top-left corner.
         public let labelPosition: Vector2
+
+        /// Where the control sits.
         public let controlBounds: Rectangle
     }
 
     /// The fields in the same order as their descriptions.
     public private(set) var fields: [FieldFrames] = []
 
-    /// The lower-right corner where a `ButtonRow` can be drawn.
+    /// The lower-right corner where a ``ButtonRow`` can be drawn.
     public private(set) var buttonRowCorner = Vector2.zero
 
-    /// Creates a form layout with fixed spacing.
+    /// Creates a form layout with fixed spacing. Every inset and spacing must not be negative.
     ///
-    /// `footerHeight` reserves room below the fields for buttons or other actions. Each label gets
-    /// room for `theme`'s `label` size.
+    /// - Parameters:
+    ///   - descriptions: The fields, top to bottom.
+    ///   - horizontalInset: The room on each side of the labels and controls.
+    ///   - topInset: The room above the first label.
+    ///   - labelSpacing: The room between a label and its control.
+    ///   - fieldSpacing: The room between a control and the next field's label.
+    ///   - footerHeight: Room reserved below the fields for buttons or other actions.
+    ///   - bottomInset: The room below ``buttonRowCorner``.
+    ///   - theme: The theme whose `label` size each label gets room for.
     public init(
         fields descriptions: [Field],
         horizontalInset: Float = 10,

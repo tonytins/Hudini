@@ -51,6 +51,8 @@ public final class ItemGrid {
         }
 
         /// Creates an item.
+        ///
+        /// Each parameter sets the property of the same name.
         public init(name: String? = nil, title: String = "", content: Content, tooltip: String? = nil) {
             self.name = name
             self.title = title
@@ -123,7 +125,16 @@ public final class ItemGrid {
         textColorOverride ?? theme.text
     }
 
-    /// Creates a grid. Without a `fontSize`, titles use the theme's `body` size.
+    /// Creates a grid.
+    ///
+    /// - Parameters:
+    ///   - itemSize: Each item's cell, without the title under it.
+    ///   - spacing: The room between cells, across and down.
+    ///   - titles: Which items show their titles under their cells.
+    ///   - items: The items, in the order they fill the rows.
+    ///   - fontSize: The titles' size, or `nil` for the theme's `body` size.
+    ///   - theme: The colors and size the grid draws with.
+    ///   - textColor: The titles' color, or `nil` for the theme's.
     public init(
         itemSize: Vector2,
         spacing: Float = UIScript.Grid.defaultSpacing,
@@ -195,11 +206,15 @@ public final class ItemGrid {
         firstRow = min(max(firstRow, 0), max(0, shape.rows - shape.visibleRows))
     }
 
-    /// Returns the cell of the item at `index` at `bounds`, or `nil` when there's no such item or
-    /// it's scrolled out of view.
+    /// Returns an item's cell, such as for an editor to draw its own selection on.
     ///
     /// The cell is the item's picture, swatch, or tile only. It leaves out the title under it and
-    /// the ring drawn around the chosen item, so an editor can draw its own selection on it.
+    /// the ring drawn around the chosen item.
+    ///
+    /// - Parameters:
+    ///   - index: The item's index in ``items``.
+    ///   - bounds: Where the grid is drawn.
+    /// - Returns: The cell, or `nil` when there's no such item or it's scrolled out of view.
     public func cell(of index: Int, in bounds: Rectangle) -> Rectangle? {
         let shape = shape(in: bounds)
         clampScroll(shape)
@@ -219,8 +234,12 @@ public final class ItemGrid {
         )
     }
 
-    /// Returns the index of the item at `point`, on its cell or its title, or `nil` when no item
-    /// is there.
+    /// Finds the item under a point, on its cell or its title.
+    ///
+    /// - Parameters:
+    ///   - point: The point to test, in screen coordinates.
+    ///   - bounds: Where the grid is drawn.
+    /// - Returns: The item's index, or `nil` when no item is there.
     public func itemIndex(at point: Vector2, in bounds: Rectangle) -> Int? {
         let shape = shape(in: bounds)
         clampScroll(shape)
@@ -242,8 +261,13 @@ public final class ItemGrid {
         return index < items.count ? index : nil
     }
 
-    /// What shows while the pointer rests at `point`: the item's tooltip, or its title when the
-    /// grid shows no titles; `nil` elsewhere.
+    /// Returns what shows while the pointer rests on an item.
+    ///
+    /// - Parameters:
+    ///   - point: Where the pointer rests, in screen coordinates.
+    ///   - bounds: Where the grid is drawn.
+    /// - Returns: The item's tooltip, or its title when the grid shows no titles, or `nil` when
+    ///   neither applies or no item is under `point`.
     public func tooltip(at point: Vector2, in bounds: Rectangle) -> String? {
         itemIndex(at: point, in: bounds).flatMap(tooltip(forItem:))
     }
@@ -315,14 +339,21 @@ public final class ItemGrid {
         return .selected(index)
     }
 
-    /// Moves through the rows at `bounds`. Positive values move toward later rows.
+    /// Moves through the rows, staying within them.
+    ///
+    /// - Parameters:
+    ///   - rowCount: How many rows to move. Positive values move toward later rows.
+    ///   - bounds: Where the grid is drawn, which decides how many rows show.
     public func scroll(byRows rowCount: Int, in bounds: Rectangle) {
         firstRow += rowCount
         clampScroll(shape(in: bounds))
     }
 
-    /// Scrolls the fewest rows that bring the item at `index` into view at `bounds`. Does nothing
-    /// for an index outside `items`.
+    /// Scrolls the fewest rows that bring an item into view.
+    ///
+    /// - Parameters:
+    ///   - index: The item's index in ``items``. An index outside them does nothing.
+    ///   - bounds: Where the grid is drawn, which decides how many rows show.
     public func scroll(toShow index: Int, in bounds: Rectangle) {
         guard items.indices.contains(index) else {
             return
@@ -337,10 +368,14 @@ public final class ItemGrid {
         clampScroll(shape)
     }
 
-    /// Moves through the rows by a mouse wheel reading, where positive values, a wheel turned
-    /// away from the user, move toward earlier rows.
+    /// Moves through the rows by a mouse wheel reading.
     ///
     /// Partial rows carry over to later calls, so the small steps a trackpad reports still add up.
+    ///
+    /// - Parameters:
+    ///   - movement: The wheel's reading. Positive values, a wheel turned away from the user, move
+    ///     toward earlier rows.
+    ///   - bounds: Where the grid is drawn, which decides how many rows show.
     public func scroll(byWheelMovement movement: Float, in bounds: Rectangle) {
         guard movement.isFinite else {
             return

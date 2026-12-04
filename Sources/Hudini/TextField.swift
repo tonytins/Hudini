@@ -5,7 +5,7 @@ import Raylib
 /// last one, repeating while held. Raylib's built-in font draws only printable ASCII, so other
 /// characters are not taken.
 ///
-/// A field can remember its bounds through `place(in:)`, for example from a `FormLayout`, or
+/// A field can remember its bounds through `place(in:)`, for example from a ``FormLayout``, or
 /// receive them on each `update(in:)` and `draw(in:)`.
 @MainActor
 public final class TextField: FormLayoutControl {
@@ -80,8 +80,21 @@ public final class TextField: FormLayoutControl {
     /// Text that doesn't fit fills the field from the left and scrolls, whatever the alignment.
     public var alignment: UIScript.TextAlignment = .left
 
-    /// Creates a field that accepts at most `maximumLength` characters. Without a `fontSize`, it
-    /// uses the theme's `input` size.
+    /// Creates a text field.
+    ///
+    /// - Parameters:
+    ///   - text: The text it starts with.
+    ///   - maximumLength: The most characters it accepts.
+    ///   - characters: Whether the field accepts a typed character. Others are dropped.
+    ///   - fontSize: The text's size, or `nil` for the theme's `input` size.
+    ///   - theme: The colors and size the field draws with.
+    ///   - placeholder: Text shown in the secondary color while the field is empty, or `nil` for
+    ///     none.
+    ///   - textColor: The text's color, or `nil` for the theme's.
+    ///   - backgroundColor: The background's color, or `nil` for the theme's.
+    ///   - borderColor: The border's color, or `nil` for the theme's.
+    ///   - isReadOnly: Whether the field only displays text. See ``isReadOnly``.
+    ///   - isSecure: Whether it masks what's typed, as a password field does. See ``isSecure``.
     public convenience init(
         text: String = "",
         maximumLength: Int,
@@ -171,12 +184,12 @@ public final class TextField: FormLayoutControl {
         fontSize + (TextField.padding * 2)
     }
 
-    /// The field's default height when used in a `FormLayout`.
+    /// The field's default height when used in a ``FormLayout``.
     public var formHeight: Float {
         Float(height)
     }
 
-    /// Assigns the field's bounds, for example when placing it in a `FormLayout`.
+    /// Assigns the field's bounds, for example when placing it in a ``FormLayout``.
     public func place(in bounds: Rectangle) {
         self.bounds = bounds
     }

@@ -6,13 +6,13 @@ import Raylib
 ///
 /// A frame works in one of two ways:
 ///
-/// - **Around a `UIView`**, made with `init(view:title:maximumTitleLength:)`. The frame
-///   drives the view: `updateWindow(in:)` handles the bar and the view and returns one list of
+/// - **Around a ``UIView``**, made with ``WindowFrame/init(view:title:maximumTitleLength:)``. The frame
+///   drives the view: ``WindowFrame/updateWindow(in:)`` handles the bar and the view and returns one list of
 ///   events, and `draw(in:)` draws both. The document describes the bar's toolbar items and
 ///   editable title, which the host reaches by name as it does the view's controls.
-/// - **Around the host's own content**, made with `init(title:maximumTitleLength:theme:)`. The host
+/// - **Around the host's own content**, made with ``WindowFrame/init(title:maximumTitleLength:theme:)``. The host
 ///   sets `toolbarItems` and `allowsTitleEditing`, handles `update(in:)`'s actions, and draws its
-///   content over `content(in:)`.
+///   content over ``WindowFrame/content(in:)``.
 ///
 /// Either way, close and minimize are requests: the frame never hides itself, and the host
 /// decides what happens.
@@ -75,8 +75,12 @@ public final class WindowFrame {
     // Where a resize's press landed and what size the content had, while the grip is held.
     private var resizeStart: (pointer: Vector2, size: Vector2)?
 
-    /// Creates a frame around the host's own content, with a title and maximum editable title
-    /// length.
+    /// Creates a frame around the host's own content.
+    ///
+    /// - Parameters:
+    ///   - title: The text on the title bar.
+    ///   - maximumTitleLength: The most characters the title takes while the player edits it.
+    ///   - theme: The colors and sizes the frame draws with.
     public convenience init(
         title: String,
         maximumTitleLength: Int = 80,
@@ -85,12 +89,15 @@ public final class WindowFrame {
         self.init(title: title, maximumTitleLength: maximumTitleLength, theme: theme, view: nil)
     }
 
-    /// Creates a frame around `view`, in the view's theme.
+    /// Creates a frame around a view, in the view's theme.
     ///
-    /// The document's `<ToolbarItem>`s go on the bar, and its `<TitleField>`, if any, makes the
-    /// title editable, with `maximumTitleLength` characters at most. Without a title field, the bar
-    /// shows `title`, which only the host changes. `allowsTitleEditing` and `toolbarItems` don't
-    /// apply to a frame around a view.
+    /// The document's `<ToolbarItem>`s go on the bar, and its `<TitleField>`, if any, makes the title
+    /// editable. ``allowsTitleEditing`` and ``toolbarItems`` don't apply to a frame around a view.
+    ///
+    /// - Parameters:
+    ///   - view: The view the window shows.
+    ///   - title: The text on the bar when the document has no title field. Only the host changes it.
+    ///   - maximumTitleLength: The most characters the document's title field takes.
     public convenience init(view: UIView, title: String = "", maximumTitleLength: Int = 256) {
         self.init(title: title, maximumTitleLength: maximumTitleLength, theme: view.theme, view: view)
     }
@@ -157,12 +164,12 @@ public final class WindowFrame {
     /// Whether the user can edit the title in place, for a frame around the host's own content.
     public var allowsTitleEditing: Bool = false
 
-    /// Draws into the view's regions, for a frame around a view. `draw(in:)` calls it with each
+    /// Draws into the view's regions, for a frame around a view. ``draw(in:)`` calls it with each
     /// visible region's name and screen bounds, in its place among the view's controls, as
-    /// `UIView.draw(at:drawRegion:)` does. Without it, regions draw nothing.
+    /// ``UIView/draw(at:drawRegion:)`` does. Without it, regions draw nothing.
     ///
     /// Set it once, such as where the window's handler is made, so the window draws its regions
-    /// wherever it's drawn, including by a `WindowManager`.
+    /// wherever it's drawn, including by a ``WindowManager``.
     public var drawRegion: ((_ name: String, _ bounds: Rectangle) -> Void)?
 
     /// Returns a validation message for an invalid edited title, or `nil` when it is valid.
@@ -194,7 +201,7 @@ public final class WindowFrame {
     /// the area's sides and bottom. A resize stops at the area's right and bottom edges.
     ///
     /// The area applies the next time the window is placed, so set it again when the screen or a
-    /// panel changes size. A `WindowManager` sets it on every window it opens from its own
+    /// panel changes size. A ``WindowManager`` sets it on every window it opens from its own
     /// `workArea`.
     public var workArea: Rectangle? {
         get { placement.area }
@@ -219,6 +226,10 @@ public final class WindowFrame {
 
     /// Returns whether `point` is on the resize grip. This is always false when the window can't
     /// be resized.
+    ///
+    /// - Parameters:
+    ///   - point: The point to test, in screen coordinates.
+    ///   - bounds: Where the window is drawn.
     public func isResizeGrip(at point: Vector2, in bounds: Rectangle) -> Bool {
         isResizable && CheckCollisionPointRec(point, Self.gripBounds(bounds))
     }
@@ -263,7 +274,7 @@ public final class WindowFrame {
     }
 
     /// The area under the title bar, where the window draws its own content. For a frame around a
-    /// view, `viewBounds(in:)` leaves out the view's sidebar.
+    /// view, ``viewBounds(in:)`` leaves out the view's sidebar.
     public static func content(in bounds: Rectangle) -> Rectangle {
         var contentBounds = bounds
         contentBounds.y += Float(titleHeight)
@@ -272,7 +283,7 @@ public final class WindowFrame {
     }
 
     /// Where the view sits: under the title bar, and beside its document's sidebar, if any. This is
-    /// `content(in:)` for a frame without a sidebar.
+    /// ``content(in:)`` for a frame without a sidebar.
     public func viewBounds(in bounds: Rectangle) -> Rectangle {
         var content = Self.content(in: bounds)
         content.x += sidebarWidth
@@ -324,13 +335,17 @@ public final class WindowFrame {
     }
 
     /// Returns bounds at the saved position or `start`, kept within reach in the `workArea`.
+    ///
+    /// - Parameters:
+    ///   - size: The window's size, title bar included.
+    ///   - start: Where its corner goes until it's dragged.
     public func place(size: Vector2, at start: Vector2) -> Rectangle {
         placement.bounds(size: size, initialOrigin: start)
     }
 
     /// Returns bounds that fit the view, its sidebar, and the title bar, at the saved position or
     /// `start`, kept within reach in the `workArea`. A frame around the host's own content has no
-    /// size of its own, so use `place(size:at:)` for one.
+    /// size of its own, so use ``place(size:at:)`` for one.
     public func place(at start: Vector2) -> Rectangle {
         let size = view?.windowSize ?? .zero
         return place(size: Vector2(x: size.x + sidebarWidth, y: size.y + Float(Self.titleHeight)), at: start)
@@ -386,6 +401,11 @@ public final class WindowFrame {
     /// Starts a drag on the title bar or selected toolbar item, but not on the close or minimize
     /// button, an unselected toolbar item, or an editable title. A frame around a view drags from
     /// none of its toolbar items, since each one reports a click.
+    ///
+    /// - Parameters:
+    ///   - point: Where the press landed, in screen coordinates.
+    ///   - bounds: Where the window is drawn.
+    /// - Returns: Whether a drag started.
     public func beginDragging(at point: Vector2, within bounds: Rectangle) -> Bool {
         let toolbarIndex = toolAt(point, bounds)
         if isCloseButton(at: point, in: bounds)
@@ -398,6 +418,11 @@ public final class WindowFrame {
     }
 
     /// Moves the window with the pointer while the button is held, and lets it go when it isn't.
+    ///
+    /// - Parameters:
+    ///   - point: The pointer, in screen coordinates.
+    ///   - isHeld: Whether the button is still held.
+    ///   - windowSize: The window's size, title bar included.
     public func drag(to point: Vector2, isHeld: Bool, windowSize: Vector2) {
         placement.drag(to: point, isHeld: isHeld, windowSize: windowSize)
     }
@@ -420,12 +445,20 @@ public final class WindowFrame {
     }
 
     /// Returns whether `point` is on the close button. This is always false when the frame has none.
+    ///
+    /// - Parameters:
+    ///   - point: The point to test, in screen coordinates.
+    ///   - bounds: Where the window is drawn.
     public func isCloseButton(at point: Vector2, in bounds: Rectangle) -> Bool {
         showsCloseButton && CheckCollisionPointRec(point, buttonBounds(bounds, slot: 0))
     }
 
     /// Returns whether `point` is on the minimize button. This is always false when the frame has
     /// none.
+    ///
+    /// - Parameters:
+    ///   - point: The point to test, in screen coordinates.
+    ///   - bounds: Where the window is drawn.
     public func isMinimizeButton(at point: Vector2, in bounds: Rectangle) -> Bool {
         showsMinimizeButton && CheckCollisionPointRec(point, buttonBounds(bounds, slot: showsCloseButton ? 1 : 0))
     }
@@ -444,7 +477,7 @@ public final class WindowFrame {
 
     /// Takes this frame's clicks on the bar, and the typing while the title is edited, and returns
     /// anything the host should act on. This is for a frame around the host's own content; a frame
-    /// around a view uses `updateWindow(in:)`.
+    /// around a view uses ``updateWindow(in:)``.
     ///
     /// Call it before the window's own input: while `isEditingTitle` was true at the start of the
     /// frame, the keyboard was the title's, and the window should leave Enter and Escape alone.
@@ -481,7 +514,7 @@ public final class WindowFrame {
     ///
     /// While the title is being edited, the keyboard is the title's. A click on one of the window's
     /// toolbar items keeps the edit, so an item such as Go can act on what was typed, which the
-    /// view's `text(named:)` returns. Escape or a click anywhere else puts the old text back. raylib
+    /// view's ``UIView/text(named:)`` returns. Escape or a click anywhere else puts the old text back. raylib
     /// also closes the window on Escape by default, so call `SetExitKey(.null)` after `InitWindow`.
     public func updateWindow(in bounds: Rectangle) -> [Event] {
         guard let view else {
@@ -613,7 +646,7 @@ public final class WindowFrame {
 
     /// Draws the window's background, border, and title bar, and for a frame around a view, the
     /// view in the content area, with `drawRegion` drawing into its regions. A frame around the host's own content leaves the host to draw
-    /// over the area `content(in:)` returns.
+    /// over the area ``content(in:)`` returns.
     public func draw(in bounds: Rectangle) {
         drawBar(in: bounds)
         if let view {

@@ -5,9 +5,9 @@ import Raylib
 /// The bar draws its menus' titles in the bounds the host gives it, and an open menu drops down
 /// below them. The host draws the bar's background, so it can be a plain strip, a `<Panel>`
 /// document with a region for the titles, or art of the game's own, and keeps the room it takes
-/// out of a `WindowManager`'s `workArea`.
+/// out of a ``WindowManager``'s `workArea`.
 ///
-/// Menus come from the host, a document, or both, merged with `UIScript.Menu.merging(_:into:)`:
+/// Menus come from the host, a document, or both, merged with ``UIScript/Menu/merging(_:into:)``:
 ///
 /// ```swift
 /// menuBar.menus = UIScript.Menu.merging(windows.frontWindow?.view?.menus ?? [], into: appMenus)
@@ -108,7 +108,11 @@ public final class MenuBar {
     // Measures text in tests, which have no window to measure with.
     var measure: ((String) -> Int)?
 
-    /// Creates a bar with these menus.
+    /// Creates a bar.
+    ///
+    /// - Parameters:
+    ///   - menus: The menus, left to right.
+    ///   - theme: The colors, font, and text size the bar draws with.
     public init(menus: [UIScript.Menu] = [], theme: InterfaceTheme = .standard) {
         self.menus = menus
         self.theme = theme
@@ -116,8 +120,14 @@ public final class MenuBar {
 
     // MARK: Disabled and checked
 
-    /// Disables or enables a menu or item by name. A disabled menu doesn't open, and a disabled
-    /// item can't be picked, from the menu or by its shortcut.
+    /// Disables or enables a menu or item by name.
+    ///
+    /// A disabled menu doesn't open, and a disabled item can't be picked, from the menu or by its
+    /// shortcut. Both draw in the theme's secondary text color.
+    ///
+    /// - Parameters:
+    ///   - isDisabled: Whether to disable it.
+    ///   - name: The menu's or item's name.
     public func setDisabled(_ isDisabled: Bool, named name: String) {
         if isDisabled {
             disabledNames.insert(name)
@@ -132,6 +142,10 @@ public final class MenuBar {
     }
 
     /// Marks an item with a check, such as a setting that's on, or clears it.
+    ///
+    /// - Parameters:
+    ///   - isChecked: Whether to check it.
+    ///   - name: The item's name.
     public func setChecked(_ isChecked: Bool, named name: String) {
         if isChecked {
             checkedNames.insert(name)
@@ -340,7 +354,11 @@ public final class MenuBar {
         Float(measure?(text) ?? theme.textWidth(of: text, size: fontSize))
     }
 
-    /// Returns where the title of the menu at `index` sits in a bar at `bounds`.
+    /// Returns where a menu's title sits in the bar.
+    ///
+    /// - Parameters:
+    ///   - index: The menu's index in ``menus``.
+    ///   - bounds: Where the bar is drawn.
     public func titleBounds(_ index: Int, in bounds: Rectangle) -> Rectangle {
         var x = bounds.x
         for menu in menus[..<index] {

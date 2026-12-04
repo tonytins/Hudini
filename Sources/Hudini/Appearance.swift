@@ -116,11 +116,11 @@ public struct Appearance: Sendable {
     /// font left out keeps the theme's.
     public struct ThemeFonts: Sendable, Equatable {
         /// The font text uses without a `font` in its style, or with `font="interface"`. It
-        /// replaces `InterfaceTheme.font`.
+        /// replaces ``InterfaceTheme/font``.
         public let `default`: String?
 
         /// The font a style with `font="monospace"` uses. It replaces
-        /// `InterfaceTheme.monospaceFont`.
+        /// ``InterfaceTheme/monospaceFont``.
         public let monospace: String?
     }
 

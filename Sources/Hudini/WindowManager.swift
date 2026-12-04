@@ -3,7 +3,7 @@ import Raylib
 /// A game's windows: their stacking order, which one is in front, which are minimized, and which
 /// get each frame's input.
 ///
-/// The manager holds `WindowFrame`s made with a view, from back to front. Each frame:
+/// The manager holds ``WindowFrame``s made with a view, from back to front. Each frame:
 ///
 /// - A press brings the window under it to the front.
 /// - Only the window in front takes input: clicks, the wheel, and keys. The windows behind it wait,
@@ -14,14 +14,14 @@ import Raylib
 ///   likes, such as a dock or a row of icons, from `minimizedWindows`.
 ///
 /// Close and minimize are requests, as everywhere in Hudini: a window's `.closeRequested` and
-/// `.minimizeRequested` reach the host, which calls `close(_:)` or `minimize(_:)` if it agrees.
+/// `.minimizeRequested` reach the host, which calls ``WindowManager/close(_:)`` or ``WindowManager/minimize(_:)`` if it agrees.
 ///
 /// Each window can carry its own handler, so its logic lives with it rather than in one big switch,
 /// and two hosts, such as a game and its editor, can open the same window with different handlers.
 /// `update()` also returns every event, labelled with its window, for a host that prefers one switch.
 ///
 /// HUD panels that never stack, such as a control panel along the screen's edge, stay outside the
-/// manager: draw them first, and use `contains(_:)` with their own check to keep clicks off the game.
+/// manager: draw them first, and use ``WindowManager/contains(_:)`` with their own check to keep clicks off the game.
 /// Set `workArea` to the room the panels leave, so windows open there and can't be dragged under
 /// them.
 @MainActor
@@ -34,6 +34,8 @@ public final class WindowManager {
         /// What it reported.
         public let event: WindowFrame.Event
 
+        /// Two events are equal when the same window, not merely an equal one, reported equal
+        /// events.
         public static func == (lhs: Event, rhs: Event) -> Bool {
             lhs.window === rhs.window && lhs.event == rhs.event
         }
@@ -66,7 +68,7 @@ public final class WindowManager {
     ///
     /// Leave out the room the host's panels take, such as a menu bar along the top or a control
     /// panel along the bottom. New windows open centered in it, and every open window's title bar
-    /// stays inside it, as `WindowFrame.workArea` describes. Setting it passes it to every open
+    /// stays inside it, as ``WindowFrame/workArea`` describes. Setting it passes it to every open
     /// window, so set it again when the screen or a panel changes size.
     public var workArea: Rectangle? {
         didSet {
@@ -116,7 +118,7 @@ public final class WindowManager {
     ///     modal window can't be minimized.
     ///   - dimsBehind: Whether a modal window dims everything drawn before it with the theme's
     ///     `overlay`.
-    ///   - handler: Receives the window's events during `update()`.
+    ///   - handler: Receives the window's events during ``update()``.
     public func open(
         _ window: WindowFrame,
         at start: Vector2? = nil,
@@ -231,7 +233,7 @@ public final class WindowManager {
     /// `.pressed` event with the item's name, so the window's handler takes menu items as it
     /// takes buttons. Returns the event, or `nil` when no window is showing.
     ///
-    /// Call it with a name `MenuBar.update(in:)` returned from the front window's view's `menus`,
+    /// Call it with a name ``MenuBar/update(in:)`` returned from the front window's view's `menus`,
     /// not one of the host's own menus.
     @discardableResult
     public func pressMenuItem(named name: String) -> Event? {

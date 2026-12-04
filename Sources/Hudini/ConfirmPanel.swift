@@ -64,6 +64,12 @@ public final class ConfirmPanel {
     }
 
     /// Presents a question with titles for its confirm and cancel actions.
+    ///
+    /// - Parameters:
+    ///   - title: The panel's title.
+    ///   - message: The question.
+    ///   - confirmTitle: The confirm button's label.
+    ///   - cancelTitle: The cancel button's label.
     public func show(
         title: String,
         message: String,

@@ -50,6 +50,10 @@ public final class ViewportCamera {
     }
 
     /// Zooms around a screen point so the world point beneath it stays fixed.
+    ///
+    /// - Parameters:
+    ///   - screenPoint: The point to zoom around, such as the pointer.
+    ///   - wheelDelta: The mouse wheel's reading. Positive values zoom in.
     public func zoom(at screenPoint: Vector2, by wheelDelta: Float) {
         if wheelDelta == 0.0 {
             return

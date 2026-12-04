@@ -1,19 +1,19 @@
 import Raylib
 
-/// The name `UIView` had before. It's the same class, so code using it keeps working.
+/// The name ``UIView`` had before. It's the same class, so code using it keeps working.
 @available(*, deprecated, renamed: "UIView")
 public typealias UIScriptView = UIView
 
-/// Builds, updates, and draws the controls and visuals a `UIScript` document describes.
+/// Builds, updates, and draws the controls and visuals a ``UIScript`` document describes.
 ///
 /// The view owns the controls and their interaction state. The host owns game
-/// data, actions, and images: it fills lists through `list(named:)`, draws into
-/// regions, shows and hides things by name, and handles the events `update(at:)`
+/// data, actions, and images: it fills lists through ``UIView/list(named:)``, draws into
+/// regions, shows and hides things by name, and handles the events ``UIView/update(at:)``
 /// returns.
 ///
 /// Create it once and keep it. The host draws any window frame or background
 /// behind the view, and it can place one view inside another by drawing it at a
-/// region's corner, or in a `WindowFrame`, without the document changing.
+/// region's corner, or in a ``WindowFrame``, without the document changing.
 @MainActor
 public final class UIView {
     private static let defaultMaximumLength = 256
@@ -82,7 +82,7 @@ public final class UIView {
     private var draggedSlider: (name: String, grab: Float)?
 
     /// The slider the arrow keys, Home, and End move, if any: the last one pressed, until a press
-    /// lands elsewhere or `clearFocus()` is called. A host that uses those keys itself, such as to
+    /// lands elsewhere or ``clearFocus()`` is called. A host that uses those keys itself, such as to
     /// move a camera, leaves them alone while this is set.
     public private(set) var focusedSlider: String?
     // What the pointer rests on that has a tooltip: a control, or one of a grid's items.
@@ -98,12 +98,12 @@ public final class UIView {
     private var switchedOffNames: Set<String> = []
 
     /// The name of the selected pane, or `nil` when the document has no sidebar or no row is
-    /// selected. The first pane starts selected. Select another with `setSelected(_:named:)` on
+    /// selected. The first pane starts selected. Select another with ``setSelected(_:named:)`` on
     /// its name.
     public private(set) var selectedPane: String?
 
     /// The name of the selected tab, or `nil` when the document has none. The first tab starts
-    /// selected, and one always is. Select another with `setSelected(_:named:)` on its toolbar item.
+    /// selected, and one always is. Select another with ``setSelected(_:named:)`` on its toolbar item.
     public private(set) var selectedTab: String?
     private var disabledNames: Set<String> = []
     private var selectedNames: Set<String> = []
@@ -151,24 +151,24 @@ public final class UIView {
         case submittedItem(control: String, index: Int, item: String?)
     }
 
-    /// Creates the controls for `script`.
+    /// Creates the controls for a document.
     ///
-    /// `resolveString` supplies the text for localized-string references once,
-    /// during creation. A host reading The Sims Online's `.cst` tables can look them up
-    /// with SwiftCST's `UIText.textIfPresent` here. When it returns `nil`,
-    /// the reference shows its table and index and appears in `missingStrings`,
-    /// which is what happens to every reference by default.
-    ///
-    /// `loadImage` supplies each image resource once, during creation, so a host
-    /// passing it must create the view after `InitWindow`. The host owns the
-    /// textures and unloads them before `CloseWindow`. A control or visual that
-    /// leaves out its size takes it from one slice of its image.
-    ///
-    /// `loadFont` supplies each font an appearance style the document uses names, once, during
-    /// creation, after `InitWindow`. The host owns the fonts, as it does textures, and caches them,
-    /// since many windows share them. Text in a style whose font it can't supply draws in the
-    /// theme's font, and the font is listed in `missingFonts`. The theme's own fonts come from
-    /// `InterfaceTheme.withFonts(from:loadFont:)`, not from here.
+    /// - Parameters:
+    ///   - script: The document.
+    ///   - theme: The colors, fonts, and sizes the view draws with.
+    ///   - resolveString: Supplies the text for each localized-string reference, once, during
+    ///     creation. A host reading The Sims Online's `.cst` tables can look them up with SwiftCST's
+    ///     `UIText.textIfPresent` here. A reference it returns `nil` for shows its table and index
+    ///     and appears in ``missingStrings``, which is what happens to every reference by default.
+    ///   - loadImage: Supplies each image resource, once, during creation, so a host passing it
+    ///     creates the view after `InitWindow`. The host owns the textures and unloads them before
+    ///     `CloseWindow`. A control or visual that leaves out its size takes it from one slice of its
+    ///     image.
+    ///   - loadFont: Supplies each font an appearance style the document uses names, once, during
+    ///     creation, after `InitWindow`. The host owns the fonts, as it does textures, and caches
+    ///     them, since many windows share them. Text in a style whose font it can't supply draws in
+    ///     the theme's font, and the font is listed in ``missingFonts``. The theme's own fonts come
+    ///     from ``InterfaceTheme/withFonts(from:loadFont:)``, not from here.
     public init(
         script: UIScript,
         theme: InterfaceTheme = .standard,
@@ -405,11 +405,14 @@ public final class UIView {
         }
     }
 
-    /// Returns the screen bounds of a control or visual in a view whose corner is
-    /// at `origin`, or `nil` when nothing has this name.
+    /// Returns where a control or visual is on the screen, including any size taken from an image.
     ///
-    /// These include any size taken from an image. A host can use them to handle
-    /// input in a region.
+    /// A host can use it to handle input in a region.
+    ///
+    /// - Parameters:
+    ///   - name: The control's or visual's name.
+    ///   - origin: The view's top-left corner.
+    /// - Returns: Its screen bounds, or `nil` when nothing has this name.
     public func bounds(named name: String, at origin: Vector2) -> Rectangle? {
         guard let frame = script.control(named: name)?.frame ?? script.visual(named: name)?.frame else {
             return nil
@@ -481,11 +484,15 @@ public final class UIView {
         windowSize = Vector2(x: max(size.x, minimum.width), y: max(size.y, minimum.height))
     }
 
-    /// Where to draw a panel on a screen of this size: against the top or bottom edge its
-    /// document names, `x` pixels from the left. Returns `nil` for a document with a `<Window>`.
+    /// Returns where to draw a panel against the edge its document names.
     ///
-    /// The height is `windowSize`'s, so call `setWindowSize(_:)` first when stretching the panel.
-    /// Where along its edge a panel sits is the host's choice, so `x` is passed in.
+    /// The height is ``windowSize``'s, so call ``setWindowSize(_:)`` first when stretching the panel.
+    ///
+    /// - Parameters:
+    ///   - screen: The screen's size.
+    ///   - x: How far from the screen's left the panel sits. Where along its edge a panel goes is the
+    ///     host's choice.
+    /// - Returns: The panel's top-left corner, or `nil` for a document with a `<Window>`.
     public func panelOrigin(onScreen screen: Vector2, x: Float = 0) -> Vector2? {
         switch script.panelEdge {
         case .top?:
@@ -500,14 +507,18 @@ public final class UIView {
     /// Places a control or visual within the view, replacing its document position, size, and
     /// edge offsets.
     ///
-    /// Some `.uis` controls leave these for game code to set, and `UIScript.setting(named:)`
+    /// Some `.uis` controls leave these for game code to set, and ``UIScript/setting(named:)``
     /// may hold the values to use.
+    ///
+    /// - Parameters:
+    ///   - bounds: The new bounds, relative to the view's corner.
+    ///   - name: The control's or visual's name.
     public func setBounds(_ bounds: Rectangle, named name: String) {
         boundsOverrides[name] = bounds
     }
 
     /// The menus the view's document puts in a global menu bar. A view doesn't draw them: a host
-    /// shows them in a `MenuBar` while the view's window is in front.
+    /// shows them in a ``MenuBar`` while the view's window is in front.
     public var menus: [UIScript.Menu] {
         script.menus
     }
@@ -523,7 +534,7 @@ public final class UIView {
     /// Returns the grid with this name, or `nil` when no grid has it.
     ///
     /// It starts with the items the document lists. Replace `items` to show the host's own, such
-    /// as pictures it loaded itself, or the document's images through `gridPicture(named:)`.
+    /// as pictures it loaded itself, or the document's images through ``gridPicture(named:)``.
     public func grid(named name: String) -> ItemGrid? {
         grids[name]
     }
@@ -571,6 +582,10 @@ public final class UIView {
     ///
     /// This is cheap enough to call every frame, for example for a clock or a
     /// balance. Other controls and unknown names are left alone.
+    ///
+    /// - Parameters:
+    ///   - text: The new text.
+    ///   - name: The control's name.
     public func setText(_ text: String, named name: String) {
         if let field = textFields[name] {
             field.text = text
@@ -602,6 +617,10 @@ public final class UIView {
     /// Sets the value of a slider or progress bar, kept within its range and, for a slider with a
     /// `step`, on the nearest step. This is cheap enough to call every frame. It reports no
     /// event, and other controls are left alone.
+    ///
+    /// - Parameters:
+    ///   - value: The new value.
+    ///   - name: The slider's or progress bar's name.
     public func setValue(_ value: Float, named name: String) {
         guard values[name] != nil, value.isFinite, let control = script.control(named: name) else {
             return
@@ -649,6 +668,10 @@ public final class UIView {
     ///
     /// Use this to keep a click on the interface from also reaching the game
     /// behind it. A background the host draws itself is not part of the view.
+    ///
+    /// - Parameters:
+    ///   - point: The point to test, in screen coordinates.
+    ///   - origin: The view's top-left corner.
     public func containsPoint(_ point: Vector2, origin: Vector2) -> Bool {
         let names = script.controls.map(\.name) + script.visuals.map(\.name)
         return names.contains { name in
@@ -660,6 +683,10 @@ public final class UIView {
     }
 
     /// Shows or hides a control or visual. A hidden one takes no input and draws nothing.
+    ///
+    /// - Parameters:
+    ///   - isHidden: Whether to hide it.
+    ///   - name: The control's or visual's name.
     public func setHidden(_ isHidden: Bool, named name: String) {
         if isHidden {
             hiddenNames.insert(name)
@@ -719,6 +746,10 @@ public final class UIView {
     /// its disabled image and absorbs presses without reporting them. A disabled slider cannot be
     /// dragged. A disabled toolbar item dims and ignores clicks, and a disabled title field can't be
     /// edited.
+    ///
+    /// - Parameters:
+    ///   - isDisabled: Whether to disable it.
+    ///   - name: The control's name.
     public func setDisabled(_ isDisabled: Bool, named name: String) {
         if isDisabled {
             disabledNames.insert(name)
@@ -743,6 +774,10 @@ public final class UIView {
     /// Selecting a pane by its name selects its sidebar row, showing its controls and visuals in
     /// place of the other panes', and reports no event. Deselecting the selected pane leaves no
     /// row selected, which shows only what's in no pane.
+    ///
+    /// - Parameters:
+    ///   - isSelected: Whether to select it.
+    ///   - name: The button's, toolbar item's, or pane's name.
     public func setSelected(_ isSelected: Bool, named name: String) {
         if let tab = script.toolbarItems.first(where: { $0.name == name })?.tab {
             if isSelected {
@@ -1078,8 +1113,12 @@ public final class UIView {
         return Rectangle(x: track.x + 1 + ((width - thumb) * fraction), y: track.y + 1, width: thumb, height: height)
     }
 
-    /// Applies a press to the topmost visible button under `point`, which reports `.pressed` when
-    /// it's enabled.
+    /// Applies a press to the topmost visible button under a point.
+    ///
+    /// - Parameters:
+    ///   - point: Where the press landed, in screen coordinates.
+    ///   - origin: The view's top-left corner.
+    /// - Returns: ``Event/pressed(control:)`` when the button is enabled, or `nil`.
     public func pressButton(at point: Vector2, origin: Vector2) -> Event? {
         for control in script.controls.reversed()
         where control.type == .button && isShown(control.name) {
@@ -1096,8 +1135,10 @@ public final class UIView {
 
     /// Draws the visible visuals, then the visible controls in document order, later ones on top.
     ///
-    /// `drawRegion` receives the name and screen bounds of each visible region,
-    /// in its place in that order.
+    /// - Parameters:
+    ///   - origin: The view's top-left corner.
+    ///   - drawRegion: Draws into each visible region, given its name and screen bounds, in its place
+    ///     in that order.
     public func draw(
         at origin: Vector2,
         drawRegion: (_ name: String, _ bounds: Rectangle) -> Void = { _, _ in }
@@ -1140,7 +1181,7 @@ public final class UIView {
     /// Draws the tooltip of the control the pointer has rested on, if any.
     ///
     /// Call this after drawing every view, so nothing covers the tooltip. It shows after a
-    /// `update(at:)` in the same frame, so a view the host stops updating shows none.
+    /// ``update(at:)`` in the same frame, so a view the host stops updating shows none.
     public func drawTooltip(at origin: Vector2) {
         defer {
             pendingTooltip = nil

@@ -38,7 +38,7 @@ public struct UIScript: Sendable {
 
     /// The screen edge the document's interface is pinned to, when it describes a `<Panel>`
     /// rather than a `<Window>`. The host places the view along that edge. A panel has no title
-    /// bar and doesn't resize by a grip, so don't wrap its view in a `WindowFrame`.
+    /// bar and doesn't resize by a grip, so don't wrap its view in a ``WindowFrame``.
     public let panelEdge: PanelEdge?
 
     /// Named image and localized-string references.
@@ -54,11 +54,11 @@ public struct UIScript: Sendable {
     public let controls: [Control]
 
     /// The buttons the document puts on its window's title bar, in document order, which runs
-    /// from left to right. A view alone doesn't draw them: a `WindowFrame` made with the view does.
+    /// from left to right. A view alone doesn't draw them: a ``WindowFrame`` made with the view does.
     public let toolbarItems: [ToolbarItem]
 
     /// The editable title the document gives its window's title bar, if any. A view alone doesn't
-    /// draw it: a `WindowFrame` made with the view does.
+    /// draw it: a ``WindowFrame`` made with the view does.
     public let titleField: TitleField?
 
     /// The sets of controls and visuals the document's toolbar items switch, in document order.
@@ -70,12 +70,12 @@ public struct UIScript: Sendable {
     public let sidebar: Sidebar?
 
     /// The menus the document puts in a global menu bar, in document order. A view doesn't draw
-    /// them: a host shows them in a `MenuBar` while the document's window is in focus.
+    /// them: a host shows them in a ``MenuBar`` while the document's window is in focus.
     public let menus: [Menu]
 
     /// Every `SetControlProperties` entry in a `.uis` file, keyed by lowercased name.
     ///
-    /// Game code reads these by name. Use `setting(named:)` to look one up. This is always
+    /// Game code reads these by name. Use ``setting(named:)`` to look one up. This is always
     /// empty for XML documents.
     public let settings: [String: Setting]
 
@@ -96,13 +96,20 @@ public struct UIScript: Sendable {
     /// interprets much of a `.uis` file, so a real file normally has notes.
     public let conversionNotes: [ConversionNote]
 
-    /// Parses and validates a UIScript XML document, which must be UTF-8.
+    /// Parses and validates a UIScript XML document.
     ///
     /// With an `appearance`, the document's `style` and `image` references that it doesn't define
     /// itself resolve against the appearance, and a document with a list or text area takes the
-    /// appearance's scroll bar. A name the document defines replaces the appearance's of that
-    /// name, whole, including the images a scroll bar names. Only what the document uses is
-    /// copied in, so `resources` and `styles` hold the document's own and those.
+    /// appearance's scroll bar. A name the document defines replaces the appearance's of that name,
+    /// whole, including the images a scroll bar names. Only what the document uses is copied in, so
+    /// ``resources`` and ``styles`` hold the document's own and those.
+    ///
+    /// - Parameters:
+    ///   - data: The document, in UTF-8.
+    ///   - appearance: The shared images, styles, fonts, and scroll bar art the document may use, or
+    ///     `nil` for none.
+    /// - Throws: ``UIScriptError`` when the document is malformed, uses something Hudini doesn't
+    ///   read, or breaks one of the format's rules.
     public init(data: Data, appearance: Appearance? = nil) throws {
         var document = try UIScriptParser.parse(data)
         if let appearance {
@@ -112,8 +119,13 @@ public struct UIScript: Sendable {
         self = document
     }
 
-    /// Loads and validates a UIScript XML document from a file URL, inheriting from `appearance`
-    /// as `init(data:appearance:)` does.
+    /// Loads and validates a UIScript XML document from a file.
+    ///
+    /// - Parameters:
+    ///   - url: The document's file URL.
+    ///   - appearance: The shared images, styles, fonts, and scroll bar art the document may use, as
+    ///     ``init(data:appearance:)`` describes, or `nil` for none.
+    /// - Throws: An error reading the file, or ``UIScriptError`` for the document.
     public init(contentsOf url: URL, appearance: Appearance? = nil) throws {
         try self.init(data: Data(contentsOf: url), appearance: appearance)
     }
@@ -487,7 +499,7 @@ public struct UIScript: Sendable {
     ///
     /// Maxis' files use these for alternate art, positions, and sizes that code applies when it
     /// needs them. An entry with an image and position also becomes a hidden visual, and one
-    /// with a position and size also becomes a hidden region, which `UIView` shows on
+    /// with a position and size also becomes a hidden region, which ``UIView`` shows on
     /// request.
     public struct Setting: Sendable {
         /// The name as the file writes it.
@@ -592,7 +604,7 @@ public struct UIScript: Sendable {
         public let strings: [String: StringResource]
 
         /// Font files keyed by name, which only an appearance gives: those its styles name, for
-        /// the styles the document uses. `UIView` loads them through its `loadFont`.
+        /// the styles the document uses. ``UIView`` loads them through its `loadFont`.
         public let fonts: [String: FontResource]
 
         init(
@@ -647,12 +659,18 @@ public struct UIScript: Sendable {
 
         /// How many equal-width slices the image holds: one, four, or six.
         ///
-        /// The first four slices hold one `ButtonState` each. An image with one
+        /// The first four slices hold one ``ButtonState`` each. An image with one
         /// slice shows it in every state. Some Maxis images hold six slices, and
         /// the last two are not used. The value defaults to one.
         public let stateCount: Int
 
-        /// Returns the part of the image to draw for `state`.
+        /// Returns the part of the image to draw for a button state.
+        ///
+        /// - Parameters:
+        ///   - state: The button's state.
+        ///   - textureWidth: The loaded image's width, in pixels.
+        ///   - textureHeight: The loaded image's height, in pixels.
+        /// - Returns: The state's slice, or the whole image when it has one slice.
         public func sourceRectangle(
             for state: ButtonState,
             textureWidth: Float,
@@ -801,6 +819,8 @@ public struct UIScript: Sendable {
         public let fillColor: StyleColor?
 
         /// Creates a set of colors, all left out unless given.
+        ///
+        /// Each parameter sets the property of the same name.
         public init(
             textColor: StyleColor? = nil,
             selectedTextColor: StyleColor? = nil,
@@ -983,7 +1003,7 @@ public struct UIScript: Sendable {
     /// A rectangle placed in the window's pixel coordinate space.
     ///
     /// A button or visual with an image may leave out its size to use the image's.
-    /// `UIView.bounds(named:at:)` reports the final bounds.
+    /// ``UIView/bounds(named:at:)`` reports the final bounds.
     public struct Frame: Sendable {
         /// The horizontal position.
         public let x: Float
@@ -1005,8 +1025,8 @@ public struct UIScript: Sendable {
     ///
     /// An offset replaces the frame's position on its axis. A right offset alone
     /// anchors the frame to the right edge, and left and right together stretch it
-    /// between them. Top and bottom work the same way. `UIView` applies these
-    /// using the size from `setWindowSize(_:)`.
+    /// between them. Top and bottom work the same way. ``UIView`` applies these
+    /// using the size from ``UIView/setWindowSize(_:)``.
     public struct EdgeOffsets: Sendable {
         /// The distance from the left edge.
         public let left: Float?
@@ -1203,6 +1223,8 @@ public struct UIScript: Sendable {
             }
 
             /// Creates an item. A plain item needs a `title`, since it has nothing else to show.
+            ///
+            /// Each parameter sets the property of the same name.
             public init(name: String? = nil, title: Text? = nil, content: Content, tooltip: String? = nil) {
                 self.name = name
                 self.title = title
@@ -1297,13 +1319,13 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
     /// A `.uis` file has broken syntax.
     case malformedUIS(line: Int, reason: String)
 
-    /// The root element is not `UIScript`.
+    /// The root element is not ``UIScript``.
     case invalidRoot(String)
 
     /// The document's version is newer than this reader supports.
     case unsupportedVersion(Int)
 
-    /// An appearance document's root element is not `Appearance`.
+    /// An appearance document's root element is not ``Appearance``.
     case invalidAppearanceRoot(String)
 
     /// An appearance document declares a version newer than this reader supports.
@@ -1461,6 +1483,7 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
     /// Two menu items share a shortcut, ignoring case.
     case duplicateShortcut(String)
 
+    /// A message that names the problem and, where it has one, the line it's on.
     public var errorDescription: String? {
         switch self {
         case .unsupportedEncoding:

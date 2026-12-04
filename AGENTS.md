@@ -27,6 +27,11 @@ front window's, the shape a game like Distro Tycoon 2 gives its menu bar.
   `swift run --package-path Demo hudini-demo`. `swift test --package-path Demo`
   checks the demo's own content, such as its CST text, which it reads with
   SwiftCST; Hudini itself doesn't depend on SwiftCST.
+- Check the documentation with
+  `swift package generate-documentation --target Hudini --warnings-as-errors`,
+  which fails on a broken symbol link. Give each new public symbol a DocC comment,
+  with `- Parameters:` when it takes more than one, and add new types to a group
+  in `Sources/Hudini/Hudini.docc/Hudini.md`.
 - Keep tests that do not need a graphics context headless. Text measurement and
   drawing that depend on an initialized raylib window need a separate runtime
   check.

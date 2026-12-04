@@ -362,6 +362,14 @@ because Hudini ships no game assets.
 See [the documentation](docs/README.md) for the format, roadmap, and where Hudini
 came from.
 
+The API reference is a DocC catalog in `Sources/Hudini/Hudini.docc`, with each public
+symbol's comment. Build it, or preview it in a browser, with:
+
+```sh
+swift package generate-documentation --target Hudini
+swift package --disable-sandbox preview-documentation --target Hudini
+```
+
 ## Supported Versions
 
 | Hudini | Minimum Swift version | Minimum macOS version |
