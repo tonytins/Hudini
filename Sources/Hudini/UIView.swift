@@ -506,6 +506,12 @@ public final class UIView {
         boundsOverrides[name] = bounds
     }
 
+    /// The menus the view's document puts in a global menu bar. A view doesn't draw them: a host
+    /// shows them in a `MenuBar` while the view's window is in front.
+    public var menus: [UIScript.Menu] {
+        script.menus
+    }
+
     /// Returns the list with this name, or `nil` when no list has it.
     ///
     /// Documents load at runtime, so look up the controls a host depends on at

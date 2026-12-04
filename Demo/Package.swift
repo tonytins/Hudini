@@ -34,6 +34,7 @@ let package = Package(
                 .copy("Resources/menu.uix"),
                 .copy("Resources/movelot.uix"),
                 .copy("Resources/optionspanel.uix"),
+                .copy("Resources/pearos"),
                 .copy("Resources/statspanel.uix"),
                 .copy("Resources/uitext")
             ],

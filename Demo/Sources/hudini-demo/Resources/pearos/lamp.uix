@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Lamp, a second app with menus of its own, in the flat form, where each item names its menu.
+     The host checks the light that's on, and draws the lamp into its region. -->
+<UIScript version="1">
+  <Window width="240" height="220"/>
+
+  <Region name="lamp" x="8" y="8" width="224" height="160"/>
+  <Text name="brightnessLabel" x="8" y="182" width="80" height="16" text="Brightness"/>
+  <Slider name="brightness" x="96" y="184" width="136" height="14" maxValue="100"/>
+
+  <Menu name="lampMenu" title="Lamp" hotkey="L"/>
+  <MenuItem menu="lampMenu" name="warm" title="Warm Light" hotkey="W"/>
+  <MenuItem menu="lampMenu" name="cool" title="Cool Light" hotkey="C"/>
+  <MenuItem menu="lampMenu" name="daylight" title="Daylight" hotkey="D"/>
+  <MenuSeparator menu="lampMenu"/>
+  <MenuItem menu="lampMenu" name="brighter" title="Brighter" hotkey="B" shortcut="Ctrl+B"/>
+  <MenuItem menu="lampMenu" name="dimmer" title="Dimmer" hotkey="M" shortcut="Ctrl+Shift+B"/>
+</UIScript>

@@ -190,12 +190,6 @@ nonisolated private let paned = """
     #expect(loaded.sidebar?.panes.count == 2)
 }
 
-@Test func aNestedMenuIsRefusedAsOutsideTheSubsetRatherThanAsNesting() {
-    #expect(throws: UIScriptError.unknownElement("Menu", line: 3)) {
-        try script("<Menu name='file' title='File'>\n<MenuItem name='open' title='Open'/>\n</Menu>")
-    }
-}
-
 // MARK: What a view shows
 
 @Test func aViewShowsTheFirstTabAndHoldsItsItem() throws {

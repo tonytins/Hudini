@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Notes, an app whose menus join PearOS's bar while its window is in front. Its Help menu has a
+     role, so it merges into the desktop's own Help menu, its item first. The host disables Delete
+     Note while no note is chosen. -->
+<UIScript version="1">
+  <Window width="300" height="240" minWidth="240" minHeight="180" resizable="true"/>
+
+  <List name="notes" x="8" y="8" width="284" height="186" selectable="true"
+        edgeOffsetLeft="8" edgeOffsetRight="8" edgeOffsetTop="8" edgeOffsetBottom="46"/>
+  <TextField name="draft" x="8" y="202" width="220" height="28" placeholder="A new note"
+             edgeOffsetLeft="8" edgeOffsetRight="72" edgeOffsetBottom="10"/>
+  <Button name="add" x="236" y="202" width="56" height="28" text="Add"
+          edgeOffsetRight="8" edgeOffsetBottom="10"/>
+
+  <Menu name="notesMenu" title="Notes" hotkey="N">
+    <MenuItem name="newNote" title="New Note" hotkey="N" shortcut="Ctrl+N"/>
+    <MenuItem name="deleteNote" title="Delete Note" hotkey="D" shortcut="Ctrl+D"/>
+    <MenuSeparator/>
+    <MenuItem name="clearAll" title="Clear All Notes" hotkey="C"/>
+  </Menu>
+
+  <Menu name="notesHelp" title="Help" role="help">
+    <MenuItem name="notesTips" title="Notes Tips" hotkey="T"/>
+  </Menu>
+</UIScript>

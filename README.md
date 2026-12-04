@@ -10,7 +10,10 @@ form layout.
 - Draggable and resizable windows with merged title bars and selectable toolbar items
 - Tabs that toolbar items switch, and a sidebar of panes, with no code of the game's
 - A window manager with stacking, modal windows that stack and dim what's behind
-  them, minimizing, and a handler for each window
+  them, minimizing, a work area that keeps windows clear of panels, and a handler for
+  each window
+- A global menu bar, as a desktop has, showing the host's menus and those of the
+  window in front, with hotkeys, shortcuts, checks, and disabled items
 - Bottom-left icon toolbar with host-owned selection and custom icon drawing
 - Editable window titles with optional validation
 - Single-line and multiline text fields
@@ -331,10 +334,10 @@ windows.workArea = Rectangle(x: 0, y: 30, width: screenWidth, height: screenHeig
 
 ### More examples
 
-The demo in [`Demo`](Demo) opens on a menu with two runnable demos. It's a package
+The demo in [`Demo`](Demo) opens on a menu with three runnable demos. It's a package
 of its own, so games that depend on Hudini don't build it. From the repository's
 root, run it with `swift run --package-path Demo hudini-demo`, or skip the menu with
-`--demo sims` or `--demo city`.
+`--demo sims`, `--demo city`, or `--demo pearos`.
 
 - **The Sims Online style:** a property chat window over a control panel with live,
   statistics, and options modes, all loaded from UIScript XML. Click the lemonade
@@ -347,6 +350,11 @@ root, run it with `swift run --package-path Demo hudini-demo`, or skip the menu 
   stay open and minimize to icons. The city window's City, Ordinances, and Neighbours
   tabs switch from its toolbar by themselves. Each window is a small class with its
   own handler.
+- **PearOS:** a pretend desktop with a global menu bar. PearOS's own menus come
+  first, then the menus of the window in front, read from its document: Notes, whose
+  Help menu merges into PearOS's by its role, and Lamp, whose lights are checked
+  items. The Window menu lists the open windows and brings back minimized ones.
+  [Menus](docs/UISCRIPT.md#menus) shows the loop.
 
 The demo hosts own all the game state and images, and they generate placeholder art
 because Hudini ships no game assets.

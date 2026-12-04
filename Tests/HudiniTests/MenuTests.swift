@@ -1,0 +1,421 @@
+// Reading menus from documents, merging them with a host's, and the menu bar's pointer and
+// keyboard. These run without a window: the bar measures each character as 8 pixels, and the
+// standard theme's body text is 14, so an item's row is 22 pixels and a separator's 9.
+
+import Foundation
+@testable import Hudini
+import Raylib
+import Testing
+
+private func script(_ body: String, root: String = "<Window width='100' height='80'/>") throws -> UIScript {
+    try UIScript(data: Data("<UIScript>\(root)\(body)</UIScript>".utf8))
+}
+
+nonisolated private let notesMenu = """
+    <Menu name='notes' title='Notes' hotkey='N'>
+      <MenuItem name='newNote' title='New Note' hotkey='N' shortcut='Ctrl+N'/>
+      <MenuSeparator/>
+      <MenuItem name='clearAll' title='Clear All' hotkey='C'/>
+    </Menu>
+    """
+
+// MARK: Reading
+
+@Test func aMenuReadsItsItemsAndSeparatorsInOrder() throws {
+    let menus = try script(notesMenu).menus
+
+    #expect(menus == [UIScript.Menu(
+        name: "notes",
+        title: "Notes",
+        hotkey: "N",
+        entries: [
+            .item(.init(name: "newNote", title: "New Note", hotkey: "N", shortcut: UIScript.Shortcut("Ctrl+N"))),
+            .separator,
+            .item(.init(name: "clearAll", title: "Clear All", hotkey: "C")),
+        ]
+    )])
+}
+
+@Test func flatItemsJoinTheMenuTheyNameAndReadTheSame() throws {
+    let flat = try script("""
+        <Menu name='notes' title='Notes' hotkey='N'/>
+        <MenuItem menu='notes' name='newNote' title='New Note' hotkey='N' shortcut='Ctrl+N'/>
+        <MenuSeparator menu='notes'/>
+        <MenuItem menu='notes' name='clearAll' title='Clear All' hotkey='C'/>
+        """)
+
+    #expect(try flat.menus == script(notesMenu).menus)
+    #expect(flat.ignoredAttributes.isEmpty)
+}
+
+@Test func menusAreInTheBarInDocumentOrderAndMayBeEmpty() throws {
+    let loaded = try script("<Menu name='b' title='B'/><Menu name='a' title='A' role='edit'/>")
+
+    #expect(loaded.menus.map(\.name) == ["b", "a"])
+    #expect(loaded.menus.map(\.role) == [nil, .edit])
+    #expect(loaded.menus.allSatisfy { $0.entries.isEmpty })
+}
+
+@Test func aPanelMayHaveMenus() throws {
+    let loaded = try script(notesMenu, root: "<Panel width='100' height='20' edge='top'/>")
+
+    #expect(loaded.menus.count == 1)
+}
+
+@Test func anUnknownRoleIsIgnoredAndListed() throws {
+    let loaded = try script("<Menu name='m' title='Tools' role='tools'/>")
+
+    #expect(loaded.menus.first?.role == nil)
+    #expect(loaded.ignoredAttributes == [.init(element: "Menu", attribute: "role", line: 1)])
+}
+
+@Test func aMenuUsesOneFormOrTheOther() {
+    #expect(throws: UIScriptError.menuUsesBothForms(menu: "notes")) {
+        try script(notesMenu + "<MenuItem menu='notes' name='more' title='More'/>")
+    }
+    #expect(throws: UIScriptError.nestedMenuEntryNamesMenu(line: 1)) {
+        try script("<Menu name='m' title='M'><MenuItem menu='m' name='a' title='A'/></Menu>")
+    }
+}
+
+@Test func aFlatItemNamesADeclaredMenu() {
+    #expect(throws: UIScriptError.unknownReference(owner: "a", property: "menu", reference: "missing")) {
+        try script("<MenuItem menu='missing' name='a' title='A'/>")
+    }
+    #expect(throws: UIScriptError.unknownReference(owner: "MenuSeparator", property: "menu", reference: "missing")) {
+        try script("<MenuSeparator menu='missing'/>")
+    }
+    #expect(throws: UIScriptError.missingAttribute(element: "MenuItem", attribute: "menu", line: 1)) {
+        try script("<MenuItem name='a' title='A'/>")
+    }
+}
+
+@Test func submenusAreOutsideTheSubset() {
+    #expect(throws: UIScriptError.unsupportedSubmenu(menu: "notes", line: 2)) {
+        try script("<Menu name='notes' title='Notes'>\n<Menu name='sort' title='Sort By'/></Menu>")
+    }
+}
+
+@Test func menusHoldOnlyItemsAndSeparatorsAndSitOnlyInTheRoot() {
+    #expect(throws: UIScriptError.invalidChild("Button", parent: "Menu", line: 1)) {
+        try script("<Menu name='m' title='M'><Button name='b' x='0' y='0' width='9' height='9'/></Menu>")
+    }
+    #expect(throws: UIScriptError.unexpectedNesting("Text", line: 1)) {
+        try script("<Menu name='m' title='M'><MenuItem name='a' title='A'><Text/></MenuItem></Menu>")
+    }
+    #expect(throws: UIScriptError.invalidChild("Menu", parent: "Tab", line: 1)) {
+        try script("<ToolbarItem name='t' title='T' tab='tab'/><Tab name='tab'><Menu name='m' title='M'/></Tab>")
+    }
+}
+
+@Test(arguments: ["NN", "!", "", "é"])
+func aHotkeyIsOneLetterOrDigit(hotkey: String) {
+    #expect(throws: UIScriptError.invalidAttribute(element: "Menu", attribute: "hotkey", value: hotkey, line: 1)) {
+        try script("<Menu name='m' title='M' hotkey='\(hotkey)'/>")
+    }
+}
+
+@Test(arguments: ["N", "Shift+N", "Ctrl+", "Ctrl+NN", "Ctrl+Ctrl+N", "ctrl+N", "Ctrl+Meta+N", "Ctrl++"])
+func aShortcutHoldsCtrlOrAltAndOneKey(shortcut: String) {
+    #expect(throws: UIScriptError.invalidAttribute(element: "MenuItem", attribute: "shortcut", value: shortcut, line: 1)) {
+        try script("<Menu name='m' title='M'><MenuItem name='a' title='A' shortcut='\(shortcut)'/></Menu>")
+    }
+}
+
+@Test func shortcutsReadAndWriteAsTheSpecDoes() throws {
+    let shortcut = try #require(UIScript.Shortcut("Shift+Ctrl+s"))
+
+    #expect(shortcut == UIScript.Shortcut(control: true, shift: true, key: "S"))
+    #expect(shortcut.description == "Ctrl+Shift+S")
+    #expect(UIScript.Shortcut(alt: true, key: "4")?.description == "Alt+4")
+    #expect(UIScript.Shortcut(shift: true, key: "S") == nil)
+}
+
+@Test func hotkeysAreUniqueInTheBarAndInEachMenuIgnoringCase() {
+    #expect(throws: UIScriptError.duplicateHotkey("n", in: "the menu bar")) {
+        try script(notesMenu + "<Menu name='nav' title='Navigate' hotkey='n'/>")
+    }
+    // Copy comes first, so Clear All's is the second.
+    #expect(throws: UIScriptError.duplicateHotkey("C", in: "menu 'notes'")) {
+        try script(notesMenu.replacingOccurrences(of: "<MenuSeparator/>", with: "<MenuItem name='copy' title='Copy' hotkey='c'/>"))
+    }
+    // Two menus' items may share one.
+    #expect((try? script(notesMenu + "<Menu name='edit' title='Edit'><MenuItem name='cut' title='Cut' hotkey='C'/></Menu>")) != nil)
+}
+
+@Test func shortcutsAreUniqueAcrossTheDocument() {
+    #expect(throws: UIScriptError.duplicateShortcut("Ctrl+N")) {
+        try script(notesMenu + "<Menu name='edit' title='Edit'><MenuItem name='next' title='Next' shortcut='Ctrl+n'/></Menu>")
+    }
+}
+
+@Test func menuNamesShareTheDocumentsNames() {
+    #expect(throws: UIScriptError.duplicateName("newNote")) {
+        try script(notesMenu + "<Button name='newNote' x='0' y='0' width='9' height='9'/>")
+    }
+    #expect(throws: UIScriptError.duplicateName("notes")) {
+        try script(notesMenu + "<Menu name='notes' title='More'/>")
+    }
+}
+
+// MARK: Merging
+
+private func item(_ name: String, shortcut: String? = nil) -> UIScript.Menu.Entry {
+    .item(.init(name: name, title: name, shortcut: shortcut.flatMap(UIScript.Shortcut.init)))
+}
+
+nonisolated private let hostMenus = [
+    UIScript.Menu(name: "system", title: "PearOS", entries: [.item(.init(name: "about", title: "About"))]),
+    UIScript.Menu(name: "hostEdit", title: "Edit", role: .edit, entries: [
+        .item(.init(name: "copy", title: "Copy", shortcut: UIScript.Shortcut("Ctrl+C"))),
+        .item(.init(name: "selectAll", title: "Select All", shortcut: UIScript.Shortcut("Ctrl+A"))),
+    ]),
+]
+
+@Test func aDocumentsMenusFollowTheHosts() {
+    let notes = UIScript.Menu(name: "notes", title: "Notes", entries: [item("newNote")])
+
+    #expect(UIScript.Menu.merging([notes], into: hostMenus).map(\.name) == ["system", "hostEdit", "notes"])
+}
+
+@Test func aMenuWithARoleJoinsTheHostsItemsFirst() {
+    let edit = UIScript.Menu(name: "noteEdit", title: "Edit Note", role: .edit, entries: [item("bold"), item("selectWord", shortcut: "Ctrl+A")])
+    let merged = UIScript.Menu.merging([edit], into: hostMenus)
+
+    #expect(merged.map(\.name) == ["system", "hostEdit"])
+    // The host's Select All gives way to the document's item with its shortcut.
+    #expect(merged[1].entries == [item("bold"), item("selectWord", shortcut: "Ctrl+A"), .separator, hostMenus[1].entries[0]])
+}
+
+@Test func aMenuTitledEditMergesWithoutARole() {
+    let edit = UIScript.Menu(name: "noteEdit", title: "Edit", entries: [item("bold")])
+
+    #expect(UIScript.Menu.merging([edit], into: hostMenus).count == 2)
+    #expect(UIScript.Menu.merging([UIScript.Menu(name: "e", title: "edit")], into: hostMenus).count == 3)
+}
+
+@Test func aRoleTheHostDoesntHaveStaysAMenuOfItsOwn() {
+    let help = UIScript.Menu(name: "noteHelp", title: "Help", role: .help, entries: [item("guide")])
+
+    #expect(UIScript.Menu.merging([help], into: hostMenus).last == help)
+}
+
+// MARK: The bar
+
+nonisolated private let barBounds = Rectangle(x: 0, y: 0, width: 800, height: 22)
+
+private func bar(_ menus: [UIScript.Menu]? = nil) throws -> MenuBar {
+    let bar = MenuBar(menus: try menus ?? script(notesMenu + """
+        <Menu name='edit' title='Edit' hotkey='E'>
+          <MenuItem name='undo' title='Undo' hotkey='U' shortcut='Ctrl+Z'/>
+          <MenuItem name='redo' title='Redo' hotkey='R' shortcut='Ctrl+Shift+Z'/>
+        </Menu>
+        """).menus)
+    bar.measure = { $0.count * 8 }
+    return bar
+}
+
+private func press(_ point: Vector2) -> MenuBar.Input {
+    MenuBar.Input(pointer: point, isPressed: true)
+}
+
+private func keys(_ keys: MenuBar.Input.Key..., control: Bool = false, alt: Bool = false, shift: Bool = false) -> MenuBar.Input {
+    MenuBar.Input(pointer: Vector2(x: 400, y: 400), isControlHeld: control, isAltHeld: alt, isShiftHeld: shift, keys: keys)
+}
+
+// The middle of the entry at `index` in the open menu.
+private func middle(of bar: MenuBar, entry index: Int) throws -> Vector2 {
+    let row = bar.entryBounds(index, in: try #require(bar.openMenu), bar: barBounds)
+    return Vector2(x: row.x + row.width / 2, y: row.y + row.height / 2)
+}
+
+// "Notes" is 40 pixels wide with 10 on each side, so Edit starts at 60.
+nonisolated private let notesTitle = Vector2(x: 30, y: 10)
+nonisolated private let editTitle = Vector2(x: 90, y: 10)
+
+@Test func titlesSitSideBySideWithTheirPadding() throws {
+    let menuBar = try bar()
+
+    #expect(menuBar.titleBounds(0, in: barBounds) == Rectangle(x: 0, y: 0, width: 60, height: 22))
+    #expect(menuBar.titleBounds(1, in: barBounds) == Rectangle(x: 60, y: 0, width: 52, height: 22))
+    #expect(menuBar.titlesEnd(in: barBounds) == 112)
+}
+
+@Test func aDropDownSitsUnderItsTitleWithRowsForEachEntry() throws {
+    let menuBar = try bar()
+
+    // Two items and a separator, with 4 pixels of padding above and below.
+    #expect(menuBar.dropDownBounds(0, bar: barBounds) == Rectangle(x: 0, y: 22, width: 160, height: 22 + 9 + 22 + 8))
+    #expect(menuBar.entryBounds(2, in: 0, bar: barBounds) == Rectangle(x: 4, y: 22 + 4 + 22 + 9, width: 152, height: 22))
+    // Near the bar's right end, it moves left to stay inside it.
+    let narrow = Rectangle(x: 0, y: 0, width: 150, height: 22)
+    #expect(menuBar.dropDownBounds(1, bar: narrow).x == 0)
+}
+
+@Test func aPressOnATitleOpensItsMenuAndASecondClosesIt() throws {
+    let menuBar = try bar()
+
+    #expect(menuBar.update(press(notesTitle), in: barBounds) == nil)
+    #expect(menuBar.openMenu == 0)
+    #expect(menuBar.highlightedEntry == nil)
+    #expect(menuBar.tookInput)
+    _ = menuBar.update(press(notesTitle), in: barBounds)
+    #expect(menuBar.openMenu == nil)
+    #expect(menuBar.tookInput)
+}
+
+@Test func aPressOnAnItemPicksItAndClosesTheMenu() throws {
+    let menuBar = try bar()
+    _ = menuBar.update(press(notesTitle), in: barBounds)
+
+    #expect(menuBar.update(press(try middle(of: menuBar, entry: 2)), in: barBounds) == "clearAll")
+    #expect(menuBar.openMenu == nil)
+    #expect(menuBar.tookInput)
+}
+
+@Test func aPressOnASeparatorOrADisabledItemKeepsTheMenuOpen() throws {
+    let menuBar = try bar()
+    menuBar.setDisabled(true, named: "clearAll")
+    _ = menuBar.update(press(notesTitle), in: barBounds)
+
+    #expect(menuBar.update(press(try middle(of: menuBar, entry: 1)), in: barBounds) == nil)
+    #expect(menuBar.update(press(try middle(of: menuBar, entry: 2)), in: barBounds) == nil)
+    #expect(menuBar.openMenu == 0)
+}
+
+@Test func aPressAnywhereElseClosesTheMenuAndIsTheBars() throws {
+    let menuBar = try bar()
+    _ = menuBar.update(press(notesTitle), in: barBounds)
+
+    _ = menuBar.update(press(Vector2(x: 500, y: 500)), in: barBounds)
+    #expect(menuBar.openMenu == nil)
+    #expect(menuBar.tookInput)
+    // With every menu closed, a press elsewhere is the game's.
+    _ = menuBar.update(press(Vector2(x: 500, y: 500)), in: barBounds)
+    #expect(!menuBar.tookInput)
+    // A press on the bar past the titles is still the bar's.
+    _ = menuBar.update(press(Vector2(x: 500, y: 10)), in: barBounds)
+    #expect(menuBar.tookInput)
+}
+
+@Test func movingToAnotherTitleOpensItsMenuAndOverAnItemHighlightsIt() throws {
+    let menuBar = try bar()
+    _ = menuBar.update(press(notesTitle), in: barBounds)
+
+    _ = menuBar.update(.init(pointer: try middle(of: menuBar, entry: 0)), in: barBounds)
+    #expect(menuBar.highlightedEntry == 0)
+    // A separator highlights nothing.
+    _ = menuBar.update(.init(pointer: try middle(of: menuBar, entry: 1)), in: barBounds)
+    #expect(menuBar.highlightedEntry == nil)
+    _ = menuBar.update(.init(pointer: editTitle), in: barBounds)
+    #expect(menuBar.openMenu == 1)
+}
+
+@Test func altAndAHotkeyOpensAMenuAndTheArrowsMoveThroughIt() throws {
+    let menuBar = try bar()
+
+    _ = menuBar.update(keys(.character("N"), alt: true), in: barBounds)
+    #expect(menuBar.openMenu == 0)
+    #expect(menuBar.highlightedEntry == 0)
+    // Down steps over the separator, and wraps.
+    _ = menuBar.update(keys(.down), in: barBounds)
+    #expect(menuBar.highlightedEntry == 2)
+    _ = menuBar.update(keys(.down), in: barBounds)
+    #expect(menuBar.highlightedEntry == 0)
+    _ = menuBar.update(keys(.up), in: barBounds)
+    #expect(menuBar.highlightedEntry == 2)
+    #expect(menuBar.update(keys(.enter), in: barBounds) == "clearAll")
+}
+
+@Test func leftAndRightMoveBetweenMenusAndEscapeCloses() throws {
+    let menuBar = try bar()
+    _ = menuBar.update(keys(.character("E"), alt: true), in: barBounds)
+
+    _ = menuBar.update(keys(.right), in: barBounds)
+    #expect(menuBar.openMenu == 0)
+    _ = menuBar.update(keys(.left), in: barBounds)
+    #expect(menuBar.openMenu == 1)
+    _ = menuBar.update(keys(.escape), in: barBounds)
+    #expect(menuBar.openMenu == nil)
+    #expect(menuBar.tookInput)
+}
+
+@Test func anItemsHotkeyPicksItWhileItsMenuIsOpen() throws {
+    let menuBar = try bar()
+    _ = menuBar.update(keys(.character("E"), alt: true), in: barBounds)
+
+    #expect(menuBar.update(keys(.character("R")), in: barBounds) == "redo")
+}
+
+@Test func aShortcutPicksItsItemWithItsModifiersExactly() throws {
+    let menuBar = try bar()
+
+    #expect(menuBar.update(keys(.character("Z"), control: true), in: barBounds) == "undo")
+    #expect(menuBar.update(keys(.character("Z"), control: true, shift: true), in: barBounds) == "redo")
+    #expect(menuBar.tookInput)
+    #expect(menuBar.update(keys(.character("Z")), in: barBounds) == nil)
+}
+
+@Test func disabledItemsAndMenusCantBePicked() throws {
+    let menuBar = try bar()
+
+    menuBar.setDisabled(true, named: "undo")
+    #expect(menuBar.update(keys(.character("Z"), control: true), in: barBounds) == nil)
+    menuBar.setDisabled(true, named: "edit")
+    #expect(menuBar.update(keys(.character("Z"), control: true, shift: true), in: barBounds) == nil)
+    _ = menuBar.update(press(editTitle), in: barBounds)
+    #expect(menuBar.openMenu == nil)
+    // Moving from an open menu passes over it.
+    _ = menuBar.update(keys(.character("N"), alt: true), in: barBounds)
+    _ = menuBar.update(keys(.right), in: barBounds)
+    #expect(menuBar.openMenu == 0)
+}
+
+@Test func checksAndDisablingAreByName() throws {
+    let menuBar = try bar()
+
+    menuBar.setChecked(true, named: "redo")
+    menuBar.setDisabled(true, named: "redo")
+    #expect(menuBar.isChecked(named: "redo"))
+    #expect(menuBar.isDisabled(named: "redo"))
+    menuBar.setChecked(false, named: "redo")
+    #expect(!menuBar.isChecked(named: "redo"))
+}
+
+@Test func theHostCanOpenAMenuByNameAndCloseIt() throws {
+    let menuBar = try bar()
+
+    menuBar.open(menuNamed: "edit")
+    #expect(menuBar.openMenu == 1)
+    #expect(menuBar.highlightedEntry == 0)
+    menuBar.close()
+    #expect(menuBar.openMenu == nil)
+    menuBar.setDisabled(true, named: "edit")
+    menuBar.open(menuNamed: "edit")
+    menuBar.open(menuNamed: "missing")
+    #expect(menuBar.openMenu == nil)
+}
+
+@Test func newMenusCloseAnOpenOne() throws {
+    let menuBar = try bar()
+    _ = menuBar.update(press(notesTitle), in: barBounds)
+
+    menuBar.menus = []
+    #expect(menuBar.openMenu == nil)
+    #expect(menuBar.update(press(notesTitle), in: barBounds) == nil)
+}
+
+// MARK: Windows
+
+@Test func aPickedItemReachesTheFrontWindowAsAPress() throws {
+    let manager = WindowManager()
+    let frame = WindowFrame(view: UIView(script: try script(notesMenu)))
+    var received: [WindowFrame.Event] = []
+    #expect(manager.pressMenuItem(named: "newNote") == nil)
+
+    manager.open(frame) { received.append($0) }
+    let event = manager.pressMenuItem(named: "newNote")
+    #expect(event?.window === frame)
+    #expect(event?.event == .view(.pressed(control: "newNote")))
+    #expect(received == [.view(.pressed(control: "newNote"))])
+}

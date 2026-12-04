@@ -19,15 +19,13 @@ public struct UIScript: Sendable {
     ///
     /// Menus, sidebars, shelves, and panes were modules with these names until
     /// 2026-11-20, when they became ordinary elements. Documents written before
-    /// still name them, so they read as before. Hudini reads a sidebar of panes;
-    /// menus and shelves are outside its subset, and refuse a document as unknown
+    /// still name them, so they read as before. Hudini reads menus and a sidebar
+    /// of panes; shelves are outside its subset, and refuse a document as unknown
     /// elements.
     public static let retiredFeatures: Set<String> = ["menus", "sidebar", "shelf", "panes"]
 
     /// Elements in the UIScript spec that Hudini's subset leaves out.
-    public static let elementsOutsideSubset: Set<String> = [
-        "Menu", "MenuItem", "MenuSeparator", "Shelf",
-    ]
+    public static let elementsOutsideSubset: Set<String> = ["Shelf", "StatusItem"]
 
     /// The document's format version.
     public let version: Int
@@ -70,6 +68,10 @@ public struct UIScript: Sendable {
     /// The sidebar the document gives its window, or `nil` when it has none. A view alone doesn't
     /// draw it.
     public let sidebar: Sidebar?
+
+    /// The menus the document puts in a global menu bar, in document order. A view doesn't draw
+    /// them: a host shows them in a `MenuBar` while the document's window is in focus.
+    public let menus: [Menu]
 
     /// Every `SetControlProperties` entry in a `.uis` file, keyed by lowercased name.
     ///
@@ -144,6 +146,7 @@ public struct UIScript: Sendable {
         titleField: TitleField? = nil,
         tabs: [Tab] = [],
         sidebar: Sidebar? = nil,
+        menus: [Menu] = [],
         settings: [String: Setting] = [:],
         scrollBar: Appearance.ScrollBar? = nil,
         ignoredAttributes: [IgnoredAttribute],
@@ -161,6 +164,7 @@ public struct UIScript: Sendable {
         self.titleField = titleField
         self.tabs = tabs
         self.sidebar = sidebar
+        self.menus = menus
         self.settings = settings
         self.scrollBar = scrollBar
         self.ignoredAttributes = ignoredAttributes
@@ -205,6 +209,7 @@ public struct UIScript: Sendable {
             titleField: titleField,
             tabs: tabs,
             sidebar: sidebar,
+            menus: menus,
             settings: settings,
             scrollBar: scrollBar,
             ignoredAttributes: ignoredAttributes,
@@ -255,8 +260,10 @@ public struct UIScript: Sendable {
                 + [titleField?.name, sidebar?.name].compactMap { $0 }
                 + tabs.map(\.name) + (sidebar?.panes.map(\.name) ?? [])
                 + controls.flatMap { $0.grid?.items.compactMap(\.name) ?? [] }
+                + menus.flatMap { [$0.name] + $0.items.map(\.name) }
         )
         try validateTabs()
+        try validateMenus()
 
         for visual in visuals {
             try validateReference(
@@ -396,6 +403,27 @@ public struct UIScript: Sendable {
             case 0: throw UIScriptError.tabWithoutItem(tab.name)
             case 1: break
             default: throw UIScriptError.tabWithSeveralItems(tab.name)
+            }
+        }
+    }
+
+    // Hotkeys are unique among the bar's menus and within each menu, and shortcuts across the
+    // document, all ignoring case.
+    private func validateMenus() throws {
+        func checkHotkeys(_ hotkeys: [Character?], in place: String) throws {
+            var seen: Set<String> = []
+            for hotkey in hotkeys.compactMap({ $0 }) where !seen.insert(hotkey.lowercased()).inserted {
+                throw UIScriptError.duplicateHotkey(String(hotkey), in: place)
+            }
+        }
+        try checkHotkeys(menus.map(\.hotkey), in: "the menu bar")
+        for menu in menus {
+            try checkHotkeys(menu.items.map(\.hotkey), in: "menu '\(menu.name)'")
+        }
+        var shortcuts: Set<Shortcut> = []
+        for item in menus.flatMap(\.items) {
+            if let shortcut = item.shortcut, !shortcuts.insert(shortcut).inserted {
+                throw UIScriptError.duplicateShortcut(shortcut.description)
             }
         }
     }
@@ -1415,6 +1443,24 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
     /// slider.
     case invalidStep(owner: String)
 
+    /// A menu holds another menu. The spec allows submenus, but Hudini reads menus without them.
+    case unsupportedSubmenu(menu: String, line: Int)
+
+    /// An item or separator inside a menu also names a menu with `menu`, which only a flat one
+    /// does.
+    case nestedMenuEntryNamesMenu(line: Int)
+
+    /// A menu holds items or separators and is also named by a flat one's `menu`. A menu uses one
+    /// form or the other.
+    case menuUsesBothForms(menu: String)
+
+    /// Two of the bar's menus, or two items in one menu, share a hotkey, ignoring case. `place`
+    /// says which.
+    case duplicateHotkey(String, in: String)
+
+    /// Two menu items share a shortcut, ignoring case.
+    case duplicateShortcut(String)
+
     public var errorDescription: String? {
         switch self {
         case .unsupportedEncoding:
@@ -1442,7 +1488,7 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
                 ? "UIScript line \(line): element '\(name)' is part of UIScript, but outside the subset Hudini reads."
                 : "UIScript line \(line): element '\(name)' is not supported."
         case let .unexpectedNesting(name, line):
-            "UIScript line \(line): element '\(name)' can't be nested there. Only a 'Tab', a 'Pane', or a 'Grid' holds elements, and only a grid inside a tab or pane holds anything in turn."
+            "UIScript line \(line): element '\(name)' can't be nested there. Only a 'Tab', a 'Pane', a 'Grid', or a 'Menu' holds elements, and only a grid inside a tab or pane holds anything in turn."
         case let .invalidChild(name, "Grid", line):
             "UIScript line \(line): a 'Grid' holds only 'Item's, not '\(name)'."
         case let .invalidChild(name, parent, line):
@@ -1521,6 +1567,16 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
             "UIScript step for '\(owner)' must be above 0 and no more than its range, and requires a slider."
         case let .invalidValueRange(owner):
             "UIScript value range for '\(owner)' must have minValue below maxValue and requires a slider or progress bar."
+        case let .unsupportedSubmenu(menu, line):
+            "UIScript line \(line): menu '\(menu)' holds another menu. Hudini reads menus without submenus."
+        case let .nestedMenuEntryNamesMenu(line):
+            "UIScript line \(line): an item or separator inside a 'Menu' can't also name one with 'menu'."
+        case let .menuUsesBothForms(menu):
+            "Menu '\(menu)' holds items and is also named by an item's 'menu'. Use one form or the other."
+        case let .duplicateHotkey(hotkey, place):
+            "The hotkey '\(hotkey)' is used more than once in \(place)."
+        case let .duplicateShortcut(shortcut):
+            "The shortcut '\(shortcut)' is used by more than one menu item."
         }
     }
 }

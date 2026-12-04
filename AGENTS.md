@@ -8,13 +8,15 @@ behavior. The demo that shows how to use them is a package of its own in `Demo`,
 which depends on this checkout by path. Keep it out of the root `Package.swift`, so
 games that depend on Hudini never see or build it.
 
-The demo (`Demo/Sources/hudini-demo`) opens on a menu (`Menu.swift`) with two
+The demo (`Demo/Sources/hudini-demo`) opens on a menu (`Menu.swift`) with three
 demos. The Sims Online-style one is the rest of `main.swift`, with its documents in
 `Resources`. The CityLimits-style one is `CityDemo.swift`, with its documents in
 `Resources/city`. It's the reference for how a Swift port of CityLimits could use
 Hudini: HUD panels outside a `WindowManager`, a tool palette that's a `<Grid>`,
 windows as small classes with their own handlers, and a city panel whose tabs switch
-with no code of the demo's.
+with no code of the demo's. PearOS is `PearOS.swift`, with its documents in
+`Resources/pearos`: a pretend desktop whose `MenuBar` shows its own menus and the
+front window's, the shape a game like Distro Tycoon 2 gives its menu bar.
 
 ## Build and test
 

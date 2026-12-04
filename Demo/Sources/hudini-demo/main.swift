@@ -1,4 +1,4 @@
-// Hudini's demos. The demo opens on a menu (Menu.swift, Resources/menu.uix) offering two:
+// Hudini's demos. The demo opens on a menu (Menu.swift, Resources/menu.uix) offering three:
 //
 // - The Sims Online style, the rest of this file: a property chat window over a control panel that
 //   swaps between modes, with a lemonade stand panel that sits inside the live panel or in its own
@@ -9,10 +9,13 @@
 // - CityLimits style, in CityDemo.swift with its documents in Resources/city: a city map under HUD
 //   panels, with windows run by a WindowManager, each with its own handler. It's the shape a Swift
 //   port of CityLimits, the game Hudini grew out of, could take.
+// - PearOS, in PearOS.swift with its documents in Resources/pearos: a pretend desktop whose global
+//   menu bar shows its own menus, then the menus of the window in front.
 //
-// The city demo can go back to the menu. The Sims demo runs to the end of this file, so it can't.
+// The city demo and PearOS can go back to the menu. The Sims demo runs to the end of this file, so
+// it can't.
 //
-// Usage: hudini-demo [--demo sims|city] [--screenshot <file.png>] [--scene <name>] [--pointer <x> <y>]
+// Usage: hudini-demo [--demo sims|city|pearos] [--screenshot <file.png>] [--scene <name>] [--pointer <x> <y>]
 //                    [--font <file>] [--monospace-font <file>] [--glossy]
 //
 // --demo skips the menu. A scene also picks its demo, and a screenshot with neither shows the Sims
@@ -21,6 +24,7 @@
 // - The Sims demo: live, stats, options, stand, standwindow, movelot, and accent, which shows the
 //   options panel after its Accent Color button is pressed.
 // - The city demo: city, citybudget, cityconfirm, and cityordinances. See CityDemo.swift.
+// - PearOS: pearos, pearosmenu, pearoshelp, and pearoswindow. See PearOS.swift.
 // --pointer holds the pointer in place, and a screenshot then waits long enough to show a tooltip.
 // --font draws the interface in a font file, such as a .ttf. The demo's own lot art keeps raylib's
 // default font, since the theme only reaches Hudini's controls. The Sims demo's appearance gives it
@@ -378,7 +382,7 @@ while let argument = arguments.popFirst() {
         screenshot = path
     case "--demo":
         guard let name = arguments.popFirst(), let demo = DemoChoice(rawValue: name) else {
-            fail("--demo needs sims or city")
+            fail("--demo needs sims, city, or pearos")
         }
         requestedDemo = demo
     case "--scene":
@@ -404,16 +408,25 @@ while let argument = arguments.popFirst() {
     case "--glossy":
         isGlossy = true
     default:
-        fail("usage: hudini-demo [--demo sims|city] [--screenshot <file.png>] [--scene <name>] [--pointer <x> <y>] [--font <file>] [--monospace-font <file>] [--glossy]")
+        fail("usage: hudini-demo [--demo sims|city|pearos] [--screenshot <file.png>] [--scene <name>] [--pointer <x> <y>] [--font <file>] [--monospace-font <file>] [--glossy]")
     }
 }
 let simsScenes = ["live", "stats", "options", "stand", "standwindow", "movelot", "accent"]
 let cityScenes = ["city", "citybudget", "cityconfirm", "cityordinances"]
+let pearScenes = ["pearos", "pearosmenu", "pearoshelp", "pearoswindow"]
 if let sceneArgument {
-    guard sceneArgument == "menu" || simsScenes.contains(sceneArgument) || cityScenes.contains(sceneArgument) else {
+    let sceneDemo: DemoChoice?
+    if sceneArgument == "menu" {
+        sceneDemo = nil
+    } else if simsScenes.contains(sceneArgument) {
+        sceneDemo = .sims
+    } else if cityScenes.contains(sceneArgument) {
+        sceneDemo = .city
+    } else if pearScenes.contains(sceneArgument) {
+        sceneDemo = .pearos
+    } else {
         fail("Unknown scene '\(sceneArgument)'.")
     }
-    let sceneDemo: DemoChoice? = sceneArgument == "menu" ? nil : cityScenes.contains(sceneArgument) ? .city : .sims
     if let requestedDemo, requestedDemo != sceneDemo {
         fail("The scene '\(sceneArgument)' isn't part of the \(requestedDemo.rawValue) demo.")
     }
@@ -506,14 +519,18 @@ func finishWithoutSimsDemo() -> Never {
     exit(screenshotFailed ? 1 : 0)
 }
 
-// The menu picks a demo, unless --demo or --scene already did. The city demo runs here and can come
-// back to the menu. The Sims demo is the rest of this file, so it runs last.
+// The menu picks a demo, unless --demo or --scene already did. The city demo and PearOS run here and
+// can come back to the menu. The Sims demo is the rest of this file, so it runs last.
 var demo = requestedDemo ?? showMenu(theme: theme, screenshot: sceneArgument == "menu" ? screenshot : nil)
-var cityScene = sceneArgument
-while demo == .city {
-    let ending = CityDemo(theme: theme).run(scene: cityScene, screenshot: screenshot)
-    cityScene = nil
-    demo = ending == .menu ? showMenu(theme: theme, screenshot: nil) : nil
+var demoScene = sceneArgument
+while demo == .city || demo == .pearos {
+    let backToMenu = if demo == .city {
+        CityDemo(theme: theme).run(scene: demoScene, screenshot: screenshot) == .menu
+    } else {
+        PearOS(theme: theme).run(scene: demoScene, screenshot: screenshot) == .menu
+    }
+    demoScene = nil
+    demo = backToMenu ? showMenu(theme: theme, screenshot: nil) : nil
 }
 guard demo == .sims else {
     finishWithoutSimsDemo()

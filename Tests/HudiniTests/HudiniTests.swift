@@ -199,7 +199,7 @@ func uiScriptRejectsInvalidVersions(version: String) {
     #expect(loaded.requiredFeatures == ["menus", "sidebar", "shelf", "panes"])
 }
 
-@Test(arguments: ["Menu", "MenuItem", "MenuSeparator", "Shelf"])
+@Test(arguments: ["Shelf", "StatusItem"])
 func uiScriptRefusesElementsOutsideItsSubset(element: String) {
     #expect(throws: UIScriptError.unknownElement(element, line: 1)) {
         try script("<\(element)/>", root: "requires='menus sidebar shelf panes'")
@@ -2509,8 +2509,10 @@ private func managedFrame(_ body: String = "<TextField name='entry' x='0' y='0' 
     ])
 }
 
-@Test(arguments: ["menu.uix"] + ["tools", "overview", "status", "budget", "confirm", "demand", "help", "citypanel"].map { "city/\($0).uix" })
-func demoMenuAndCityDocumentsLoadCleanly(name: String) throws {
+@Test(arguments: ["menu.uix"]
+    + ["tools", "overview", "status", "budget", "confirm", "demand", "help", "citypanel"].map { "city/\($0).uix" }
+    + ["notes", "lamp", "about", "help"].map { "pearos/\($0).uix" })
+func demoMenuCityAndPearOSDocumentsLoadCleanly(name: String) throws {
     let loaded = try UIScript(contentsOf: demoResource(name))
 
     #expect(loaded.ignoredAttributes.isEmpty)

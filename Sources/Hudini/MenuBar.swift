@@ -1,0 +1,483 @@
+import Raylib
+
+/// A global menu bar, as a desktop shows the focused app's menus along the top of the screen.
+///
+/// The bar draws its menus' titles in the bounds the host gives it, and an open menu drops down
+/// below them. The host draws the bar's background, so it can be a plain strip, a `<Panel>`
+/// document with a region for the titles, or art of the game's own, and keeps the room it takes
+/// out of a `WindowManager`'s `workArea`.
+///
+/// Menus come from the host, a document, or both, merged with `UIScript.Menu.merging(_:into:)`:
+///
+/// ```swift
+/// menuBar.menus = UIScript.Menu.merging(windows.frontWindow?.view?.menus ?? [], into: appMenus)
+/// if let name = menuBar.update(in: barBounds) {
+///     // An app menu's item, or one of the front window's, which
+///     // windows.pressMenuItem(named:) passes to it.
+/// }
+/// ```
+///
+/// The pointer opens a menu by its title and picks an item, and moving to another title opens
+/// that one instead. From the keyboard, Alt and a menu's `hotkey` opens it, the arrow keys move
+/// through items and menus, Enter or an item's `hotkey` picks it, and Escape closes the menu. An
+/// item's `shortcut` picks it whether a menu is open or not. Disabled items and menus can't be
+/// picked, and their shortcuts do nothing. raylib also closes the window on Escape by default, so
+/// call `SetExitKey(.null)` after `InitWindow`.
+@MainActor
+public final class MenuBar {
+    /// One frame of the input the bar responds to.
+    struct Input {
+        enum Key: Equatable {
+            case up, down, left, right, enter, escape
+            case character(Character)
+        }
+
+        var pointer: Vector2 = .zero
+        var isPressed = false
+        var isControlHeld = false
+        var isAltHeld = false
+        var isShiftHeld = false
+        var keys: [Key] = []
+
+        private static let namedKeys: [(KeyboardKey, Key)] = [
+            (.up, .up), (.down, .down), (.left, .left), (.right, .right),
+            (.enter, .enter), (.kpEnter, .enter), (.escape, .escape),
+        ]
+
+        private static let characterKeys: [(KeyboardKey, Character)] =
+            zip(Int(KeyboardKey.a.rawValue)...Int(KeyboardKey.z.rawValue), "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+                .compactMap { code, letter in KeyboardKey(rawValue: .init(code)).map { ($0, letter) } }
+            + zip(Int(KeyboardKey.zero.rawValue)...Int(KeyboardKey.nine.rawValue), "0123456789")
+                .compactMap { code, digit in KeyboardKey(rawValue: .init(code)).map { ($0, digit) } }
+
+        /// Reads this frame's input from raylib. It checks each key the bar uses, rather than
+        /// taking raylib's queue of pressed keys, which the host may read too.
+        @MainActor
+        static func current() -> Input {
+            var input = Input(
+                pointer: GetMousePosition(),
+                isPressed: IsMouseButtonPressed(.left),
+                isControlHeld: IsKeyDown(.leftControl) || IsKeyDown(.rightControl),
+                isAltHeld: IsKeyDown(.leftAlt) || IsKeyDown(.rightAlt),
+                isShiftHeld: IsKeyDown(.leftShift) || IsKeyDown(.rightShift)
+            )
+            for (key, named) in namedKeys where IsKeyPressed(key) {
+                input.keys.append(named)
+            }
+            for (key, character) in characterKeys where IsKeyPressed(key) {
+                input.keys.append(.character(character))
+            }
+            return input
+        }
+    }
+
+    private static let titlePadding: Float = 10
+    private static let dropDownPadding: Float = 4
+    private static let itemPadding: Float = 12
+    private static let shortcutGap: Float = 24
+    private static let separatorHeight: Float = 9
+    private static let minimumDropDownWidth: Float = 160
+
+    /// The colors, font, and text size the bar draws with. Its text is the theme's body size.
+    public var theme: InterfaceTheme
+
+    /// The menus, left to right. Setting them closes an open menu.
+    public var menus: [UIScript.Menu] {
+        didSet {
+            close()
+        }
+    }
+
+    /// Whether the first menu's title is bold, as an app or system menu's is on many desktops.
+    public var emphasizesFirstMenu = false
+
+    /// The open menu's index in `menus`, or `nil` when every menu is closed.
+    public private(set) var openMenu: Int?
+
+    /// The highlighted entry's index in the open menu's `entries`, or `nil` for none.
+    public private(set) var highlightedEntry: Int?
+
+    /// Whether the last update used the pointer or keyboard, so nothing behind the bar should:
+    /// a menu was open or opened, an item was picked, or the bar was pressed.
+    public private(set) var tookInput = false
+
+    private var disabledNames: Set<String> = []
+    private var checkedNames: Set<String> = []
+    private var lastPointer: Vector2?
+
+    // Measures text in tests, which have no window to measure with.
+    var measure: ((String) -> Int)?
+
+    /// Creates a bar with these menus.
+    public init(menus: [UIScript.Menu] = [], theme: InterfaceTheme = .standard) {
+        self.menus = menus
+        self.theme = theme
+    }
+
+    // MARK: Disabled and checked
+
+    /// Disables or enables a menu or item by name. A disabled menu doesn't open, and a disabled
+    /// item can't be picked, from the menu or by its shortcut.
+    public func setDisabled(_ isDisabled: Bool, named name: String) {
+        if isDisabled {
+            disabledNames.insert(name)
+        } else {
+            disabledNames.remove(name)
+        }
+    }
+
+    /// Returns whether the menu or item with this name is disabled.
+    public func isDisabled(named name: String) -> Bool {
+        disabledNames.contains(name)
+    }
+
+    /// Marks an item with a check, such as a setting that's on, or clears it.
+    public func setChecked(_ isChecked: Bool, named name: String) {
+        if isChecked {
+            checkedNames.insert(name)
+        } else {
+            checkedNames.remove(name)
+        }
+    }
+
+    /// Returns whether the item with this name is checked.
+    public func isChecked(named name: String) -> Bool {
+        checkedNames.contains(name)
+    }
+
+    // MARK: Input
+
+    /// Handles this frame's pointer and keyboard input for a bar at `bounds`, and returns the name
+    /// of the item picked, if any.
+    ///
+    /// Update the bar before what's behind it, and leave that alone this frame while `tookInput`
+    /// is true.
+    @discardableResult
+    public func update(in bounds: Rectangle) -> String? {
+        update(Input.current(), in: bounds)
+    }
+
+    func update(_ input: Input, in bounds: Rectangle) -> String? {
+        let wasOpen = openMenu != nil
+        var picked = handleKeys(input, in: bounds)
+        if picked == nil {
+            followPointer(to: input.pointer, in: bounds)
+            if input.isPressed {
+                picked = handlePress(at: input.pointer, in: bounds)
+            }
+        }
+        lastPointer = input.pointer
+        tookInput = wasOpen || openMenu != nil || picked != nil
+            || (input.isPressed && CheckCollisionPointRec(input.pointer, bounds))
+        return picked
+    }
+
+    private func handleKeys(_ input: Input, in bounds: Rectangle) -> String? {
+        for key in input.keys {
+            if case let .character(character) = key, input.isControlHeld || input.isAltHeld {
+                let pressed = UIScript.Shortcut(
+                    control: input.isControlHeld, alt: input.isAltHeld, shift: input.isShiftHeld, key: character
+                )
+                if let item = enabledItem(withShortcut: pressed) {
+                    return pick(item)
+                }
+                if input.isAltHeld, !input.isControlHeld,
+                   let index = menus.firstIndex(where: { Self.matches($0.hotkey, character) }) {
+                    open(index, highlightingFirst: true)
+                }
+                continue
+            }
+            if let openMenu, let picked = handleKey(key, in: openMenu) {
+                return picked
+            }
+        }
+        return nil
+    }
+
+    private func handleKey(_ key: Input.Key, in menu: Int) -> String? {
+        switch key {
+        case .escape:
+            close()
+        case .up:
+            moveHighlight(by: -1, in: menu)
+        case .down:
+            moveHighlight(by: 1, in: menu)
+        case .left:
+            openNeighbor(of: menu, step: -1)
+        case .right:
+            openNeighbor(of: menu, step: 1)
+        case .enter:
+            if let highlightedEntry, case let .item(item) = menus[menu].entries[highlightedEntry] {
+                return pick(item)
+            }
+        case let .character(character):
+            if let item = menus[menu].items.first(where: { Self.matches($0.hotkey, character) && !isDisabled(named: $0.name) }) {
+                return pick(item)
+            }
+        }
+        return nil
+    }
+
+    // Only a pointer that moved changes what's open or highlighted, so a resting pointer doesn't
+    // fight the arrow keys.
+    private func followPointer(to pointer: Vector2, in bounds: Rectangle) {
+        guard let openMenu, let lastPointer, lastPointer.x != pointer.x || lastPointer.y != pointer.y else {
+            return
+        }
+        if let title = titleIndex(at: pointer, in: bounds) {
+            if title != openMenu, !isDisabled(named: menus[title].name) {
+                open(title, highlightingFirst: false)
+            }
+        } else {
+            highlightedEntry = entryIndex(at: pointer, in: openMenu, bar: bounds).flatMap { isPickable(openMenu, $0) ? $0 : nil }
+        }
+    }
+
+    private func handlePress(at pointer: Vector2, in bounds: Rectangle) -> String? {
+        if let title = titleIndex(at: pointer, in: bounds) {
+            if openMenu == title {
+                close()
+            } else if !isDisabled(named: menus[title].name) {
+                open(title, highlightingFirst: false)
+            }
+            return nil
+        }
+        guard let openMenu else {
+            return nil
+        }
+        if let entry = entryIndex(at: pointer, in: openMenu, bar: bounds) {
+            if isPickable(openMenu, entry), case let .item(item) = menus[openMenu].entries[entry] {
+                return pick(item)
+            }
+            // A separator or a disabled item keeps the menu open.
+            return nil
+        }
+        // So does the drop-down's padding. Anywhere else closes it.
+        if !CheckCollisionPointRec(pointer, dropDownBounds(openMenu, bar: bounds)) {
+            close()
+        }
+        return nil
+    }
+
+    /// Opens the menu with this name and highlights its first item that can be picked, as Alt and
+    /// its hotkey do, such as for a key of the host's own. Does nothing for a disabled menu or a
+    /// name no menu has.
+    public func open(menuNamed name: String) {
+        guard let index = menus.firstIndex(where: { $0.name == name }), !isDisabled(named: name) else {
+            return
+        }
+        open(index, highlightingFirst: true)
+    }
+
+    /// Closes the open menu, if any.
+    public func close() {
+        openMenu = nil
+        highlightedEntry = nil
+    }
+
+    private func open(_ menu: Int, highlightingFirst: Bool) {
+        openMenu = menu
+        highlightedEntry = highlightingFirst ? menus[menu].entries.indices.first { isPickable(menu, $0) } : nil
+    }
+
+    private func openNeighbor(of menu: Int, step: Int) {
+        var index = menu
+        for _ in menus.indices {
+            index = (index + step + menus.count) % menus.count
+            if !isDisabled(named: menus[index].name) {
+                open(index, highlightingFirst: true)
+                return
+            }
+        }
+    }
+
+    private func pick(_ item: UIScript.MenuItem) -> String {
+        close()
+        return item.name
+    }
+
+    // Steps to the next item that can be picked, wrapping, and past separators and disabled items.
+    private func moveHighlight(by step: Int, in menu: Int) {
+        let entries = menus[menu].entries
+        guard entries.indices.contains(where: { isPickable(menu, $0) }) else {
+            return
+        }
+        var index = highlightedEntry ?? (step > 0 ? -1 : entries.count)
+        repeat {
+            index = (index + step + entries.count) % entries.count
+        } while !isPickable(menu, index)
+        highlightedEntry = index
+    }
+
+    private func isPickable(_ menu: Int, _ entry: Int) -> Bool {
+        guard case let .item(item) = menus[menu].entries[entry] else {
+            return false
+        }
+        return !isDisabled(named: item.name)
+    }
+
+    private func enabledItem(withShortcut shortcut: UIScript.Shortcut?) -> UIScript.MenuItem? {
+        guard let shortcut else {
+            return nil
+        }
+        return menus.lazy
+            .filter { !self.isDisabled(named: $0.name) }
+            .flatMap(\.items)
+            .first { $0.shortcut == shortcut && !self.isDisabled(named: $0.name) }
+    }
+
+    // MARK: Layout
+
+    private var fontSize: Int {
+        theme.textSizes.body
+    }
+
+    private var itemHeight: Float {
+        Float(fontSize + 8)
+    }
+
+    private func textWidth(_ text: String) -> Float {
+        Float(measure?(text) ?? theme.textWidth(of: text, size: fontSize))
+    }
+
+    /// Returns where the title of the menu at `index` sits in a bar at `bounds`.
+    public func titleBounds(_ index: Int, in bounds: Rectangle) -> Rectangle {
+        var x = bounds.x
+        for menu in menus[..<index] {
+            x += textWidth(menu.title) + Self.titlePadding * 2
+        }
+        return Rectangle(x: x, y: bounds.y, width: textWidth(menus[index].title) + Self.titlePadding * 2, height: bounds.height)
+    }
+
+    /// Where the menus' titles end in a bar at `bounds`, so the host can draw its own things, such
+    /// as a clock or status items, to the right without covering them.
+    public func titlesEnd(in bounds: Rectangle) -> Float {
+        menus.indices.last.map { titleBounds($0, in: bounds) }.map { $0.x + $0.width } ?? bounds.x
+    }
+
+    private func titleIndex(at point: Vector2, in bounds: Rectangle) -> Int? {
+        menus.indices.first { CheckCollisionPointRec(point, titleBounds($0, in: bounds)) }
+    }
+
+    // Room for checks at the left, when any item in the menu is checked: the tick and a gap.
+    private func checkRoom(_ menu: Int) -> Float {
+        menus[menu].items.contains { isChecked(named: $0.name) } ? Float(fontSize) + 6 : 0
+    }
+
+    private func entryHeight(_ entry: UIScript.Menu.Entry) -> Float {
+        if case .separator = entry { Self.separatorHeight } else { itemHeight }
+    }
+
+    /// The drop-down of the menu at `menu`, under its title and kept within the bar's width.
+    func dropDownBounds(_ menu: Int, bar: Rectangle) -> Rectangle {
+        let widest = menus[menu].items.map { item in
+            textWidth(item.title) + (item.shortcut.map { Self.shortcutGap + textWidth($0.description) } ?? 0)
+        }.max() ?? 0
+        let width = max(Self.minimumDropDownWidth, widest + checkRoom(menu) + Self.itemPadding * 2)
+        let height = menus[menu].entries.map(entryHeight).reduce(0, +) + Self.dropDownPadding * 2
+        let x = max(bar.x, min(titleBounds(menu, in: bar).x, bar.x + bar.width - width))
+        return Rectangle(x: x, y: bar.y + bar.height, width: width, height: height)
+    }
+
+    /// The row of the entry at `entry` in the open drop-down of `menu`.
+    func entryBounds(_ entry: Int, in menu: Int, bar: Rectangle) -> Rectangle {
+        let list = dropDownBounds(menu, bar: bar)
+        let above = menus[menu].entries[..<entry].map(entryHeight).reduce(0, +)
+        return Rectangle(
+            x: list.x + Self.dropDownPadding,
+            y: list.y + Self.dropDownPadding + above,
+            width: list.width - Self.dropDownPadding * 2,
+            height: entryHeight(menus[menu].entries[entry])
+        )
+    }
+
+    private func entryIndex(at point: Vector2, in menu: Int, bar: Rectangle) -> Int? {
+        menus[menu].entries.indices.first { CheckCollisionPointRec(point, entryBounds($0, in: menu, bar: bar)) }
+    }
+
+    // MARK: Drawing
+
+    /// Draws the menus' titles in a bar at `bounds`, and the open menu below them. Draw it after
+    /// the windows, so an open menu sits on top of them.
+    public func draw(in bounds: Rectangle) {
+        let textY = Int(bounds.y + (bounds.height - Float(fontSize)) / 2)
+        for index in menus.indices {
+            let title = titleBounds(index, in: bounds)
+            let isOpen = openMenu == index
+            if isOpen {
+                DrawRectangleRec(title, theme.selectedItem)
+            }
+            let color = isDisabled(named: menus[index].name) ? theme.secondaryText : isOpen ? theme.accent : theme.text
+            drawLabel(
+                menus[index].title, hotkey: menus[index].hotkey,
+                x: Int(title.x + Self.titlePadding), y: textY,
+                color: color, isBold: emphasizesFirstMenu && index == 0
+            )
+        }
+        if let openMenu {
+            drawDropDown(openMenu, bar: bounds)
+        }
+    }
+
+    private func drawDropDown(_ menu: Int, bar: Rectangle) {
+        let list = dropDownBounds(menu, bar: bar)
+        // Opaque even when the theme's panels let what's behind show through, so the windows under
+        // an open menu never show between its items.
+        var background = theme.panel
+        background.a = 255
+        theme.fillRectangle(list, background)
+        theme.outlineRectangle(list, theme.border)
+        let checkRoom = checkRoom(menu)
+        for (index, entry) in menus[menu].entries.enumerated() {
+            let row = entryBounds(index, in: menu, bar: bar)
+            guard case let .item(item) = entry else {
+                let y = Int(row.y + row.height / 2)
+                DrawRectangle(Int(row.x) + 4, y, Int(row.width) - 8, 1, theme.border)
+                continue
+            }
+            let isHighlighted = highlightedEntry == index
+            if isHighlighted {
+                theme.fillRectangle(row, theme.selectedItem)
+            }
+            let color = isDisabled(named: item.name) ? theme.secondaryText : isHighlighted ? theme.accent : theme.text
+            let textY = Int(row.y + (row.height - Float(fontSize)) / 2)
+            let textX = row.x + Self.itemPadding - Self.dropDownPadding
+            if isChecked(named: item.name) {
+                drawCheck(at: Vector2(x: textX, y: row.y + row.height / 2), size: Float(fontSize), color: color)
+            }
+            drawLabel(item.title, hotkey: item.hotkey, x: Int(textX + checkRoom), y: textY, color: color, isBold: false)
+            if let shortcut = item.shortcut {
+                let label = shortcut.description
+                let x = row.x + row.width - (Self.itemPadding - Self.dropDownPadding) - textWidth(label)
+                theme.drawText(label, x: Int(x), y: textY, size: fontSize, color: isHighlighted ? color : theme.secondaryText)
+            }
+        }
+    }
+
+    // A tick drawn as two lines, since a game's font may hold only ASCII.
+    private func drawCheck(at left: Vector2, size: Float, color: Color) {
+        let unit = size / 8
+        let bottom = Vector2(x: left.x + unit * 3, y: left.y + unit * 2.5)
+        DrawLineEx(Vector2(x: left.x + unit, y: left.y), bottom, 2, color)
+        DrawLineEx(bottom, Vector2(x: left.x + unit * 7, y: left.y - unit * 3), 2, color)
+    }
+
+    // Underlines the hotkey's first match in the text. Bold is the text drawn twice, a pixel
+    // apart, so only one font needs loading.
+    private func drawLabel(_ text: String, hotkey: Character?, x: Int, y: Int, color: Color, isBold: Bool) {
+        theme.drawText(text, x: x, y: y, size: fontSize, color: color)
+        if isBold {
+            theme.drawText(text, x: x + 1, y: y, size: fontSize, color: color)
+        }
+        guard let letter = text.firstIndex(where: { Self.matches(hotkey, $0) }) else {
+            return
+        }
+        let start = Int(textWidth(String(text[..<letter])))
+        let width = Int(textWidth(String(text[letter])))
+        DrawRectangle(x + start, y + fontSize + 1, width, 1, color)
+    }
+
+    private static func matches(_ hotkey: Character?, _ character: Character) -> Bool {
+        hotkey.map { $0.lowercased() == character.lowercased() } ?? false
+    }
+}

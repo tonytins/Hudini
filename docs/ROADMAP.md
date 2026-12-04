@@ -1,8 +1,9 @@
 # Hudini Roadmap
 
 Hudini is a Swift interface library for games using raylib. It aims to make
-game interfaces easier to describe and compose without hiding raylib or
-growing into a general-purpose application UI framework.
+game interfaces easier to describe and compose without hiding raylib. What goes in
+follows what the games built on it need, including games that look like a desktop,
+such as Distro Tycoon 2's menu bar, even when only one game uses a feature.
 
 Hudini grew out of CityLimits, a city builder whose windows outgrew the code that
 ran them. Along the way it became a showcase for interfaces inspired by The Sims
@@ -264,7 +265,10 @@ as the only game that does. Stacks of controls are left for later.
 - [x] Give the window manager a work area the host sets, so windows open and drag
   between the panels, as VentureOS's do.
 - [x] Show it in the CityLimits demo: windows stay above the status bar.
-- [ ] Draw a global menu bar from Swift, and read VentureOS's
+- [x] Draw a global menu bar from Swift, and read VentureOS's
   [`<Menu>`](https://github.com/tonytins/VentureOS/blob/main/docs/uiscript/README.md#menus)
-  into it, merging the focused window's menus.
+  into it, merging the focused window's menus. Submenus and status items wait for a
+  game that needs them.
+- [x] Show it in a third demo, PearOS: a pretend desktop whose bar follows the window
+  in front.
 - [ ] Document the library with DocC: a catalog, and comments rewritten for it.

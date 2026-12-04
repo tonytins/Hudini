@@ -37,7 +37,8 @@ Maxis' `.uis` files into the same model; see [Reading `.uis` files](#reading-uis
 | Title bar: `<ToolbarItem>` and `<TitleField>` | Yes |
 | `<Tab>`, and `tab` on toolbar items | Yes |
 | A window's `subtitle`, and toolbar items' `image` and `placement` | Skipped and listed, as unknown attributes: no subtitle, and every item is a text item at the right end |
-| Menus: `<Menu>`, `<MenuItem>`, `<MenuSeparator>` | No: refused as unknown elements |
+| Menus: `<Menu>`, `<MenuItem>`, `<MenuSeparator>`, nested or flat with `menu` | Yes. See [Menus](#menus). |
+| Submenus, a `<Menu>` inside another | No: refused (`UIScriptError.unsupportedSubmenu`) |
 | `<Sidebar>` of panes | Yes |
 | `<Sidebar>` with rows the host fills, or holding controls | No: refused (`UIScriptError.unsupportedSidebar`) |
 | `edge` on `<Sidebar>` | Skipped and listed, as the spec says: the sidebar is on the left |
@@ -226,6 +227,54 @@ A panel's `UIScript` has a `panelEdge`, which is `nil` for a window, and its siz
 in `window`. Stretch the view with `setWindowSize(_:)`, then
 `panelOrigin(onScreen:x:)` gives where to update and draw it against its edge. A
 panel's view isn't wrapped in a `WindowFrame`.
+
+### Menus
+
+A document's menus, in `menus`, go in a global menu bar while its window is in front,
+as a desktop shows the focused app's menus. The view doesn't draw them, and neither
+does its `WindowFrame`: a `MenuBar` does, along the top of the screen, and the host
+puts its own menus first, such as an app or system menu.
+`UIScript.Menu.merging(_:into:)` joins the front window's menus, from its view's
+`menus`, to the host's, following the spec's rules for roles: a document menu with a
+`role`, or titled exactly `File`, `Edit`, `View`, or `Help`, adds its items to the
+top of the host's menu with that role.
+
+```swift
+let menuBar = MenuBar(menus: appMenus, theme: theme)
+windows.workArea = Rectangle(x: 0, y: 24, width: screenWidth, height: screenHeight - 24)
+
+// Each frame, the bar first, since an open menu takes the input from the windows:
+let menus = UIScript.Menu.merging(windows.frontWindow?.view?.menus ?? [], into: appMenus)
+if menus != menuBar.menus {
+    menuBar.menus = menus   // replacing the menus closes an open one
+}
+if let name = menuBar.update(in: barBounds) {
+    if !handleAppMenuItem(name) {
+        windows.pressMenuItem(named: name)   // reaches the window's handler as .pressed
+    }
+}
+if !menuBar.tookInput {
+    windows.update()
+}
+// ...draw the windows, then the bar's background, then:
+menuBar.draw(in: barBounds)
+```
+
+The bar draws the menus' titles in the bounds it's given, and an open menu below
+them, but not the bar's background, so the host draws that in its own style.
+`titlesEnd(in:)` says where the titles stop, for a clock or status items to their
+right. The pointer, Alt and a menu's `hotkey`, the arrow keys, Enter, and Escape
+work the menus, and an item's `shortcut` picks it whether a menu is open or not.
+`setDisabled(_:named:)` and `setChecked(_:named:)` disable and check menus and items
+by name, and `open(menuNamed:)` opens one, as a key of the host's own might. The
+bar checks each key it uses with `IsKeyPressed`, so it leaves raylib's queue of
+pressed keys to the host. Call `SetExitKey(.null)` after `InitWindow`, so Escape
+closes a menu rather than the game.
+
+Hudini reads menus without submenus: a `<Menu>` inside another refuses the document
+with `unsupportedSubmenu`. A `role` it doesn't know is ignored and listed, as the
+spec says, and hotkeys and shortcuts must be unique as the spec says
+(`duplicateHotkey`, `duplicateShortcut`). Status items aren't read yet.
 
 ### Title bars
 
@@ -516,6 +565,14 @@ The spec's change log is in
 [VentureOS's spec](https://github.com/tonytins/VentureOS/blob/main/docs/uiscript/README.md#change-log),
 including the changes made while Hudini kept it. Changes to Hudini's reader:
 
+- **2026-12-04:** Menus. `UIScript` reads `<Menu>`, `<MenuItem>`, and
+  `<MenuSeparator>`, nested or flat, into `menus`, without submenus, which are
+  refused with `unsupportedSubmenu`. `UIView.menus` gives them to a host, `MenuBar`
+  draws a global menu bar and handles its pointer and keyboard, and
+  `UIScript.Menu.merging(_:into:)` joins a document's menus to the host's by role.
+  `WindowManager.pressMenuItem(named:)` passes a picked item to the front window as
+  a press. `<StatusItem>` now refuses a document as outside the subset, rather than
+  as an unknown element.
 - **2026-12-04:** `ItemGrid.cell(of:in:)` is public, and `scroll(toShow:in:)` is new,
   so an editor such as Depot can find and show a grid's items.
 - **2026-11-26:** An appearance's `<ScrollBar>` takes `slider`, one image packing the

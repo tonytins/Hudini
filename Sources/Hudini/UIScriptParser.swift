@@ -178,6 +178,10 @@ enum UIScriptParser {
         var panes: [(pane: UIScript.Pane, element: Element)] = []
         // The controls that name a pane with `pane`, in document order.
         var flatPaneControls: [(control: String, pane: String)] = []
+        // Menus in document order, with whether each holds anything, and the items and separators
+        // that join a menu by naming it with `menu`.
+        var menus: [(menu: UIScript.Menu, holdsEntries: Bool)] = []
+        var flatMenuEntries: [(entry: UIScript.Menu.Entry, menu: String, owner: String)] = []
         var ignoredAttributes = rootReader.unusedAttributes()
 
         // Reads a visual or control, directly under the root or inside `container`, a tab or pane,
@@ -305,6 +309,13 @@ enum UIScriptParser {
                 if !element.children.isEmpty {
                     throw UIScriptError.unsupportedSidebar(line: element.line)
                 }
+            case "Menu":
+                let menu = try makeMenu(element, reader, ignoredAttributes: &ignoredAttributes)
+                menus.append((menu, !element.children.isEmpty))
+            case "MenuItem", "MenuSeparator":
+                let entry = try makeMenuEntry(element, reader)
+                let owner = if case let .item(item) = entry { item.name } else { "MenuSeparator" }
+                flatMenuEntries.append((entry, try reader.requiredString("menu"), owner))
             case "TitleField":
                 guard titleField == nil else {
                     throw UIScriptError.duplicateElement("TitleField", line: element.line)
@@ -336,6 +347,15 @@ enum UIScriptParser {
             element: sidebarElement, name: sidebarName, width: sidebarWidth,
             panes: panes, flatPaneControls: flatPaneControls
         )
+        for (entry, menuName, owner) in flatMenuEntries {
+            guard let index = menus.firstIndex(where: { $0.menu.name == menuName }) else {
+                throw UIScriptError.unknownReference(owner: owner, property: "menu", reference: menuName)
+            }
+            guard !menus[index].holdsEntries else {
+                throw UIScriptError.menuUsesBothForms(menu: menuName)
+            }
+            menus[index].menu.entries.append(entry)
+        }
         return UIScript(
             version: version,
             requiredFeatures: requiredFeatures,
@@ -349,13 +369,87 @@ enum UIScriptParser {
             titleField: titleField,
             tabs: tabs,
             sidebar: sidebar,
+            menus: menus.map(\.menu),
             ignoredAttributes: ignoredAttributes
         )
     }
 
     /// The elements outside the controls that may hold others in a document Hudini reads. A grid
     /// holds its items too, which `readContent` checks.
-    private static let holders: Set<String> = ["Tab", "Pane", "Sidebar"]
+    private static let holders: Set<String> = ["Tab", "Pane", "Sidebar", "Menu"]
+
+    /// Reads a menu in the bar and the items and separators it holds. A `role` this reader doesn't
+    /// know is ignored and listed, so the menu shows as the document's own.
+    private static func makeMenu(
+        _ element: Element,
+        _ reader: AttributeReader,
+        ignoredAttributes: inout [UIScript.IgnoredAttribute]
+    ) throws -> UIScript.Menu {
+        let name = try reader.requiredString("name")
+        var role: UIScript.Menu.Role?
+        if let value = reader.string("role") {
+            role = UIScript.Menu.Role(rawValue: value)
+            if role == nil {
+                ignoredAttributes.append(UIScript.IgnoredAttribute(element: element.name, attribute: "role", line: element.line))
+            }
+        }
+        let entries = try element.children.map { child in
+            switch child.name {
+            case "MenuItem", "MenuSeparator":
+                let childReader = AttributeReader(child)
+                defer { ignoredAttributes += childReader.unusedAttributes() }
+                if childReader.string("menu") != nil {
+                    throw UIScriptError.nestedMenuEntryNamesMenu(line: child.line)
+                }
+                return try makeMenuEntry(child, childReader)
+            case "Menu":
+                throw UIScriptError.unsupportedSubmenu(menu: name, line: child.line)
+            default:
+                throw UIScriptError.invalidChild(child.name, parent: "Menu", line: child.line)
+            }
+        }
+        return UIScript.Menu(
+            name: name,
+            title: try reader.requiredString("title"),
+            hotkey: try menuHotkey(reader),
+            role: role,
+            entries: entries
+        )
+    }
+
+    /// Reads an item or a separator, without its `menu`, which only a flat one has.
+    private static func makeMenuEntry(_ element: Element, _ reader: AttributeReader) throws -> UIScript.Menu.Entry {
+        if let child = element.children.first {
+            throw UIScriptError.unexpectedNesting(child.name, line: child.line)
+        }
+        guard element.name == "MenuItem" else {
+            return .separator
+        }
+        var shortcut: UIScript.Shortcut?
+        if let value = reader.string("shortcut") {
+            guard let parsed = UIScript.Shortcut(value) else {
+                throw reader.invalid("shortcut", value)
+            }
+            shortcut = parsed
+        }
+        return .item(UIScript.MenuItem(
+            name: try reader.requiredString("name"),
+            title: try reader.requiredString("title"),
+            hotkey: try menuHotkey(reader),
+            shortcut: shortcut
+        ))
+    }
+
+    // One letter or digit.
+    private static func menuHotkey(_ reader: AttributeReader) throws -> Character? {
+        guard let value = reader.string("hotkey") else {
+            return nil
+        }
+        guard value.count == 1, let hotkey = value.first, UIScript.Shortcut.isLetterOrDigit(hotkey) else {
+            throw reader.invalid("hotkey", value)
+        }
+        return hotkey
+    }
 
     /// Puts the panes in their sidebar, adding the controls that name a pane with `pane`, or
     /// returns `nil` when the document has neither.

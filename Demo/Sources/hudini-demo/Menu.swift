@@ -10,6 +10,10 @@ enum DemoChoice: String, CaseIterable {
     /// The CityLimits-style demo in `CityDemo.swift`: a city map with HUD panels, and windows run
     /// by a `WindowManager`.
     case city
+
+    /// The PearOS demo in `PearOS.swift`: a pretend desktop with a global menu bar that follows
+    /// the window in front.
+    case pearos
 }
 
 /// Shows the opening menu until the player picks a demo, and returns it, or `nil` to quit.
@@ -32,6 +36,8 @@ func showMenu(theme: InterfaceTheme, screenshot: String?) -> DemoChoice? {
                 return .sims
             case .pressed(control: "cityDemo"):
                 return .city
+            case .pressed(control: "pearosDemo"):
+                return .pearos
             case .pressed(control: "quit"):
                 return nil
             default:

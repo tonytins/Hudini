@@ -227,6 +227,20 @@ public final class WindowManager {
         return deliver(front.updateWindow(in: bounds), from: front)
     }
 
+    /// Passes an item picked from the front window's menus to that window, as its view's
+    /// `.pressed` event with the item's name, so the window's handler takes menu items as it
+    /// takes buttons. Returns the event, or `nil` when no window is showing.
+    ///
+    /// Call it with a name `MenuBar.update(in:)` returned from the front window's view's `menus`,
+    /// not one of the host's own menus.
+    @discardableResult
+    public func pressMenuItem(named name: String) -> Event? {
+        guard let front = frontWindow else {
+            return nil
+        }
+        return deliver([.view(.pressed(control: name))], from: front).first
+    }
+
     /// Hands a window's events to its handler, and labels them with the window.
     func deliver(_ events: [WindowFrame.Event], from window: WindowFrame) -> [Event] {
         let handler = index(of: window).flatMap { entries[$0].handler }
