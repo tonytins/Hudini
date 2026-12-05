@@ -26,18 +26,59 @@ import Raylib
 @MainActor
 public final class MenuBar {
     /// One frame of the input the bar responds to.
-    struct Input {
-        enum Key: Equatable {
-            case up, down, left, right, enter, escape
+    ///
+    /// ``update(in:)`` reads it from raylib with ``current()``. A host's tests can build one and
+    /// pass it to ``update(_:in:)``, so they drive the bar without a window.
+    public struct Input: Equatable {
+        /// A key the bar responds to.
+        public enum Key: Equatable, Sendable {
+            /// An arrow key.
+            case up, down, left, right
+            /// Enter, or the keypad's Enter.
+            case enter
+            /// Escape.
+            case escape
+            /// A letter, uppercase, or a digit.
             case character(Character)
         }
 
-        var pointer: Vector2 = .zero
-        var isPressed = false
-        var isControlHeld = false
-        var isAltHeld = false
-        var isShiftHeld = false
-        var keys: [Key] = []
+        /// Where the pointer is.
+        public var pointer: Vector2
+        /// Whether the left button was pressed this frame.
+        public var isPressed: Bool
+        /// Whether either Control key is held.
+        public var isControlHeld: Bool
+        /// Whether either Alt key is held.
+        public var isAltHeld: Bool
+        /// Whether either Shift key is held.
+        public var isShiftHeld: Bool
+        /// The keys pressed this frame, in the order the bar handles them.
+        public var keys: [Key]
+
+        /// Creates a frame of input.
+        ///
+        /// - Parameters:
+        ///   - pointer: Where the pointer is.
+        ///   - isPressed: Whether the left button was pressed this frame.
+        ///   - isControlHeld: Whether either Control key is held.
+        ///   - isAltHeld: Whether either Alt key is held.
+        ///   - isShiftHeld: Whether either Shift key is held.
+        ///   - keys: The keys pressed this frame.
+        public init(
+            pointer: Vector2 = .zero,
+            isPressed: Bool = false,
+            isControlHeld: Bool = false,
+            isAltHeld: Bool = false,
+            isShiftHeld: Bool = false,
+            keys: [Key] = []
+        ) {
+            self.pointer = pointer
+            self.isPressed = isPressed
+            self.isControlHeld = isControlHeld
+            self.isAltHeld = isAltHeld
+            self.isShiftHeld = isShiftHeld
+            self.keys = keys
+        }
 
         private static let namedKeys: [(KeyboardKey, Key)] = [
             (.up, .up), (.down, .down), (.left, .left), (.right, .right),
@@ -50,10 +91,13 @@ public final class MenuBar {
             + zip(Int(KeyboardKey.zero.rawValue)...Int(KeyboardKey.nine.rawValue), "0123456789")
                 .compactMap { code, digit in KeyboardKey(rawValue: .init(code)).map { ($0, digit) } }
 
-        /// Reads this frame's input from raylib. It checks each key the bar uses, rather than
-        /// taking raylib's queue of pressed keys, which the host may read too.
+        /// Reads this frame's input from raylib.
+        ///
+        /// It checks each key the bar uses with `IsKeyPressed`, rather than taking raylib's queue
+        /// of pressed keys, which the host's text fields read too. A key pressed and released
+        /// within one frame, as automation such as `xdotool` can do, isn't seen.
         @MainActor
-        static func current() -> Input {
+        public static func current() -> Input {
             var input = Input(
                 pointer: GetMousePosition(),
                 isPressed: IsMouseButtonPressed(.left),
@@ -91,6 +135,14 @@ public final class MenuBar {
     /// Whether the first menu's title is bold, as an app or system menu's is on many desktops.
     public var emphasizesFirstMenu = false
 
+    /// Where open menus must stay, such as the screen, or `nil` to keep them within the bar's
+    /// width.
+    ///
+    /// A bar along the top of the screen can leave it `nil`. A bar narrower than its menus, such
+    /// as one inside a window, sets it so a drop-down can reach past the bar's ends. A drop-down
+    /// that would cross the area's bottom moves up, and one taller than the area starts at its top.
+    public var dropDownArea: Rectangle?
+
     /// The open menu's index in `menus`, or `nil` when every menu is closed.
     public private(set) var openMenu: Int?
 
@@ -105,8 +157,10 @@ public final class MenuBar {
     private var checkedNames: Set<String> = []
     private var lastPointer: Vector2?
 
-    // Measures text in tests, which have no window to measure with.
-    var measure: ((String) -> Int)?
+    /// Measures text in place of the theme's font, or `nil` to use the font.
+    ///
+    /// Set it in tests, which have no window to load a font into, such as to `{ $0.count * 8 }`.
+    public var measure: ((String) -> Int)?
 
     /// Creates a bar.
     ///
@@ -171,7 +225,17 @@ public final class MenuBar {
         update(Input.current(), in: bounds)
     }
 
-    func update(_ input: Input, in bounds: Rectangle) -> String? {
+    /// Handles a frame of input for a bar at `bounds`, and returns the name of the item picked,
+    /// if any.
+    ///
+    /// ``update(in:)`` calls it with ``Input/current()``. Call it directly to drive the bar from a
+    /// test, with ``measure`` set when there's no window.
+    ///
+    /// - Parameters:
+    ///   - input: The frame's pointer and keys.
+    ///   - bounds: Where the bar is drawn.
+    @discardableResult
+    public func update(_ input: Input, in bounds: Rectangle) -> String? {
         let wasOpen = openMenu != nil
         var picked = handleKeys(input, in: bounds)
         if picked == nil {
@@ -267,7 +331,7 @@ public final class MenuBar {
             return nil
         }
         // So does the drop-down's padding. Anywhere else closes it.
-        if !CheckCollisionPointRec(pointer, dropDownBounds(openMenu, bar: bounds)) {
+        if !CheckCollisionPointRec(pointer, dropDownBounds(of: openMenu, in: bounds)) {
             close()
         }
         return nil
@@ -386,20 +450,38 @@ public final class MenuBar {
         if case .separator = entry { Self.separatorHeight } else { itemHeight }
     }
 
-    /// The drop-down of the menu at `menu`, under its title and kept within the bar's width.
-    func dropDownBounds(_ menu: Int, bar: Rectangle) -> Rectangle {
+    /// Returns where a menu's drop-down sits when it's open, under its title.
+    ///
+    /// It stays within ``dropDownArea``, or within the bar's width when that's `nil`. A host can
+    /// use it to draw something of its own around an open menu, such as a shadow, before
+    /// ``draw(in:)``.
+    ///
+    /// - Parameters:
+    ///   - menu: The menu's index in ``menus``.
+    ///   - bounds: Where the bar is drawn.
+    public func dropDownBounds(of menu: Int, in bounds: Rectangle) -> Rectangle {
         let widest = menus[menu].items.map { item in
             textWidth(item.title) + (item.shortcut.map { Self.shortcutGap + textWidth($0.description) } ?? 0)
         }.max() ?? 0
         let width = max(Self.minimumDropDownWidth, widest + checkRoom(menu) + Self.itemPadding * 2)
         let height = menus[menu].entries.map(entryHeight).reduce(0, +) + Self.dropDownPadding * 2
-        let x = max(bar.x, min(titleBounds(menu, in: bar).x, bar.x + bar.width - width))
-        return Rectangle(x: x, y: bar.y + bar.height, width: width, height: height)
+        let area = dropDownArea ?? bounds
+        let x = max(area.x, min(titleBounds(menu, in: bounds).x, area.x + area.width - width))
+        var y = bounds.y + bounds.height
+        if dropDownArea != nil {
+            y = max(area.y, min(y, area.y + area.height - height))
+        }
+        return Rectangle(x: x, y: y, width: width, height: height)
     }
 
-    /// The row of the entry at `entry` in the open drop-down of `menu`.
-    func entryBounds(_ entry: Int, in menu: Int, bar: Rectangle) -> Rectangle {
-        let list = dropDownBounds(menu, bar: bar)
+    /// Returns where an entry's row sits in a menu's drop-down.
+    ///
+    /// - Parameters:
+    ///   - entry: The entry's index in the menu's `entries`.
+    ///   - menu: The menu's index in ``menus``.
+    ///   - bounds: Where the bar is drawn.
+    public func entryBounds(_ entry: Int, of menu: Int, in bounds: Rectangle) -> Rectangle {
+        let list = dropDownBounds(of: menu, in: bounds)
         let above = menus[menu].entries[..<entry].map(entryHeight).reduce(0, +)
         return Rectangle(
             x: list.x + Self.dropDownPadding,
@@ -410,7 +492,7 @@ public final class MenuBar {
     }
 
     private func entryIndex(at point: Vector2, in menu: Int, bar: Rectangle) -> Int? {
-        menus[menu].entries.indices.first { CheckCollisionPointRec(point, entryBounds($0, in: menu, bar: bar)) }
+        menus[menu].entries.indices.first { CheckCollisionPointRec(point, entryBounds($0, of: menu, in: bar)) }
     }
 
     // MARK: Drawing
@@ -438,7 +520,7 @@ public final class MenuBar {
     }
 
     private func drawDropDown(_ menu: Int, bar: Rectangle) {
-        let list = dropDownBounds(menu, bar: bar)
+        let list = dropDownBounds(of: menu, in: bar)
         // Opaque even when the theme's panels let what's behind show through, so the windows under
         // an open menu never show between its items.
         var background = theme.panel
@@ -447,7 +529,7 @@ public final class MenuBar {
         theme.outlineRectangle(list, theme.border)
         let checkRoom = checkRoom(menu)
         for (index, entry) in menus[menu].entries.enumerated() {
-            let row = entryBounds(index, in: menu, bar: bar)
+            let row = entryBounds(index, of: menu, in: bar)
             guard case let .item(item) = entry else {
                 let y = Int(row.y + row.height / 2)
                 DrawRectangle(Int(row.x) + 4, y, Int(row.width) - 8, 1, theme.border)

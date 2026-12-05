@@ -273,14 +273,27 @@ as the only game that does. Stacks of controls are left for later.
   in front.
 - [x] Document the library with DocC: a catalog, and comments rewritten for it.
 
+## Ocelot — Menus wherever a game wants them
+
+Follow up on the menu bar now that Distro Tycoon 2 runs on it, and before Depot
+designs menus. Menus come from string tables like the rest of a game's text, a host
+can test its menu handling without a window, and a game without a global menu bar
+can show a document's menus inside its windows instead, as Windows does. The host
+chooses, which lets a game build a desktop of either style, or a management sim
+treat the global bar as its application's menu.
+
+- [x] Let hosts drive and measure the bar in tests, find where an open menu sits, and
+  let drop-downs reach past a bar narrower than they are.
+- [ ] Read menu and item titles from string tables, keep hotkeys unique, and choose
+  where merged menus go.
+- [ ] Show a document's menus in its window's own menu bar when the host asks.
+- [ ] Read `<StatusItem>` buttons into the bar, and let hosts style the drop-down,
+  label shortcuts, and check one item of a group.
+- [ ] Document it, and hand off to Distro Tycoon 2 and Depot.
+
 ## Later
 
 Pinned, not scheduled. Each waits for a game that needs it.
 
-- **Menus inside a window.** A menu bar and its menus are separate pieces, so a host
-  without a global menu bar should be able to show a document's menus in the
-  window's own menu bar instead, as Windows does. The host chooses, which lets a
-  game build a desktop of either style, or a management sim treat the global bar as
-  its application's menu.
 - **Stacks.** `HStack` and `VStack` containers that lay out controls in a row or a
   column, which the UIScript spec doesn't have yet.

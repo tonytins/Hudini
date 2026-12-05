@@ -225,7 +225,7 @@ private func keys(_ keys: MenuBar.Input.Key..., control: Bool = false, alt: Bool
 
 // The middle of the entry at `index` in the open menu.
 private func middle(of bar: MenuBar, entry index: Int) throws -> Vector2 {
-    let row = bar.entryBounds(index, in: try #require(bar.openMenu), bar: barBounds)
+    let row = bar.entryBounds(index, of: try #require(bar.openMenu), in: barBounds)
     return Vector2(x: row.x + row.width / 2, y: row.y + row.height / 2)
 }
 
@@ -245,11 +245,47 @@ nonisolated private let editTitle = Vector2(x: 90, y: 10)
     let menuBar = try bar()
 
     // Two items and a separator, with 4 pixels of padding above and below.
-    #expect(menuBar.dropDownBounds(0, bar: barBounds) == Rectangle(x: 0, y: 22, width: 160, height: 22 + 9 + 22 + 8))
-    #expect(menuBar.entryBounds(2, in: 0, bar: barBounds) == Rectangle(x: 4, y: 22 + 4 + 22 + 9, width: 152, height: 22))
+    #expect(menuBar.dropDownBounds(of: 0, in: barBounds) == Rectangle(x: 0, y: 22, width: 160, height: 22 + 9 + 22 + 8))
+    #expect(menuBar.entryBounds(2, of: 0, in: barBounds) == Rectangle(x: 4, y: 22 + 4 + 22 + 9, width: 152, height: 22))
     // Near the bar's right end, it moves left to stay inside it.
     let narrow = Rectangle(x: 0, y: 0, width: 150, height: 22)
-    #expect(menuBar.dropDownBounds(1, bar: narrow).x == 0)
+    #expect(menuBar.dropDownBounds(of: 1, in: narrow).x == 0)
+}
+
+@Test func aDropDownAreaLetsADropDownReachPastTheBar() throws {
+    let menuBar = try bar()
+    // A bar inside a window, narrower than a drop-down.
+    let windowBar = Rectangle(x: 300, y: 200, width: 100, height: 22)
+    menuBar.dropDownArea = Rectangle(x: 0, y: 0, width: 800, height: 600)
+
+    // Edit is 176 wide: "Redo", a 24-pixel gap, and "Ctrl+Shift+Z", with 12 on each side.
+    #expect(menuBar.dropDownBounds(of: 1, in: windowBar) == Rectangle(x: 360, y: 222, width: 176, height: 52))
+    // Near the area's right end, it moves left to stay inside the area, not the bar.
+    menuBar.dropDownArea = Rectangle(x: 0, y: 0, width: 450, height: 600)
+    #expect(menuBar.dropDownBounds(of: 1, in: windowBar).x == 450 - 176)
+}
+
+@Test func aDropDownMovesUpToStayAboveTheAreasBottom() throws {
+    let menuBar = try bar()
+    let lowBar = Rectangle(x: 0, y: 560, width: 800, height: 22)
+    menuBar.dropDownArea = Rectangle(x: 0, y: 0, width: 800, height: 600)
+
+    // 61 tall, so it ends at the area's bottom rather than 43 below it.
+    #expect(menuBar.dropDownBounds(of: 0, in: lowBar).y == 600 - 61)
+    // Taller than the area, it starts at the area's top.
+    menuBar.dropDownArea = Rectangle(x: 0, y: 100, width: 800, height: 40)
+    #expect(menuBar.dropDownBounds(of: 0, in: lowBar).y == 100)
+}
+
+@Test func aPressPicksAnItemInADropDownThatReachesPastTheBar() throws {
+    let menuBar = try bar()
+    let windowBar = Rectangle(x: 300, y: 200, width: 100, height: 22)
+    menuBar.dropDownArea = Rectangle(x: 0, y: 0, width: 800, height: 600)
+    _ = menuBar.update(press(Vector2(x: 390, y: 210)), in: windowBar)
+    let redo = menuBar.entryBounds(1, of: 1, in: windowBar)
+
+    // The row's right half is outside the bar's width.
+    #expect(menuBar.update(press(Vector2(x: redo.x + 140, y: redo.y + 10)), in: windowBar) == "redo")
 }
 
 @Test func aPressOnATitleOpensItsMenuAndASecondClosesIt() throws {
