@@ -199,7 +199,7 @@ func uiScriptRejectsInvalidVersions(version: String) {
     #expect(loaded.requiredFeatures == ["menus", "sidebar", "shelf", "panes"])
 }
 
-@Test(arguments: ["Shelf", "StatusItem"])
+@Test(arguments: ["Shelf"])
 func uiScriptRefusesElementsOutsideItsSubset(element: String) {
     #expect(throws: UIScriptError.unknownElement(element, line: 1)) {
         try script("<\(element)/>", root: "requires='menus sidebar shelf panes'")

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- PearOS's inbox, a status item: a button at the menu bar's right end. PearOS marks it with a
+     badge while there's a message, and opens the message when it's pressed. -->
+<UIScript version="1">
+  <StatusItem name="inbox" title="Inbox"/>
+</UIScript>

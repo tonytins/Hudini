@@ -33,7 +33,9 @@ Maxis' `.uis` files into the same model; see [Reading `.uis` files](#reading-uis
 | `scrolls` and `direction` | Refused, as the spec says, since nothing scrolls by hand |
 | `orientation` | Skipped and listed, as the spec says: a slider runs along its longer side |
 | `<Grid>` and `<Item>` | Yes. See [Grids](#grids). |
-| `<Shelf>`, `<StatusItem>` | No: refused as unknown elements |
+| `<Shelf>` | No: refused as an unknown element |
+| `<StatusItem>` that holds nothing, a button | Yes. See [Status items](#status-items). |
+| `<StatusItem>` that holds menus, controls, or visuals | No: refused (`UIScriptError.unsupportedStatusItem`) |
 | Title bar: `<ToolbarItem>` and `<TitleField>` | Yes |
 | `<Tab>`, and `tab` on toolbar items | Yes |
 | A window's `subtitle`, and toolbar items' `image` and `placement` | Skipped and listed, as unknown attributes: no subtitle, and every item is a text item at the right end |
@@ -306,10 +308,40 @@ windows.showsMenusInWindows = true
 jotter.menuBar?.setChecked(true, named: "wordWrap")
 ```
 
+A menu bar's look comes from its theme: `menuHighlight` and `menuHighlightedText` fill
+and draw a highlighted item and an open menu's title, falling back to `selectedItem`
+and `accent`, and `menuShadow` draws a shadow under an open menu. The theme's
+`cornerRadius` rounds the drop-down. `setSelected(_:inGroup:)` marks one item of a
+group with a dot, such as a speed menu's speeds, and `shortcutLabel` writes shortcuts
+in the host's words, such as a translated "Ctrl".
+
 Hudini reads menus without submenus: a `<Menu>` inside another refuses the document
 with `unsupportedSubmenu`. A `role` it doesn't know is ignored and listed, as the
 spec says, and hotkeys and shortcuts must be unique as the spec says
-(`duplicateHotkey`, `duplicateShortcut`). Status items aren't read yet.
+(`duplicateHotkey`, `duplicateShortcut`).
+
+### Status items
+
+A document whose root holds a `<StatusItem>` in place of a `<Window>` describes a
+button for a desktop's menu bar, as the spec says. Its `UIScript` has the item in
+`statusItem`, and its `window` is zero-sized. Hudini reads status items that are
+buttons: one holding menus, controls, or visuals is refused with
+`unsupportedStatusItem`, and a title bar's elements with `notAllowedInStatusItem`.
+`width` and `height`, which size a panel, are skipped and listed.
+
+A `MenuBar` shows `statusItems` at its right end, left to right, and leaves out those
+that would cover the menus' titles. A press reports the item's name from `update(in:)`,
+as a picked menu item does, so give status items names no menu item has; a press
+while a menu is open only closes the menu. Each item has a title, an image the bar
+draws in its text color, `isSelected`, and `hasBadge`, a dot in the accent. A
+title-only item can show text the host changes each frame, such as the time, and
+`drawStatusItem` lets the host draw items itself.
+
+```swift
+let inbox = try UIScript(contentsOf: inboxURL)
+menuBar.statusItems = [MenuBar.StatusItem(inbox.statusItem!), MenuBar.StatusItem(name: "clock", title: "12:00")]
+menuBar.statusItems[0].hasBadge = true
+```
 
 ### Title bars
 
@@ -600,6 +632,12 @@ The spec's change log is in
 [VentureOS's spec](https://github.com/tonytins/VentureOS/blob/main/docs/uiscript/README.md#change-log),
 including the changes made while Hudini kept it. Changes to Hudini's reader:
 
+- **2026-12-04:** Status items that are buttons: a `<StatusItem>` root reads into
+  `UIScript.statusItem`, and `MenuBar.statusItems` shows them at the bar's right end.
+  One holding anything is refused (`unsupportedStatusItem`), where every status item
+  was refused as outside the subset. Menus take the theme's `menuHighlight`,
+  `menuHighlightedText`, and `menuShadow`, select one item of a group with
+  `setSelected(_:inGroup:)`, and write shortcuts with `shortcutLabel`.
 - **2026-12-04:** Menus inside windows. `WindowFrame.showsMenuBar` and
   `WindowManager.showsMenusInWindows` show a document's menus in a bar under the
   title bar, in the frame's `menuBar`, reporting a picked item as the view's

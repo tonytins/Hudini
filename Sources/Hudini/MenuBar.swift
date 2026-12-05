@@ -17,6 +17,10 @@ import Raylib
 /// }
 /// ```
 ///
+/// Status items sit at the bar's right end, as a desktop's clock and indicators do. Each is a
+/// button: a press reports its name from ``update(in:)``, as a picked item does, so give them names
+/// no menu item has.
+///
 /// The pointer opens a menu by its title and picks an item, and moving to another title opens
 /// that one instead. From the keyboard, Alt and a menu's `hotkey` opens it, the arrow keys move
 /// through items and menus, Enter or an item's `hotkey` picks it, and Escape closes the menu. An
@@ -115,7 +119,67 @@ public final class MenuBar {
         }
     }
 
+    /// A button at the bar's right end, such as a clock, a volume control, or an app's indicator.
+    ///
+    /// A document describes one with a `<StatusItem>` root, read into ``UIScript/statusItem``, or
+    /// the host makes one in code. A title-only item can show text the host changes each frame,
+    /// such as the time.
+    public struct StatusItem {
+        /// The name a press reports.
+        public var name: String
+
+        /// The text the bar shows, after the image, or `nil` for none.
+        public var title: String?
+
+        /// A symbol the bar draws in its text color, scaled to the text's height, or `nil` for
+        /// none. The host loads and unloads it.
+        public var image: Texture2D?
+
+        /// Whether the item shows as on, filled with the theme's `selectedItem`.
+        public var isSelected: Bool
+
+        /// Whether a small dot in the theme's accent marks something new behind the item.
+        public var hasBadge: Bool
+
+        /// How wide the item is, or `nil` to fit its image and title. Give one when
+        /// ``MenuBar/drawStatusItem`` draws the item and it has neither.
+        public var width: Float?
+
+        /// Creates a status item.
+        ///
+        /// Each parameter sets the property of the same name.
+        public init(
+            name: String,
+            title: String? = nil,
+            image: Texture2D? = nil,
+            isSelected: Bool = false,
+            hasBadge: Bool = false,
+            width: Float? = nil
+        ) {
+            self.name = name
+            self.title = title
+            self.image = image
+            self.isSelected = isSelected
+            self.hasBadge = hasBadge
+            self.width = width
+        }
+
+        /// Creates a status item from a document's, with its image, which the host loads from the
+        /// document's `resources.images`.
+        ///
+        /// - Parameters:
+        ///   - item: The document's status item.
+        ///   - image: The texture for its `image`, or `nil` for none.
+        public init(_ item: UIScript.StatusItem, image: Texture2D? = nil) {
+            self.init(name: item.name, title: item.title, image: image)
+        }
+    }
+
     private static let titlePadding: Float = 10
+    private static let statusPadding: Float = 8
+    private static let statusGap: Float = 4
+    private static let badgeRadius: Float = 3
+    private static let shadowOffset: Float = 3
     private static let dropDownPadding: Float = 4
     private static let itemPadding: Float = 12
     private static let shortcutGap: Float = 24
@@ -134,6 +198,20 @@ public final class MenuBar {
 
     /// Whether the first menu's title is bold, as an app or system menu's is on many desktops.
     public var emphasizesFirstMenu = false
+
+    /// The status items, left to right, at the bar's right end. Those that would cover the menus'
+    /// titles aren't shown.
+    public var statusItems: [StatusItem] = []
+
+    /// Draws a status item in its bounds in place of the bar's own drawing, or `nil` to let the bar
+    /// draw it: its selected fill, image, title, and badge.
+    ///
+    /// Use it for icons drawn as shapes, such as when a game's font has no symbols.
+    public var drawStatusItem: ((_ item: StatusItem, _ bounds: Rectangle) -> Void)?
+
+    /// Writes a shortcut for the menus, such as to translate "Ctrl", or `nil` to use the shortcut's
+    /// own `description`, such as `Ctrl+Shift+S`.
+    public var shortcutLabel: ((UIScript.Shortcut) -> String)?
 
     /// Where open menus must stay, such as the screen, or `nil` to keep them within the bar's
     /// width.
@@ -155,6 +233,7 @@ public final class MenuBar {
 
     private var disabledNames: Set<String> = []
     private var checkedNames: Set<String> = []
+    private var selectedNames: Set<String> = []
     private var lastPointer: Vector2?
 
     /// Measures text in place of the theme's font, or `nil` to use the font.
@@ -211,6 +290,24 @@ public final class MenuBar {
     /// Returns whether the item with this name is checked.
     public func isChecked(named name: String) -> Bool {
         checkedNames.contains(name)
+    }
+
+    /// Selects one item of a group, such as a speed menu's speeds, marking it with a dot, and clears
+    /// the group's others.
+    ///
+    /// - Parameters:
+    ///   - name: The item to select, or `nil` to clear the whole group.
+    ///   - group: The names of every item in the group.
+    public func setSelected(_ name: String?, inGroup group: [String]) {
+        selectedNames.subtract(group)
+        if let name {
+            selectedNames.insert(name)
+        }
+    }
+
+    /// Returns whether the item with this name is the selected one of its group.
+    public func isSelected(named name: String) -> Bool {
+        selectedNames.contains(name)
     }
 
     // MARK: Input
@@ -321,7 +418,7 @@ public final class MenuBar {
             return nil
         }
         guard let openMenu else {
-            return nil
+            return statusItemIndex(at: pointer, in: bounds).map { statusItems[$0].name }
         }
         if let entry = entryIndex(at: pointer, in: openMenu, bar: bounds) {
             if isPickable(openMenu, entry), case let .item(item) = menus[openMenu].entries[entry] {
@@ -441,9 +538,49 @@ public final class MenuBar {
         menus.indices.first { CheckCollisionPointRec(point, titleBounds($0, in: bounds)) }
     }
 
-    // Room for checks at the left, when any item in the menu is checked: the tick and a gap.
+    // Room for checks at the left, when any item in the menu is checked or selected: the mark and
+    // a gap.
     private func checkRoom(_ menu: Int) -> Float {
-        menus[menu].items.contains { isChecked(named: $0.name) } ? Float(fontSize) + 6 : 0
+        menus[menu].items.contains { isChecked(named: $0.name) || isSelected(named: $0.name) } ? Float(fontSize) + 6 : 0
+    }
+
+    private func label(for shortcut: UIScript.Shortcut) -> String {
+        shortcutLabel?(shortcut) ?? shortcut.description
+    }
+
+    // An item's width: its image at the text's height, its title, and padding.
+    private func statusItemWidth(_ item: StatusItem) -> Float {
+        if let width = item.width {
+            return width
+        }
+        let imageWidth = item.image.map { Float($0.width) * Float(fontSize) / Float(max($0.height, 1)) } ?? 0
+        let titleWidth = item.title.map(textWidth) ?? 0
+        let gap = imageWidth > 0 && titleWidth > 0 ? Self.statusGap : 0
+        return imageWidth + gap + titleWidth + Self.statusPadding * 2
+    }
+
+    /// Returns where a status item sits at the bar's right end, or `nil` when there's no room for
+    /// it right of the menus' titles, so it isn't shown.
+    ///
+    /// - Parameters:
+    ///   - index: The item's index in ``statusItems``.
+    ///   - bounds: Where the bar is drawn.
+    public func statusItemBounds(_ index: Int, in bounds: Rectangle) -> Rectangle? {
+        var right = bounds.x + bounds.width
+        for item in statusItems[index...].reversed() {
+            right -= statusItemWidth(item)
+        }
+        let width = statusItemWidth(statusItems[index])
+        guard right >= titlesEnd(in: bounds) else {
+            return nil
+        }
+        return Rectangle(x: right, y: bounds.y, width: width, height: bounds.height)
+    }
+
+    private func statusItemIndex(at point: Vector2, in bounds: Rectangle) -> Int? {
+        statusItems.indices.first { index in
+            statusItemBounds(index, in: bounds).map { CheckCollisionPointRec(point, $0) } ?? false
+        }
     }
 
     private func entryHeight(_ entry: UIScript.Menu.Entry) -> Float {
@@ -461,7 +598,7 @@ public final class MenuBar {
     ///   - bounds: Where the bar is drawn.
     public func dropDownBounds(of menu: Int, in bounds: Rectangle) -> Rectangle {
         let widest = menus[menu].items.map { item in
-            textWidth(item.title) + (item.shortcut.map { Self.shortcutGap + textWidth($0.description) } ?? 0)
+            textWidth(item.title) + (item.shortcut.map { Self.shortcutGap + textWidth(label(for: $0)) } ?? 0)
         }.max() ?? 0
         let width = max(Self.minimumDropDownWidth, widest + checkRoom(menu) + Self.itemPadding * 2)
         let height = menus[menu].entries.map(entryHeight).reduce(0, +) + Self.dropDownPadding * 2
@@ -501,13 +638,18 @@ public final class MenuBar {
     /// the windows, so an open menu sits on top of them.
     public func draw(in bounds: Rectangle) {
         let textY = Int(bounds.y + (bounds.height - Float(fontSize)) / 2)
+        for index in statusItems.indices {
+            if let itemBounds = statusItemBounds(index, in: bounds) {
+                drawStatusItem(statusItems[index], in: itemBounds)
+            }
+        }
         for index in menus.indices {
             let title = titleBounds(index, in: bounds)
             let isOpen = openMenu == index
             if isOpen {
-                DrawRectangleRec(title, theme.selectedItem)
+                DrawRectangleRec(title, theme.menuHighlight)
             }
-            let color = isDisabled(named: menus[index].name) ? theme.secondaryText : isOpen ? theme.accent : theme.text
+            let color = isDisabled(named: menus[index].name) ? theme.secondaryText : isOpen ? theme.menuHighlightedText : theme.text
             drawLabel(
                 menus[index].title, hotkey: menus[index].hotkey,
                 x: Int(title.x + Self.titlePadding), y: textY,
@@ -519,8 +661,40 @@ public final class MenuBar {
         }
     }
 
+    private func drawStatusItem(_ item: StatusItem, in bounds: Rectangle) {
+        if let drawStatusItem {
+            drawStatusItem(item, bounds)
+            return
+        }
+        if item.isSelected {
+            DrawRectangleRec(bounds, theme.selectedItem)
+        }
+        var x = bounds.x + Self.statusPadding
+        let top = bounds.y + (bounds.height - Float(fontSize)) / 2
+        if let image = item.image {
+            let width = Float(image.width) * Float(fontSize) / Float(max(image.height, 1))
+            DrawTexturePro(
+                image,
+                Rectangle(x: 0, y: 0, width: Float(image.width), height: Float(image.height)),
+                Rectangle(x: x, y: top, width: width, height: Float(fontSize)),
+                .zero, 0, theme.text
+            )
+            x += width + (item.title == nil ? 0 : Self.statusGap)
+        }
+        if let title = item.title {
+            theme.drawText(title, x: Int(x), y: Int(top), size: fontSize, color: theme.text)
+        }
+        if item.hasBadge {
+            let center = Vector2(x: bounds.x + bounds.width - Self.badgeRadius - 2, y: top)
+            DrawCircleV(center, Self.badgeRadius, theme.accent)
+        }
+    }
+
     private func drawDropDown(_ menu: Int, bar: Rectangle) {
         let list = dropDownBounds(of: menu, in: bar)
+        if let shadow = theme.menuShadow {
+            theme.fillRectangle(Rectangle(x: list.x + Self.shadowOffset, y: list.y + Self.shadowOffset, width: list.width, height: list.height), shadow)
+        }
         // Opaque even when the theme's panels let what's behind show through, so the windows under
         // an open menu never show between its items.
         var background = theme.panel
@@ -537,17 +711,19 @@ public final class MenuBar {
             }
             let isHighlighted = highlightedEntry == index
             if isHighlighted {
-                theme.fillRectangle(row, theme.selectedItem)
+                theme.fillRectangle(row, theme.menuHighlight)
             }
-            let color = isDisabled(named: item.name) ? theme.secondaryText : isHighlighted ? theme.accent : theme.text
+            let color = isDisabled(named: item.name) ? theme.secondaryText : isHighlighted ? theme.menuHighlightedText : theme.text
             let textY = Int(row.y + (row.height - Float(fontSize)) / 2)
             let textX = row.x + Self.itemPadding - Self.dropDownPadding
             if isChecked(named: item.name) {
                 drawCheck(at: Vector2(x: textX, y: row.y + row.height / 2), size: Float(fontSize), color: color)
+            } else if isSelected(named: item.name) {
+                DrawCircleV(Vector2(x: textX + Float(fontSize) / 2, y: row.y + row.height / 2), Float(fontSize) / 5, color)
             }
             drawLabel(item.title, hotkey: item.hotkey, x: Int(textX + checkRoom), y: textY, color: color, isBold: false)
             if let shortcut = item.shortcut {
-                let label = shortcut.description
+                let label = label(for: shortcut)
                 let x = row.x + row.width - (Self.itemPadding - Self.dropDownPadding) - textWidth(label)
                 theme.drawText(label, x: Int(x), y: textY, size: fontSize, color: isHighlighted ? color : theme.secondaryText)
             }

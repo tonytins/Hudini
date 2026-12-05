@@ -42,6 +42,8 @@ The format's details, and which parts of the UIScript spec Hudini reads, are in
 - ``UIScript/Menu``
 - ``UIScript/MenuItem``
 - ``UIScript/Shortcut``
+- ``MenuBar/StatusItem``
+- ``UIScript/StatusItem``
 
 ### Controls
 

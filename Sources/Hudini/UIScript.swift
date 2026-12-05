@@ -25,7 +25,7 @@ public struct UIScript: Sendable {
     public static let retiredFeatures: Set<String> = ["menus", "sidebar", "shelf", "panes"]
 
     /// Elements in the UIScript spec that Hudini's subset leaves out.
-    public static let elementsOutsideSubset: Set<String> = ["Shelf", "StatusItem"]
+    public static let elementsOutsideSubset: Set<String> = ["Shelf"]
 
     /// The document's format version.
     public let version: Int
@@ -33,7 +33,8 @@ public struct UIScript: Sendable {
     /// The features the document says a reader must understand.
     public let requiredFeatures: [String]
 
-    /// Window-level size settings. For a panel, these are the panel's size and smallest size.
+    /// Window-level size settings. For a panel, these are the panel's size and smallest size. A
+    /// status item's document has no window, so its size is zero.
     public let window: Window
 
     /// The screen edge the document's interface is pinned to, when it describes a `<Panel>`
@@ -72,6 +73,11 @@ public struct UIScript: Sendable {
     /// The menus the document puts in a global menu bar, in document order. A view doesn't draw
     /// them: a host shows them in a ``MenuBar`` while the document's window is in focus.
     public let menus: [Menu]
+
+    /// The status item the document describes in place of a window, when its root holds a
+    /// `<StatusItem>` rather than a `<Window>` or `<Panel>`. A host shows it in a ``MenuBar``'s
+    /// ``MenuBar/statusItems``, with ``MenuBar/StatusItem/init(_:image:)``.
+    public let statusItem: StatusItem?
 
     /// Every `SetControlProperties` entry in a `.uis` file, keyed by lowercased name.
     ///
@@ -159,6 +165,7 @@ public struct UIScript: Sendable {
         tabs: [Tab] = [],
         sidebar: Sidebar? = nil,
         menus: [Menu] = [],
+        statusItem: StatusItem? = nil,
         settings: [String: Setting] = [:],
         scrollBar: Appearance.ScrollBar? = nil,
         ignoredAttributes: [IgnoredAttribute],
@@ -177,6 +184,7 @@ public struct UIScript: Sendable {
         self.tabs = tabs
         self.sidebar = sidebar
         self.menus = menus
+        self.statusItem = statusItem
         self.settings = settings
         self.scrollBar = scrollBar
         self.ignoredAttributes = ignoredAttributes
@@ -196,6 +204,7 @@ public struct UIScript: Sendable {
         let scrollBar = scrolls ? appearance.scrollBar : nil
         var images = resources.images
         let usedImages = visuals.map(\.image) + controls.compactMap(\.image) + gridImageNames
+            + [statusItem?.image].compactMap { $0 }
             + (scrollBar?.imageNames ?? [])
         for name in usedImages where images[name] == nil {
             images[name] = appearance.images[name]
@@ -222,6 +231,7 @@ public struct UIScript: Sendable {
             tabs: tabs,
             sidebar: sidebar,
             menus: menus,
+            statusItem: statusItem,
             settings: settings,
             scrollBar: scrollBar,
             ignoredAttributes: ignoredAttributes,
@@ -257,7 +267,14 @@ public struct UIScript: Sendable {
     }
 
     private func validate() throws {
-        guard window.size.width > 0, window.size.height > 0 else {
+        if let statusItem {
+            guard statusItem.title != nil || statusItem.image != nil else {
+                throw UIScriptError.statusItemWithoutTitleOrImage(statusItem.name)
+            }
+            if let image = statusItem.image {
+                try validateReference(image, in: resources.images, owner: statusItem.name, property: "image")
+            }
+        } else if window.size.width <= 0 || window.size.height <= 0 {
             throw UIScriptError.invalidWindowSize
         }
         if let minimumSize = window.minSize,
@@ -1095,6 +1112,22 @@ public struct UIScript: Sendable {
         case grid
     }
 
+    /// A button in a desktop's menu bar, which a document describes with a `<StatusItem>` root in
+    /// place of a window.
+    ///
+    /// The spec's status items may also drop down menus or open a panel of controls. Hudini reads
+    /// the ones that are buttons, holding nothing.
+    public struct StatusItem: Sendable, Equatable {
+        /// The name a press reports, unique in its document.
+        public let name: String
+
+        /// The text the bar shows, or `nil` for none.
+        public let title: String?
+
+        /// The name of the `<Image>` the bar draws as a symbol, or `nil` for none.
+        public let image: String?
+    }
+
     /// Text content expressed literally or by a localized-string reference.
     public enum Text: Sendable, Equatable {
         /// Literal text.
@@ -1472,6 +1505,17 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
     /// A menu holds another menu. The spec allows submenus, but Hudini reads menus without them.
     case unsupportedSubmenu(menu: String, line: Int)
 
+    /// A status item holds menus, controls, or visuals. The spec allows them, but Hudini reads
+    /// status items that are buttons.
+    case unsupportedStatusItem(String, line: Int)
+
+    /// An element appears in a document that describes a status item, which has no title bar or
+    /// sidebar.
+    case notAllowedInStatusItem(String, line: Int)
+
+    /// A status item has neither a `title` nor an `image`, so the bar would show nothing.
+    case statusItemWithoutTitleOrImage(String)
+
     /// An item or separator inside a menu also names a menu with `menu`, which only a flat one
     /// does.
     case nestedMenuEntryNamesMenu(line: Int)
@@ -1541,7 +1585,7 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
         case let .unexpectedText(line):
             "Line \(line): text must be written in an attribute."
         case .missingElement("Window"):
-            "UIScript document needs a 'Window' or a 'Panel' element."
+            "UIScript document needs a 'Window', a 'Panel', or a 'StatusItem' element."
         case let .missingElement(name):
             "UIScript document needs a '\(name)' element."
         case let .conflictingElements(first, second, line):
@@ -1596,6 +1640,12 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
             "UIScript value range for '\(owner)' must have minValue below maxValue and requires a slider or progress bar."
         case let .unsupportedSubmenu(menu, line):
             "UIScript line \(line): menu '\(menu)' holds another menu. Hudini reads menus without submenus."
+        case let .unsupportedStatusItem(name, line):
+            "UIScript line \(line): status item '\(name)' holds menus, controls, or visuals. Hudini reads status items that are buttons, holding nothing."
+        case let .notAllowedInStatusItem(name, line):
+            "UIScript line \(line): a status item has no title bar or sidebar, so it can't have '\(name)'."
+        case let .statusItemWithoutTitleOrImage(name):
+            "Status item '\(name)' needs a 'title', an 'image', or both."
         case let .nestedMenuEntryNamesMenu(line):
             "UIScript line \(line): an item or separator inside a 'Menu' can't also name one with 'menu'."
         case let .menuUsesBothForms(menu):

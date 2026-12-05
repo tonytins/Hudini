@@ -36,6 +36,15 @@ public struct InterfaceTheme: Sendable {
     public let titleBarBottom: Color?
     /// Fills selected tabs and toolbar items.
     public let selectedItem: Color
+    /// Fills a menu's highlighted item and an open menu's title. Unless the theme is given one,
+    /// it's `selectedItem`.
+    public let menuHighlight: Color
+    /// Draws the text of a menu's highlighted item and an open menu's title. Unless the theme is
+    /// given one, it's `accent`.
+    public let menuHighlightedText: Color
+    /// The shadow under an open menu, or `nil`, the default, for none. It's drawn as the menu's
+    /// shape, a few pixels down and to the right.
+    public let menuShadow: Color?
     /// The font every component draws with, or `nil` for raylib's default font.
     ///
     /// The host owns the font: load it after `InitWindow`, keep it loaded while the theme is in
@@ -137,6 +146,9 @@ public struct InterfaceTheme: Sendable {
         titleBar: Color = Color(r: 38, g: 43, b: 52, a: 245),
         titleBarBottom: Color? = nil,
         selectedItem: Color = Color(r: 58, g: 66, b: 80, a: 255),
+        menuHighlight: Color? = nil,
+        menuHighlightedText: Color? = nil,
+        menuShadow: Color? = nil,
         font: Font? = nil,
         monospaceFont: Font? = nil,
         fontSpacing: Float = 1,
@@ -160,6 +172,9 @@ public struct InterfaceTheme: Sendable {
         self.titleBar = titleBar
         self.titleBarBottom = titleBarBottom
         self.selectedItem = selectedItem
+        self.menuHighlight = menuHighlight ?? selectedItem
+        self.menuHighlightedText = menuHighlightedText ?? accent
+        self.menuShadow = menuShadow
         self.font = font
         self.monospaceFont = monospaceFont
         self.fontSpacing = fontSpacing
@@ -279,6 +294,9 @@ public struct InterfaceTheme: Sendable {
             titleBar: titleBar,
             titleBarBottom: titleBarBottom,
             selectedItem: selectedItem,
+            menuHighlight: menuHighlight,
+            menuHighlightedText: menuHighlightedText,
+            menuShadow: menuShadow,
             font: font,
             monospaceFont: monospaceFont,
             fontSpacing: fontSpacing,

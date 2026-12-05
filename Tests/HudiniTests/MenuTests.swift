@@ -604,3 +604,130 @@ nonisolated private let editTitle = Vector2(x: 90, y: 10)
     #expect(event?.event == .view(.pressed(control: "newNote")))
     #expect(received == [.view(.pressed(control: "newNote"))])
 }
+
+// MARK: Status items
+
+@Test func aStatusItemDocumentReadsInPlaceOfAWindow() throws {
+    let loaded = try UIScript(data: Data("""
+        <UIScript>
+          <Image name='bell' path='bell.png'/>
+          <StatusItem name='news' title='News' image='bell'/>
+        </UIScript>
+        """.utf8))
+
+    #expect(loaded.statusItem == UIScript.StatusItem(name: "news", title: "News", image: "bell"))
+    #expect(loaded.window.size == UIScript.Size(width: 0, height: 0))
+}
+
+@Test func aStatusItemThatHoldsAnythingIsOutsideTheSubset() {
+    #expect(throws: UIScriptError.unsupportedStatusItem("news", line: 1)) {
+        try UIScript(data: Data("<UIScript><StatusItem name='news' title='News'/><Menu name='m' title='M'/></UIScript>".utf8))
+    }
+    #expect(throws: UIScriptError.unsupportedStatusItem("news", line: 1)) {
+        try UIScript(data: Data("<UIScript><StatusItem name='news' title='News' width='90' height='40'/><Region name='r' x='0' y='0' width='10' height='10'/></UIScript>".utf8))
+    }
+}
+
+@Test func aStatusItemHasNoTitleBarAndNeedsSomethingToShow() {
+    #expect(throws: UIScriptError.notAllowedInStatusItem("ToolbarItem", line: 1)) {
+        try UIScript(data: Data("<UIScript><StatusItem name='news' title='News'/><ToolbarItem name='t' title='T'/></UIScript>".utf8))
+    }
+    #expect(throws: UIScriptError.statusItemWithoutTitleOrImage("news")) {
+        try UIScript(data: Data("<UIScript><StatusItem name='news'/></UIScript>".utf8))
+    }
+    #expect(throws: UIScriptError.unknownReference(owner: "news", property: "image", reference: "bell")) {
+        try UIScript(data: Data("<UIScript><StatusItem name='news' image='bell'/></UIScript>".utf8))
+    }
+    #expect(throws: UIScriptError.conflictingElements(first: "Window", second: "StatusItem", line: 1)) {
+        try UIScript(data: Data("<UIScript><Window width='10' height='10'/><StatusItem name='news' title='News'/></UIScript>".utf8))
+    }
+}
+
+// "News" and "12:00" are 32 and 40 wide, with 8 on each side, so they sit at 800 - 48 - 56.
+private func barWithStatusItems() throws -> MenuBar {
+    let menuBar = try bar()
+    menuBar.statusItems = [
+        MenuBar.StatusItem(name: "news", title: "News", hasBadge: true),
+        MenuBar.StatusItem(name: "clock", title: "12:00"),
+    ]
+    return menuBar
+}
+
+@Test func statusItemsSitAtTheBarsRightEndInOrder() throws {
+    let menuBar = try barWithStatusItems()
+
+    #expect(menuBar.statusItemBounds(0, in: barBounds) == Rectangle(x: 800 - 56 - 48, y: 0, width: 48, height: 22))
+    #expect(menuBar.statusItemBounds(1, in: barBounds) == Rectangle(x: 800 - 56, y: 0, width: 56, height: 22))
+}
+
+@Test func aStatusItemWithNoRoomBesideTheTitlesIsntShown() throws {
+    let menuBar = try barWithStatusItems()
+    // The titles end at 112, so only the clock fits in 200.
+    let narrow = Rectangle(x: 0, y: 0, width: 200, height: 22)
+
+    #expect(menuBar.statusItemBounds(0, in: narrow) == nil)
+    #expect(menuBar.statusItemBounds(1, in: narrow) != nil)
+    #expect(menuBar.update(press(Vector2(x: 120, y: 10)), in: narrow) == nil)
+}
+
+@Test func aPressOnAStatusItemReportsItsName() throws {
+    let menuBar = try barWithStatusItems()
+
+    #expect(menuBar.update(press(Vector2(x: 800 - 80, y: 10)), in: barBounds) == "news")
+    #expect(menuBar.tookInput)
+}
+
+@Test func aPressOnAStatusItemWhileAMenuIsOpenOnlyClosesTheMenu() throws {
+    let menuBar = try barWithStatusItems()
+    _ = menuBar.update(press(notesTitle), in: barBounds)
+
+    #expect(menuBar.update(press(Vector2(x: 800 - 80, y: 10)), in: barBounds) == nil)
+    #expect(menuBar.openMenu == nil)
+}
+
+@Test func aStatusItemCanGiveItsOwnWidth() throws {
+    let menuBar = try bar()
+    menuBar.statusItems = [MenuBar.StatusItem(name: "speed", width: 30)]
+
+    #expect(menuBar.statusItemBounds(0, in: barBounds)?.width == 30)
+}
+
+// MARK: Selected items, shortcut labels, and the theme
+
+@Test func selectingAnItemOfAGroupClearsTheOthers() throws {
+    let menuBar = try bar()
+    let speeds = ["slow", "normal", "fast"]
+
+    menuBar.setSelected("normal", inGroup: speeds)
+    menuBar.setSelected("fast", inGroup: speeds)
+    #expect(speeds.filter(menuBar.isSelected) == ["fast"])
+    menuBar.setSelected(nil, inGroup: speeds)
+    #expect(speeds.filter(menuBar.isSelected).isEmpty)
+}
+
+@Test func aSelectedItemMakesRoomForItsMarkAsACheckDoes() throws {
+    let menuBar = try bar()
+    let plain = menuBar.dropDownBounds(of: 0, in: barBounds).width
+    menuBar.setSelected("clearAll", inGroup: ["clearAll"])
+
+    // Room for the 14-pixel dot and a 6-pixel gap.
+    #expect(menuBar.dropDownBounds(of: 0, in: barBounds).width == max(160, plain + 20))
+}
+
+@Test func aShortcutLabelChangesHowWideTheMenuIs() throws {
+    let menuBar = try bar()
+    // Edit is 176 wide with "Ctrl+Shift+Z"; "Strg+Umschalt+Z" adds 3 characters.
+    menuBar.shortcutLabel = { $0.description.replacingOccurrences(of: "Ctrl", with: "Strg").replacingOccurrences(of: "Shift", with: "Umschalt") }
+
+    #expect(menuBar.dropDownBounds(of: 1, in: barBounds).width == 176 + 24)
+}
+
+@Test func aThemesMenuColorsFallBackToItsSelectionAndAccent() {
+    let theme = InterfaceTheme(accent: .red, selectedItem: .blue)
+    let shaded = InterfaceTheme(menuHighlight: .green, menuHighlightedText: .white, menuShadow: .black)
+
+    #expect(theme.menuHighlight == .blue)
+    #expect(theme.menuHighlightedText == .red)
+    #expect(theme.menuShadow == nil)
+    #expect(shaded.menuHighlight == .green && shaded.menuHighlightedText == .white && shaded.menuShadow == .black)
+}

@@ -8,11 +8,14 @@
 // - Shortcuts belong to the window in front: Ctrl+T stamps the time in Jotter only while Jotter is
 //   in front, and Ctrl+Q leaves only from the launcher.
 // - The launcher is a grid of apps. A double click, or File > Open, opens the chosen one. Tally's
-//   Step menu and Clock's Settings menu check items through the window's own menuBar.
+//   Step menu selects one of its items, and Clock's Settings menu checks items, through the
+//   window's own menuBar.
+// - The theme highlights menus in navy with white text, through its menuHighlight and
+//   menuHighlightedText.
 // - Minimized windows sit as icons along the desktop's bottom, and a click brings one back.
 //
 // Scenes for screenshots: opal (the desktop), opalmenu (Jotter's Edit menu open), and opalstep
-// (Tally's Step menu open, By Five checked).
+// (Tally's Step menu open, By Five selected).
 
 import Foundation
 import Hudini
@@ -32,8 +35,8 @@ func loadOpalScript(named name: String) -> UIScript {
     }
 }
 
-/// Opal's look: grey windows with black text, pale blue title bars, a navy accent, and square
-/// corners, after the desktops of the early 1990s. It takes the demo's fonts, so call it after they
+/// Opal's look: grey windows with black text, pale blue title bars, a navy accent, menus
+/// highlighted in navy with white text, and square corners, after the desktops of the early 1990s. It takes the demo's fonts, so call it after they
 /// load.
 func makeOpalTheme() -> InterfaceTheme {
     InterfaceTheme(
@@ -51,6 +54,8 @@ func makeOpalTheme() -> InterfaceTheme {
         secondaryText: Color(r: 80, g: 80, b: 80, a: 255),
         titleBar: Color(r: 176, g: 196, b: 232, a: 255),
         selectedItem: Color(r: 206, g: 216, b: 244, a: 255),
+        menuHighlight: Color(r: 0, g: 0, b: 128, a: 255),
+        menuHighlightedText: Color(r: 255, g: 255, b: 255, a: 255),
         font: font,
         monospaceFont: monospaceFont
     )
@@ -85,7 +90,7 @@ final class JotterApp {
     }
 }
 
-/// A counter, which counts by the step its Step menu checks.
+/// A counter, which counts by the step its Step menu selects, one of a group.
 final class TallyApp {
     let frame: WindowFrame
     private let view: UIView
@@ -117,12 +122,11 @@ final class TallyApp {
         }
     }
 
-    // Checks the step's item in the window's own menu bar, and unchecks the others.
+    // Selects the step's item in the window's own menu bar, which clears the group's others.
     func setStep(_ value: Int) {
         step = value
-        for (name, itemStep) in Self.steps {
-            frame.menuBar?.setChecked(itemStep == step, named: name)
-        }
+        let name = Self.steps.first { $0.value == step }?.key
+        frame.menuBar?.setSelected(name, inGroup: Array(Self.steps.keys))
     }
 
     private func setCount(_ value: Int) {

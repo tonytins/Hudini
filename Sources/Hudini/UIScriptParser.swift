@@ -182,6 +182,9 @@ enum UIScriptParser {
         // that join a menu by naming it with `menu`.
         var menus: [(menu: UIScript.Menu, holdsEntries: Bool)] = []
         var flatMenuEntries: [(entry: UIScript.Menu.Entry, menu: String, owner: String)] = []
+        var statusItem: UIScript.StatusItem?
+        // The first menu, control, or visual, which a status item refuses.
+        var firstContentElement: Element?
         var ignoredAttributes = rootReader.unusedAttributes()
 
         // Reads a visual or control, directly under the root or inside `container`, a tab or pane,
@@ -232,7 +235,7 @@ enum UIScriptParser {
         for element in elements {
             let reader = AttributeReader(element)
             switch element.name {
-            case "Window", "Panel":
+            case "Window", "Panel", "StatusItem":
                 if let windowElement {
                     guard windowElement.name == element.name else {
                         throw UIScriptError.conflictingElements(
@@ -245,6 +248,15 @@ enum UIScriptParser {
                 if element.name == "Panel" {
                     window = try makePanelWindow(reader)
                     panelEdge = try makePanelEdge(reader)
+                } else if element.name == "StatusItem" {
+                    // A status item that's a button has no size. `width` and `height` size a
+                    // panel, which Hudini doesn't open, so they're left unread and listed.
+                    window = UIScript.Window(size: UIScript.Size(width: 0, height: 0), minSize: nil, isResizable: false)
+                    statusItem = UIScript.StatusItem(
+                        name: try reader.requiredString("name"),
+                        title: reader.string("title"),
+                        image: reader.string("image")
+                    )
                 } else {
                     window = try makeWindow(reader)
                 }
@@ -310,9 +322,11 @@ enum UIScriptParser {
                     throw UIScriptError.unsupportedSidebar(line: element.line)
                 }
             case "Menu":
+                firstContentElement = firstContentElement ?? element
                 let menu = try makeMenu(element, reader, ignoredAttributes: &ignoredAttributes)
                 menus.append((menu, !element.children.isEmpty))
             case "MenuItem", "MenuSeparator":
+                firstContentElement = firstContentElement ?? element
                 let entry = try makeMenuEntry(element, reader)
                 let owner = if case let .item(item) = entry { item.name } else { "MenuSeparator" }
                 flatMenuEntries.append((entry, try reader.requiredString("menu"), owner))
@@ -328,6 +342,7 @@ enum UIScriptParser {
             default:
                 // Read with its own reader, which lists its ignored attributes and checks what the
                 // element holds.
+                firstContentElement = firstContentElement ?? element
                 _ = try readContent(element, in: nil)
                 continue
             }
@@ -342,6 +357,14 @@ enum UIScriptParser {
         }
         if panelEdge != nil, let firstWindowOnlyElement {
             throw UIScriptError.notAllowedInPanel(firstWindowOnlyElement.name, line: firstWindowOnlyElement.line)
+        }
+        if let statusItem {
+            if let firstWindowOnlyElement {
+                throw UIScriptError.notAllowedInStatusItem(firstWindowOnlyElement.name, line: firstWindowOnlyElement.line)
+            }
+            if let firstContentElement {
+                throw UIScriptError.unsupportedStatusItem(statusItem.name, line: firstContentElement.line)
+            }
         }
         let sidebar = try makeSidebar(
             element: sidebarElement, name: sidebarName, width: sidebarWidth,
@@ -370,6 +393,7 @@ enum UIScriptParser {
             tabs: tabs,
             sidebar: sidebar,
             menus: withStringTitles(menus.map(\.menu), from: strings),
+            statusItem: statusItem,
             ignoredAttributes: ignoredAttributes
         )
     }

@@ -12,9 +12,13 @@
 // - Items from a window's menus reach its handler as presses, through the WindowManager's
 //   pressMenuItem(named:), so each window handles its menu items and buttons in one switch.
 // - The WindowManager's work area starts below the bar, so no window can slide under it.
+// - Two status items sit at the bar's right end: the inbox, read from a <StatusItem> document
+//   (pearos/inbox.uix), with a badge until its message is read, and the uptime, a title-only item
+//   PearOS updates each frame.
 //
 // Scenes for screenshots: pearos (the desktop), pearosmenu (Notes' menu open, Delete Note
 // disabled), pearoshelp (the merged Help menu), and pearoswindow (the Window menu, Lamp checked).
+// Each shows the inbox's badge.
 
 import Foundation
 import Hudini
@@ -204,7 +208,19 @@ final class PearOS {
 
         Window lists the open windows, and brings back a minimized one.
 
+        Inbox, at the bar's right end, is a status item. Its dot means there's a message.
+
         PearOS > Back to Demos, or Ctrl+Q, leaves.
+        """
+
+    private static let inboxMessage = """
+        Welcome to PearOS!
+
+        This message came from Inbox, a status item at the menu bar's right end. A status item is \
+        a button the bar draws after the menus. Its document has a <StatusItem> where a window's \
+        has a <Window>.
+
+        The dot on Inbox went away when you opened this.
         """
 
     private static let notesTips = """
@@ -223,6 +239,14 @@ final class PearOS {
         self.theme = theme
         menuBar = MenuBar(theme: theme)
         menuBar.emphasizesFirstMenu = true
+        guard let inbox = loadPearScript(named: "inbox").statusItem else {
+            fail("pearos/inbox.uix describes no status item.")
+        }
+        menuBar.statusItems = [
+            MenuBar.StatusItem(inbox),
+            MenuBar.StatusItem(name: "uptime", title: ""),
+        ]
+        menuBar.statusItems[0].hasBadge = true
         notes = NotesApp(theme: theme)
         lamp = LampApp(theme: theme)
         let aboutView = UIView(script: loadPearScript(named: "about"), theme: theme)
@@ -356,6 +380,11 @@ final class PearOS {
             }
         case "desktopHelp":
             showHelp(title: "PearOS Help", text: Self.desktopHelp)
+        case "inbox":
+            menuBar.statusItems[0].hasBadge = false
+            showHelp(title: "Inbox", text: Self.inboxMessage)
+        case "uptime":
+            break
         case let name where name.hasPrefix("window"):
             if let index = Int(name.dropFirst("window".count)), allFrames.indices.contains(index) {
                 windows.restore(allFrames[index])
@@ -378,6 +407,7 @@ final class PearOS {
 
     private func update() {
         windows.workArea = workArea
+        updateUptime()
         refreshMenus()
         // The bar comes first: an open menu sits over the windows, and takes the input from them.
         if let picked = menuBar.update(in: barBounds) {
@@ -404,21 +434,14 @@ final class PearOS {
         theme.fillRectangle(barBounds, theme.titleBar)
         DrawRectangle(0, Int(Self.barHeight) - 1, GetScreenWidth(), 1, theme.border)
         menuBar.draw(in: barBounds)
-        drawClock()
         windows.drawTooltip()
         EndDrawing()
     }
 
-    // How long PearOS has been up, at the bar's right end, where the menus never reach.
-    private func drawClock() {
+    // How long PearOS has been up, in the last status item.
+    private func updateUptime() {
         let seconds = Int(GetTime())
-        let label = String(format: "Up %d:%02d", seconds / 60, seconds % 60)
-        let size = theme.textSizes.body
-        let x = Int(screen.x) - theme.textWidth(of: label, size: size) - 12
-        guard Float(x) > menuBar.titlesEnd(in: barBounds) else {
-            return
-        }
-        theme.drawText(label, x: x, y: Int((Self.barHeight - Float(size)) / 2), size: size, color: theme.secondaryText)
+        menuBar.statusItems[1].title = String(format: "Up %d:%02d", seconds / 60, seconds % 60)
     }
 
     private func drawDesktopNote() {

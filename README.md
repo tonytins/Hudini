@@ -14,7 +14,8 @@ form layout.
   each window
 - A global menu bar, as a desktop has, showing the host's menus and those of the
   window in front, with hotkeys, shortcuts, checks, and disabled items, or a menu
-  bar inside each window instead, as Windows has, whichever the host chooses
+  bar inside each window instead, as Windows has, whichever the host chooses, and
+  status items at the global bar's right end
 - Bottom-left icon toolbar with host-owned selection and custom icon drawing
 - Editable window titles with optional validation
 - Single-line and multiline text fields
@@ -354,7 +355,8 @@ root, run it with `swift run --package-path Demo hudini-demo`, or skip the menu 
 - **PearOS:** a pretend desktop with a global menu bar. PearOS's own menus come
   first, then the menus of the window in front, read from its document: Notes, whose
   Help menu merges into PearOS's by its role, and Lamp, whose lights are checked
-  items. The Window menu lists the open windows and brings back minimized ones.
+  items. The Window menu lists the open windows and brings back minimized ones. Inbox,
+  a status item read from its own document, carries a badge until it's opened.
   [Menus](docs/UISCRIPT.md#menus) shows the loop.
 - **Opal 3.1:** a pretend desktop with a menu bar inside each window instead, from
   the `WindowManager`'s `showsMenusInWindows`. A launcher opens Jotter, Tally, and

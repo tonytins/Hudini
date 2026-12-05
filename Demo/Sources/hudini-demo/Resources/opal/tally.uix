@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Tally, a counter. Its Step menu checks how far each press counts. -->
+<!-- Tally, a counter. Its Step menu selects how far each press counts, one of a group. -->
 <UIScript version="1">
   <Window width="220" height="110"/>
 
