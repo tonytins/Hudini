@@ -679,6 +679,10 @@ supported yet. Typing in a text area reports no event.
 Hudini doesn't draw slider images, which `.uis` sliders name and the view replaces
 with a plain track and thumb.
 
+Menus have no submenus, and a status item is only a button: the spec's status items
+that drop down a menu or open a panel are refused. A host can open its own panel
+from a status item's press, as the demo's PearOS opens a window for Inbox's message.
+
 ## Change log
 
 The spec's change log is in

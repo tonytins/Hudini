@@ -293,7 +293,7 @@ treat the global bar as its application's menu.
 - [x] Read the theme's colors, text sizes, and corners from an appearance's
   `<Theme>`, for any look or only light or dark, so a game such as Depot can drop
   its themes from Swift. PearOS reads its light and dark looks this way.
-- [ ] Document it, and hand off to Distro Tycoon 2 and Depot.
+- [x] Document it, and hand off to Distro Tycoon 2 and Depot.
 
 ## Later
 
