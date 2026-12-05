@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Jotter, a page of text. The host stamps the time into it and clears it. -->
+<UIScript version="1">
+  <Window width="320" height="180" minWidth="220" minHeight="100" resizable="true"/>
+
+  <TextArea name="page" x="6" y="6" width="308" height="160" maximumLength="2000"
+            edgeOffsetLeft="6" edgeOffsetRight="6" edgeOffsetTop="6" edgeOffsetBottom="14"/>
+
+  <Menu name="file" title="File" hotkey="F">
+    <MenuItem name="newPage" title="New Page" hotkey="N" shortcut="Ctrl+N"/>
+    <MenuSeparator/>
+    <MenuItem name="close" title="Close" hotkey="C" shortcut="Ctrl+W"/>
+  </Menu>
+  <Menu name="edit" title="Edit" hotkey="E">
+    <MenuItem name="insertTime" title="Insert Time" hotkey="T" shortcut="Ctrl+T"/>
+    <MenuItem name="clear" title="Clear Page" hotkey="C"/>
+  </Menu>
+</UIScript>

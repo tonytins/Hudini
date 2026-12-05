@@ -1,4 +1,4 @@
-// Hudini's demos. The demo opens on a menu (Menu.swift, Resources/menu.uix) offering three:
+// Hudini's demos. The demo opens on a menu (Menu.swift, Resources/menu.uix) offering four:
 //
 // - The Sims Online style, the rest of this file: a property chat window over a control panel that
 //   swaps between modes, with a lemonade stand panel that sits inside the live panel or in its own
@@ -11,11 +11,13 @@
 //   port of CityLimits, the game Hudini grew out of, could take.
 // - PearOS, in PearOS.swift with its documents in Resources/pearos: a pretend desktop whose global
 //   menu bar shows its own menus, then the menus of the window in front.
+// - Opal 3.1, in Opal.swift with its documents in Resources/opal: a pretend desktop with a menu bar
+//   inside each window instead.
 //
-// The city demo and PearOS can go back to the menu. The Sims demo runs to the end of this file, so
+// The city demo and the two desktops can go back to the menu. The Sims demo runs to the end of this file, so
 // it can't.
 //
-// Usage: hudini-demo [--demo sims|city|pearos] [--screenshot <file.png>] [--scene <name>] [--pointer <x> <y>]
+// Usage: hudini-demo [--demo sims|city|pearos|opal] [--screenshot <file.png>] [--scene <name>] [--pointer <x> <y>]
 //                    [--font <file>] [--monospace-font <file>] [--glossy]
 //
 // --demo skips the menu. A scene also picks its demo, and a screenshot with neither shows the Sims
@@ -25,6 +27,7 @@
 //   options panel after its Accent Color button is pressed.
 // - The city demo: city, citybudget, cityconfirm, and cityordinances. See CityDemo.swift.
 // - PearOS: pearos, pearosmenu, pearoshelp, and pearoswindow. See PearOS.swift.
+// - Opal 3.1: opal, opalmenu, and opalstep. See Opal.swift.
 // --pointer holds the pointer in place, and a screenshot then waits long enough to show a tooltip.
 // --font draws the interface in a font file, such as a .ttf. The demo's own lot art keeps raylib's
 // default font, since the theme only reaches Hudini's controls. The Sims demo's appearance gives it
@@ -382,7 +385,7 @@ while let argument = arguments.popFirst() {
         screenshot = path
     case "--demo":
         guard let name = arguments.popFirst(), let demo = DemoChoice(rawValue: name) else {
-            fail("--demo needs sims, city, or pearos")
+            fail("--demo needs sims, city, pearos, or opal")
         }
         requestedDemo = demo
     case "--scene":
@@ -408,12 +411,13 @@ while let argument = arguments.popFirst() {
     case "--glossy":
         isGlossy = true
     default:
-        fail("usage: hudini-demo [--demo sims|city|pearos] [--screenshot <file.png>] [--scene <name>] [--pointer <x> <y>] [--font <file>] [--monospace-font <file>] [--glossy]")
+        fail("usage: hudini-demo [--demo sims|city|pearos|opal] [--screenshot <file.png>] [--scene <name>] [--pointer <x> <y>] [--font <file>] [--monospace-font <file>] [--glossy]")
     }
 }
 let simsScenes = ["live", "stats", "options", "stand", "standwindow", "movelot", "accent"]
 let cityScenes = ["city", "citybudget", "cityconfirm", "cityordinances"]
 let pearScenes = ["pearos", "pearosmenu", "pearoshelp", "pearoswindow"]
+let opalScenes = ["opal", "opalmenu", "opalstep"]
 if let sceneArgument {
     let sceneDemo: DemoChoice?
     if sceneArgument == "menu" {
@@ -424,6 +428,8 @@ if let sceneArgument {
         sceneDemo = .city
     } else if pearScenes.contains(sceneArgument) {
         sceneDemo = .pearos
+    } else if opalScenes.contains(sceneArgument) {
+        sceneDemo = .opal
     } else {
         fail("Unknown scene '\(sceneArgument)'.")
     }
@@ -519,15 +525,19 @@ func finishWithoutSimsDemo() -> Never {
     exit(screenshotFailed ? 1 : 0)
 }
 
-// The menu picks a demo, unless --demo or --scene already did. The city demo and PearOS run here and
-// can come back to the menu. The Sims demo is the rest of this file, so it runs last.
+// The menu picks a demo, unless --demo or --scene already did. The city demo and the desktops run
+// here and can come back to the menu. The Sims demo is the rest of this file, so it runs last.
 var demo = requestedDemo ?? showMenu(theme: theme, screenshot: sceneArgument == "menu" ? screenshot : nil)
 var demoScene = sceneArgument
-while demo == .city || demo == .pearos {
-    let backToMenu = if demo == .city {
+while let current = demo, current != .sims {
+    let backToMenu = switch current {
+    case .city:
         CityDemo(theme: theme).run(scene: demoScene, screenshot: screenshot) == .menu
-    } else {
+    case .pearos:
         PearOS(theme: theme).run(scene: demoScene, screenshot: screenshot) == .menu
+    case .opal, .sims:
+        // Opal keeps its own look, whatever accent or --glossy the others take.
+        Opal(theme: makeOpalTheme()).run(scene: demoScene, screenshot: screenshot) == .menu
     }
     demoScene = nil
     demo = backToMenu ? showMenu(theme: theme, screenshot: nil) : nil

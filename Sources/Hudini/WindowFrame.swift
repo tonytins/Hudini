@@ -16,6 +16,10 @@ import Raylib
 ///
 /// Either way, close and minimize are requests: the frame never hides itself, and the host
 /// decides what happens.
+///
+/// A frame around a view can also show its document's menus in a menu bar of its own, under the
+/// title bar, as Windows does, when the host sets ``showsMenuBar``. Otherwise the host shows them
+/// in a global ``MenuBar``, or not at all.
 @MainActor
 public final class WindowFrame {
     /// How tall the title bar is.
@@ -42,12 +46,34 @@ public final class WindowFrame {
     /// The size of the grip that resizes a resizable window, from its bottom-right corner.
     public static let gripSize: Float = 16
 
+    /// How tall the menu bar under the title bar is, when the frame shows one.
+    public static let menuBarHeight: Int = 24
+
     private let placement = WindowPlacement(titleBarHeight: WindowFrame.titleHeight)
 
     private let titleField: TextField
 
     /// The view the frame wraps, or `nil` for a frame around the host's own content.
     public let view: UIView?
+
+    /// The window's own menu bar, holding its view's ``UIView/menus``, or `nil` for a frame around
+    /// the host's own content.
+    ///
+    /// It's drawn under the title bar while ``showsMenuBar`` is true and it has menus. Disable and
+    /// check its items through it, with ``MenuBar/setDisabled(_:named:)`` and
+    /// ``MenuBar/setChecked(_:named:)``, as for a global bar.
+    public let menuBar: MenuBar?
+
+    /// Whether the window shows its document's menus in a menu bar of its own, under the title
+    /// bar, as Windows does. It's off by default, for a host with a global ``MenuBar`` or no menus.
+    ///
+    /// The bar makes the window taller by ``menuBarHeight``, so the view keeps its size. A window
+    /// whose document has no menus shows no bar. An item picked from it reaches the host as the
+    /// view's `.pressed` event with the item's name, as
+    /// ``WindowManager/pressMenuItem(named:)`` delivers one from a global bar, so a window's
+    /// handler works under either. A ``WindowManager`` sets it on every window it opens from its
+    /// own ``WindowManager/showsMenusInWindows``.
+    public var showsMenuBar: Bool = false
 
     /// The look the frame draws with, including its title field. Setting it takes effect from the
     /// next draw, and keeps the window's position, title, and toolbar selection. A frame around a
@@ -56,6 +82,7 @@ public final class WindowFrame {
         didSet {
             titleField.theme = theme
             view?.theme = theme
+            menuBar?.theme = theme
             shownFor = nil
         }
     }
@@ -107,6 +134,7 @@ public final class WindowFrame {
         _title = title
         self.theme = theme
         self.view = view
+        menuBar = view.map { MenuBar(menus: $0.menus, theme: theme) }
         titleField = TextField(
             text: title,
             maximumLength: maximumTitleLength,
@@ -266,7 +294,7 @@ public final class WindowFrame {
         view.setWindowSize(Vector2(
             // The sidebar keeps its width, and the content takes the rest.
             x: max(smallest.width, min(width, area.x + area.width - bounds.x - sidebarWidth)),
-            y: max(smallest.height, min(height, area.y + area.height - bounds.y - Float(Self.titleHeight)))
+            y: max(smallest.height, min(height, area.y + area.height - bounds.y - Float(Self.titleHeight) - menuBarRoom))
         ))
         if !isHeld {
             resizeStart = nil
@@ -274,7 +302,7 @@ public final class WindowFrame {
     }
 
     /// The area under the title bar, where the window draws its own content. For a frame around a
-    /// view, ``viewBounds(in:)`` leaves out the view's sidebar.
+    /// view, ``viewBounds(in:)`` leaves out the view's menu bar and sidebar.
     public static func content(in bounds: Rectangle) -> Rectangle {
         var contentBounds = bounds
         contentBounds.y += Float(titleHeight)
@@ -282,13 +310,44 @@ public final class WindowFrame {
         return contentBounds
     }
 
-    /// Where the view sits: under the title bar, and beside its document's sidebar, if any. This is
-    /// ``content(in:)`` for a frame without a sidebar.
+    /// Where the view sits: under the title bar and the menu bar, if shown, and beside its
+    /// document's sidebar, if any. This is ``content(in:)`` for a frame with neither.
     public func viewBounds(in bounds: Rectangle) -> Rectangle {
-        var content = Self.content(in: bounds)
+        var content = underBars(in: bounds)
         content.x += sidebarWidth
         content.width = max(0, content.width - sidebarWidth)
         return content
+    }
+
+    /// Whether the menu bar is showing: ``showsMenuBar`` is on and the bar has menus.
+    public var hasMenuBar: Bool {
+        showsMenuBar && !(menuBar?.menus.isEmpty ?? true)
+    }
+
+    /// Returns where the menu bar sits, across the window under the title bar, or `nil` when it
+    /// isn't showing.
+    ///
+    /// - Parameter bounds: Where the window is drawn.
+    public func menuBarBounds(in bounds: Rectangle) -> Rectangle? {
+        guard hasMenuBar else {
+            return nil
+        }
+        var strip = Self.content(in: bounds)
+        strip.height = min(menuBarRoom, strip.height)
+        return strip
+    }
+
+    // How tall the menu bar is, or 0 when it isn't showing.
+    private var menuBarRoom: Float {
+        hasMenuBar ? Float(Self.menuBarHeight) : 0
+    }
+
+    // The area under the title bar and the menu bar, which the sidebar and the view share.
+    private func underBars(in bounds: Rectangle) -> Rectangle {
+        var area = Self.content(in: bounds)
+        area.y += menuBarRoom
+        area.height = max(0, area.height - menuBarRoom)
+        return area
     }
 
     // How wide the view's sidebar is, or 0 without one.
@@ -302,7 +361,7 @@ public final class WindowFrame {
         guard sidebarWidth > 0 else {
             return nil
         }
-        var strip = Self.content(in: bounds)
+        var strip = underBars(in: bounds)
         strip.width = min(sidebarWidth, strip.width)
         return strip
     }
@@ -343,12 +402,12 @@ public final class WindowFrame {
         placement.bounds(size: size, initialOrigin: start)
     }
 
-    /// Returns bounds that fit the view, its sidebar, and the title bar, at the saved position or
-    /// `start`, kept within reach in the `workArea`. A frame around the host's own content has no
-    /// size of its own, so use ``place(size:at:)`` for one.
+    /// Returns bounds that fit the view, its sidebar, the title bar, and the menu bar, if shown, at
+    /// the saved position or `start`, kept within reach in the `workArea`. A frame around the
+    /// host's own content has no size of its own, so use ``place(size:at:)`` for one.
     public func place(at start: Vector2) -> Rectangle {
         let size = view?.windowSize ?? .zero
-        return place(size: Vector2(x: size.x + sidebarWidth, y: size.y + Float(Self.titleHeight)), at: start)
+        return place(size: Vector2(x: size.x + sidebarWidth, y: size.y + Float(Self.titleHeight) + menuBarRoom), at: start)
     }
 
     // MARK: Toolbar items and title
@@ -509,8 +568,12 @@ public final class WindowFrame {
         return nil
     }
 
-    /// Handles this frame's input for the whole window, for a frame made with a view: dragging,
-    /// the bar's buttons, toolbar items, and title field, then the view in the content area.
+    /// Handles this frame's input for the whole window, for a frame made with a view: the menu
+    /// bar, if shown, then dragging, the bar's buttons, toolbar items, and title field, then the
+    /// view in the content area.
+    ///
+    /// While the menu bar takes the input, such as while one of its menus is open, nothing else in
+    /// the window does. An item picked from it reports as the view's `.pressed` with its name.
     ///
     /// While the title is being edited, the keyboard is the title's. A click on one of the window's
     /// toolbar items keeps the edit, so an item such as Go can act on what was typed, which the
@@ -519,6 +582,12 @@ public final class WindowFrame {
     public func updateWindow(in bounds: Rectangle) -> [Event] {
         guard let view else {
             preconditionFailure("updateWindow(in:) needs a frame made with init(view:)")
+        }
+        if hasMenuBar {
+            let picked = updateMenuBar(.current(), in: bounds)
+            if menuBar?.tookInput == true {
+                return picked
+            }
         }
         _ = followPointer(in: bounds)
         var events: [Event] = []
@@ -545,6 +614,26 @@ public final class WindowFrame {
         let content = viewBounds(in: bounds)
         events += view.update(at: Vector2(x: content.x, y: content.y)).map(Event.view)
         return events
+    }
+
+    /// Hands a frame of input to the menu bar, if shown, keeping its drop-downs in the work area,
+    /// and reports a picked item as the view's `.pressed`. A press that opens or picks from the
+    /// bar drops a title edit, as a press anywhere else in the window does.
+    func updateMenuBar(_ input: MenuBar.Input, in bounds: Rectangle) -> [Event] {
+        guard let menuBar, let strip = menuBarBounds(in: bounds) else {
+            return []
+        }
+        menuBar.dropDownArea = currentWorkArea
+        let picked = menuBar.update(input, in: strip)
+        if menuBar.tookInput, input.isPressed {
+            cancelEdit()
+        }
+        return picked.map { [.view(.pressed(control: $0))] } ?? []
+    }
+
+    /// Whether the window's menu bar has a menu open, which takes every press until it closes.
+    var hasOpenMenu: Bool {
+        hasMenuBar && menuBar?.openMenu != nil
     }
 
     /// Applies a press at `point` to the bar of a frame around a view.
@@ -645,16 +734,28 @@ public final class WindowFrame {
     // MARK: Drawing
 
     /// Draws the window's background, border, and title bar, and for a frame around a view, the
-    /// view in the content area, with `drawRegion` drawing into its regions. A frame around the host's own content leaves the host to draw
-    /// over the area ``content(in:)`` returns.
+    /// menu bar, if shown, and the view in the content area, with `drawRegion` drawing into its
+    /// regions. A frame around the host's own content leaves the host to draw over the area
+    /// ``content(in:)`` returns.
+    ///
+    /// An open menu drops down over the window and past its edges, over anything drawn before it.
     public func draw(in bounds: Rectangle) {
         drawBar(in: bounds)
         if let view {
+            let strip = menuBarBounds(in: bounds)
+            if let strip {
+                let bottom = Int(clamping: strip.y + strip.height) - 1
+                DrawLine(Int(clamping: strip.x), bottom, Int(clamping: strip.x + strip.width), bottom, theme.border)
+            }
             drawSidebar(in: bounds)
             let content = viewBounds(in: bounds)
             view.draw(at: Vector2(x: content.x, y: content.y), drawRegion: drawRegion ?? { _, _ in })
             if isResizable {
                 drawGrip(in: bounds)
+            }
+            if let strip, let menuBar {
+                menuBar.dropDownArea = currentWorkArea
+                menuBar.draw(in: strip)
             }
         }
     }

@@ -562,14 +562,15 @@ public final class MenuBar {
         DrawLineEx(bottom, Vector2(x: left.x + unit * 7, y: left.y - unit * 3), 2, color)
     }
 
-    // Underlines the hotkey's first match in the text. Bold is the text drawn twice, a pixel
-    // apart, so only one font needs loading.
+    // Underlines the hotkey's first match in the text, preferring one in the hotkey's own case, so
+    // "Insert Time" with "T" underlines Time. Bold is the text drawn twice, a pixel apart, so only
+    // one font needs loading.
     private func drawLabel(_ text: String, hotkey: Character?, x: Int, y: Int, color: Color, isBold: Bool) {
         theme.drawText(text, x: x, y: y, size: fontSize, color: color)
         if isBold {
             theme.drawText(text, x: x + 1, y: y, size: fontSize, color: color)
         }
-        guard let letter = text.firstIndex(where: { Self.matches(hotkey, $0) }) else {
+        guard let letter = hotkey.flatMap({ text.firstIndex(of: $0) }) ?? text.firstIndex(where: { Self.matches(hotkey, $0) }) else {
             return
         }
         let start = Int(textWidth(String(text[..<letter])))

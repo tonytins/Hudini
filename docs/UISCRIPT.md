@@ -231,9 +231,10 @@ panel's view isn't wrapped in a `WindowFrame`.
 ### Menus
 
 A document's menus, in `menus`, go in a global menu bar while its window is in front,
-as a desktop shows the focused app's menus. The view doesn't draw them, and neither
-does its `WindowFrame`: a `MenuBar` does, along the top of the screen, and the host
-puts its own menus first, such as an app or system menu.
+as a desktop shows the focused app's menus, or in a menu bar inside the window, as
+Windows has them. The host chooses. For a global bar, the view doesn't draw them,
+and neither does its `WindowFrame`: a `MenuBar` does, along the top of the screen,
+and the host puts its own menus first, such as an app or system menu.
 `UIScript.Menu.merging(_:into:at:)` joins the front window's menus, from its view's
 `menus`, to the host's, following the spec's rules for roles: a document menu with a
 `role`, or titled exactly `File`, `Edit`, `View`, or `Help`, adds its items to the
@@ -289,6 +290,21 @@ to `{ $0.count * 8 }`, and pass `MenuBar.Input` values to `update(_:in:)`.
 rows sit, so a test can press them, and a host can draw around an open menu, such as
 a shadow. `dropDownArea` keeps drop-downs inside an area, such as the screen, rather
 than the bar's width.
+
+For menus inside windows, set the `WindowManager`'s `showsMenusInWindows`, or a lone
+frame's `showsMenuBar`. Each frame then shows its document's menus in its own
+`menuBar`, under the title bar, and grows by `WindowFrame.menuBarHeight`, so the view
+keeps its size. A picked item reaches the window's handler as `.pressed` with the
+item's name, as `pressMenuItem(named:)` delivers it from a global bar, so a window's
+code works under either. Shortcuts and Alt with a hotkey reach only the window in
+front, and while its menu is open, a press elsewhere closes the menu rather than
+bringing another window forward. Disable and check items through the frame's
+`menuBar`.
+
+```swift
+windows.showsMenusInWindows = true
+jotter.menuBar?.setChecked(true, named: "wordWrap")
+```
 
 Hudini reads menus without submenus: a `<Menu>` inside another refuses the document
 with `unsupportedSubmenu`. A `role` it doesn't know is ignored and listed, as the
@@ -583,6 +599,11 @@ with a plain track and thumb.
 The spec's change log is in
 [VentureOS's spec](https://github.com/tonytins/VentureOS/blob/main/docs/uiscript/README.md#change-log),
 including the changes made while Hudini kept it. Changes to Hudini's reader:
+
+- **2026-12-04:** Menus inside windows. `WindowFrame.showsMenuBar` and
+  `WindowManager.showsMenusInWindows` show a document's menus in a bar under the
+  title bar, in the frame's `menuBar`, reporting a picked item as the view's
+  `.pressed`. A menu title underlines a letter in the hotkey's own case first.
 
 - **2026-12-04:** `string` on `<Menu>` and `<MenuItem>`, in place of `title`, names a
   `<String>` for the title, which `UIView.menus` resolves. `UIScript.Menu.merging(_:into:at:)`

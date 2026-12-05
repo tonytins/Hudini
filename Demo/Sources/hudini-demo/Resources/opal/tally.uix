@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Tally, a counter. Its Step menu checks how far each press counts. -->
+<UIScript version="1">
+  <Window width="220" height="110"/>
+
+  <Style name="count" fontSize="largeTitle"/>
+
+  <Text name="count" x="10" y="12" width="200" height="30" style="count" alignment="center" text="0"/>
+  <Button name="down" x="10" y="64" width="56" height="30" text="-"/>
+  <Button name="reset" x="72" y="64" width="76" height="30" text="Reset"/>
+  <Button name="up" x="154" y="64" width="56" height="30" text="+"/>
+
+  <Menu name="countMenu" title="Count" hotkey="C">
+    <MenuItem name="countUp" title="Up" hotkey="U" shortcut="Ctrl+U"/>
+    <MenuItem name="countDown" title="Down" hotkey="D" shortcut="Ctrl+D"/>
+    <MenuSeparator/>
+    <MenuItem name="countReset" title="Reset" hotkey="R" shortcut="Ctrl+R"/>
+  </Menu>
+  <Menu name="step" title="Step" hotkey="S">
+    <MenuItem name="stepOne" title="By One" hotkey="O"/>
+    <MenuItem name="stepFive" title="By Five" hotkey="F"/>
+    <MenuItem name="stepTen" title="By Ten" hotkey="T"/>
+  </Menu>
+</UIScript>

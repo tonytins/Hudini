@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Clock, the time in a region the host draws. Its Settings menu checks what the face shows. -->
+<UIScript version="1">
+  <Window width="200" height="70"/>
+
+  <Region name="face" x="8" y="8" width="184" height="54"/>
+
+  <Menu name="settings" title="Settings" hotkey="S">
+    <MenuItem name="seconds" title="Seconds" hotkey="S"/>
+    <MenuItem name="twentyFour" title="24-Hour Time" hotkey="2"/>
+  </Menu>
+</UIScript>

@@ -14,6 +14,9 @@ enum DemoChoice: String, CaseIterable {
     /// The PearOS demo in `PearOS.swift`: a pretend desktop with a global menu bar that follows
     /// the window in front.
     case pearos
+
+    /// The Opal 3.1 demo in `Opal.swift`: a pretend desktop with a menu bar inside each window.
+    case opal
 }
 
 /// Shows the opening menu until the player picks a demo, and returns it, or `nil` to quit.
@@ -38,6 +41,8 @@ func showMenu(theme: InterfaceTheme, screenshot: String?) -> DemoChoice? {
                 return .city
             case .pressed(control: "pearosDemo"):
                 return .pearos
+            case .pressed(control: "opalDemo"):
+                return .opal
             case .pressed(control: "quit"):
                 return nil
             default:

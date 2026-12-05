@@ -13,7 +13,8 @@ form layout.
   them, minimizing, a work area that keeps windows clear of panels, and a handler for
   each window
 - A global menu bar, as a desktop has, showing the host's menus and those of the
-  window in front, with hotkeys, shortcuts, checks, and disabled items
+  window in front, with hotkeys, shortcuts, checks, and disabled items, or a menu
+  bar inside each window instead, as Windows has, whichever the host chooses
 - Bottom-left icon toolbar with host-owned selection and custom icon drawing
 - Editable window titles with optional validation
 - Single-line and multiline text fields
@@ -334,10 +335,10 @@ windows.workArea = Rectangle(x: 0, y: 30, width: screenWidth, height: screenHeig
 
 ### More examples
 
-The demo in [`Demo`](Demo) opens on a menu with three runnable demos. It's a package
+The demo in [`Demo`](Demo) opens on a menu with four runnable demos. It's a package
 of its own, so games that depend on Hudini don't build it. From the repository's
 root, run it with `swift run --package-path Demo hudini-demo`, or skip the menu with
-`--demo sims`, `--demo city`, or `--demo pearos`.
+`--demo sims`, `--demo city`, `--demo pearos`, or `--demo opal`.
 
 - **The Sims Online style:** a property chat window over a control panel with live,
   statistics, and options modes, all loaded from UIScript XML. Click the lemonade
@@ -355,6 +356,10 @@ root, run it with `swift run --package-path Demo hudini-demo`, or skip the menu 
   Help menu merges into PearOS's by its role, and Lamp, whose lights are checked
   items. The Window menu lists the open windows and brings back minimized ones.
   [Menus](docs/UISCRIPT.md#menus) shows the loop.
+- **Opal 3.1:** a pretend desktop with a menu bar inside each window instead, from
+  the `WindowManager`'s `showsMenusInWindows`. A launcher opens Jotter, Tally, and
+  Clock, each with menus of its own whose shortcuts work while its window is in
+  front, and minimized windows wait as icons along the bottom.
 
 The demo hosts own all the game state and images, and they generate placeholder art
 because Hudini ships no game assets.

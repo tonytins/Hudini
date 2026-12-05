@@ -20,6 +20,11 @@ import Raylib
 /// and two hosts, such as a game and its editor, can open the same window with different handlers.
 /// `update()` also returns every event, labelled with its window, for a host that prefers one switch.
 ///
+/// A window's menus go in a global ``MenuBar`` the host draws, with ``WindowManager/pressMenuItem(named:)``
+/// passing a picked item to the front window, or, with ``WindowManager/showsMenusInWindows``, in a
+/// menu bar inside each window, as Windows has them. The host chooses; a window's handler takes
+/// its items the same way under either.
+///
 /// HUD panels that never stack, such as a control panel along the screen's edge, stay outside the
 /// manager: draw them first, and use ``WindowManager/contains(_:)`` with their own check to keep clicks off the game.
 /// Set `workArea` to the room the panels leave, so windows open there and can't be dragged under
@@ -78,6 +83,20 @@ public final class WindowManager {
         }
     }
 
+    /// Whether each window shows its document's menus in a menu bar of its own, under its title
+    /// bar, rather than leaving them to a global ``MenuBar``. It's off by default.
+    ///
+    /// Setting it passes it to every open window's ``WindowFrame/showsMenuBar``, and every window
+    /// opened later takes it. While the front window has a menu open, a press anywhere goes to that
+    /// window, which closes the menu, rather than bringing another window to the front.
+    public var showsMenusInWindows = false {
+        didSet {
+            for entry in entries {
+                entry.frame.showsMenuBar = showsMenusInWindows
+            }
+        }
+    }
+
     /// The open windows from back to front, minimized ones included.
     public var windows: [WindowFrame] {
         entries.map(\.frame)
@@ -132,6 +151,7 @@ public final class WindowManager {
             return
         }
         window.workArea = workArea
+        window.showsMenuBar = showsMenusInWindows
         let oldFront = frontWindow
         let entry = Entry(
             frame: window,
@@ -253,9 +273,9 @@ public final class WindowManager {
     }
 
     /// Brings the window under a press at `point` to the front, unless a modal window holds the
-    /// input.
+    /// input, or the front window has a menu open, which the press closes instead.
     func focusWindow(at point: Vector2) {
-        guard !hasModal, let target = window(at: point) else {
+        guard !hasModal, frontWindow?.hasOpenMenu != true, let target = window(at: point) else {
             return
         }
         bringToFront(target)
@@ -304,8 +324,9 @@ public final class WindowManager {
         }
     }
 
-    // A window leaving the front gives up the keyboard and its title edit.
+    // A window leaving the front gives up the keyboard, its title edit, and an open menu.
     private static func unfocus(_ window: WindowFrame) {
+        window.menuBar?.close()
         window.cancelEdit()
         window.view?.clearFocus()
     }

@@ -286,7 +286,8 @@ treat the global bar as its application's menu.
   let drop-downs reach past a bar narrower than they are.
 - [x] Read menu and item titles from string tables, keep hotkeys unique, and choose
   where merged menus go.
-- [ ] Show a document's menus in its window's own menu bar when the host asks.
+- [x] Show a document's menus in its window's own menu bar when the host asks.
+- [x] Show it in a fourth demo, Opal 3.1: a desktop whose windows each have a menu bar.
 - [ ] Read `<StatusItem>` buttons into the bar, and let hosts style the drop-down,
   label shortcuts, and check one item of a group.
 - [ ] Document it, and hand off to Distro Tycoon 2 and Depot.

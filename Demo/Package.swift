@@ -33,6 +33,7 @@ let package = Package(
                 .copy("Resources/livepanel1024.uix"),
                 .copy("Resources/menu.uix"),
                 .copy("Resources/movelot.uix"),
+                .copy("Resources/opal"),
                 .copy("Resources/optionspanel.uix"),
                 .copy("Resources/pearos"),
                 .copy("Resources/statspanel.uix"),

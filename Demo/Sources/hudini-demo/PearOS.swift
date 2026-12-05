@@ -170,8 +170,8 @@ final class LampApp {
 
 // MARK: - The desktop
 
-/// How the PearOS demo ended.
-enum PearOSEnding {
+/// How a desktop demo, PearOS or Opal, ended.
+enum DesktopEnding {
     /// The player chose to go back to the demo menu.
     case menu
 
@@ -237,7 +237,7 @@ final class PearOS {
 
     /// Runs the desktop until the player leaves or the window closes. A `scene` sets up what a
     /// screenshot shows: pearos, pearosmenu, pearoshelp, or pearoswindow.
-    func run(scene: String?, screenshot: String?) -> PearOSEnding {
+    func run(scene: String?, screenshot: String?) -> DesktopEnding {
         SetWindowTitle("Hudini Demo - PearOS")
         setUp(scene: scene)
         var frameCount = 0
