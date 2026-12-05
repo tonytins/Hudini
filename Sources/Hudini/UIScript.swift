@@ -1509,6 +1509,10 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
     /// status items that are buttons.
     case unsupportedStatusItem(String, line: Int)
 
+    /// An appearance has two `<Theme>`s for the same look: two with no `mode`, or two with the
+    /// same one.
+    case duplicateTheme(mode: String?, line: Int)
+
     /// An element appears in a document that describes a status item, which has no title bar or
     /// sidebar.
     case notAllowedInStatusItem(String, line: Int)
@@ -1551,7 +1555,7 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
         case let .unsupportedAppearanceVersion(version):
             "Appearance version \(version) is newer than this reader supports (\(Appearance.supportedVersion)). Update Hudini to load it."
         case let .unexpectedAppearanceElement(name, line):
-            "Appearance line \(line): '\(name)' doesn't belong there. An appearance holds 'Image', 'Style', 'Font', 'Fonts', and 'ScrollBar', directly under its root."
+            "Appearance line \(line): '\(name)' doesn't belong there. An appearance holds 'Image', 'Style', 'Font', 'Fonts', 'ScrollBar', and 'Theme', directly under its root."
         case let .unsupportedFeature(feature):
             "UIScript document requires '\(feature)', which this reader doesn't know. Remove it from the document's requires, or use a reader that knows it."
         case let .unknownElement(name, line):
@@ -1642,6 +1646,10 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
             "UIScript line \(line): menu '\(menu)' holds another menu. Hudini reads menus without submenus."
         case let .unsupportedStatusItem(name, line):
             "UIScript line \(line): status item '\(name)' holds menus, controls, or visuals. Hudini reads status items that are buttons, holding nothing."
+        case let .duplicateTheme(mode?, line):
+            "Appearance line \(line): only one 'Theme' with mode '\(mode)' is allowed."
+        case let .duplicateTheme(nil, line):
+            "Appearance line \(line): only one 'Theme' without a mode is allowed."
         case let .notAllowedInStatusItem(name, line):
             "UIScript line \(line): a status item has no title bar or sidebar, so it can't have '\(name)'."
         case let .statusItemWithoutTitleOrImage(name):

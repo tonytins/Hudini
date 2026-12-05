@@ -22,7 +22,7 @@ form layout.
 - Scrollable plain-text lists and text areas, with their own scroll bars
 - Grids of pictures, colors, or plain tiles that wrap, scroll, and choose one, such as a
   palette or a picker
-- Appearances: one document holding the images, styles, fonts, and scroll bar art a game's windows share, which any window can override
+- Appearances: one document holding the images, styles, fonts, scroll bar art, and light and dark themes a game's windows share, which any window can override
 - Tooltips, value sliders with steps and the keyboard, and progress bars
 - Panels that swap by mode, sit inside each other, or open in their own window
 - Confirmation and notice panels
@@ -191,6 +191,11 @@ fonts there instead, so a designer changes them without touching Swift. The game
 still loads them, through a `loadFont` closure it gives
 `InterfaceTheme.withFonts(from:loadFont:)` and each `UIView`.
 
+The appearance can hold the theme's colors, text sizes, and corners as well, in a
+`<Theme>` for every look and one each for light and dark.
+`InterfaceTheme.withAppearance(_:mode:loadFont:)` applies them with the fonts; see
+[Themes](docs/UISCRIPT.md#themes).
+
 A UIScript document can ask for the theme's colors and sizes by role, such as
 `textColor="accent"` or `fontSize="title"`, rather than fixing them. A theme is
 dark, which makes a style's `dark` color twins apply, when its `panel` is dark or
@@ -357,6 +362,7 @@ root, run it with `swift run --package-path Demo hudini-demo`, or skip the menu 
   Help menu merges into PearOS's by its role, and Lamp, whose lights are checked
   items. The Window menu lists the open windows and brings back minimized ones. Inbox,
   a status item read from its own document, carries a badge until it's opened.
+  PearOS > Dark Mode switches between the light and dark themes of its appearance.
   [Menus](docs/UISCRIPT.md#menus) shows the loop.
 - **Opal 3.1:** a pretend desktop with a menu bar inside each window instead, from
   the `WindowManager`'s `showsMenusInWindows`. A launcher opens Jotter, Tally, and

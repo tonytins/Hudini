@@ -290,6 +290,9 @@ treat the global bar as its application's menu.
 - [x] Show it in a fourth demo, Opal 3.1: a desktop whose windows each have a menu bar.
 - [x] Read `<StatusItem>` buttons into the bar, and let hosts style the drop-down,
   label shortcuts, and check one item of a group.
+- [x] Read the theme's colors, text sizes, and corners from an appearance's
+  `<Theme>`, for any look or only light or dark, so a game such as Depot can drop
+  its themes from Swift. PearOS reads its light and dark looks this way.
 - [ ] Document it, and hand off to Distro Tycoon 2 and Depot.
 
 ## Later

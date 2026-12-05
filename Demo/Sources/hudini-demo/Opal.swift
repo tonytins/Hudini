@@ -10,8 +10,8 @@
 // - The launcher is a grid of apps. A double click, or File > Open, opens the chosen one. Tally's
 //   Step menu selects one of its items, and Clock's Settings menu checks items, through the
 //   window's own menuBar.
-// - The theme highlights menus in navy with white text, through its menuHighlight and
-//   menuHighlightedText.
+// - Opal's look comes from an appearance document (opal/appearance.xml), whose <Theme> highlights
+//   menus in navy with white text, through menuHighlight and menuHighlightedText.
 // - Minimized windows sit as icons along the desktop's bottom, and a click brings one back.
 //
 // Scenes for screenshots: opal (the desktop), opalmenu (Jotter's Edit menu open), and opalstep
@@ -35,30 +35,21 @@ func loadOpalScript(named name: String) -> UIScript {
     }
 }
 
-/// Opal's look: grey windows with black text, pale blue title bars, a navy accent, menus
-/// highlighted in navy with white text, and square corners, after the desktops of the early 1990s. It takes the demo's fonts, so call it after they
-/// load.
-func makeOpalTheme() -> InterfaceTheme {
-    InterfaceTheme(
-        accent: Color(r: 0, g: 0, b: 128, a: 255),
-        inputBackground: Color(r: 255, g: 255, b: 255, a: 255),
-        closeButton: Color(r: 150, g: 150, b: 150, a: 255),
-        closeMark: Color(r: 0, g: 0, b: 0, a: 255),
-        minimizeButton: Color(r: 150, g: 150, b: 150, a: 255),
-        minimizeMark: Color(r: 0, g: 0, b: 0, a: 255),
-        overlay: Color(r: 0, g: 0, b: 0, a: 60),
-        error: Color(r: 170, g: 0, b: 0, a: 255),
-        panel: Color(r: 192, g: 192, b: 192, a: 255),
-        border: Color(r: 64, g: 64, b: 64, a: 255),
-        text: Color(r: 0, g: 0, b: 0, a: 255),
-        secondaryText: Color(r: 80, g: 80, b: 80, a: 255),
-        titleBar: Color(r: 176, g: 196, b: 232, a: 255),
-        selectedItem: Color(r: 206, g: 216, b: 244, a: 255),
-        menuHighlight: Color(r: 0, g: 0, b: 128, a: 255),
-        menuHighlightedText: Color(r: 255, g: 255, b: 255, a: 255),
-        font: font,
-        monospaceFont: monospaceFont
-    )
+/// Opal's look, from its appearance document (opal/appearance.xml), over `baseTheme`, which gives
+/// the fonts.
+func makeOpalTheme(baseTheme: InterfaceTheme) -> InterfaceTheme {
+    do {
+        guard let url = Bundle.module.url(forResource: "appearance", withExtension: "xml", subdirectory: "opal") else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let appearance = try Appearance(contentsOf: url)
+        for ignored in appearance.ignoredAttributes {
+            log("opal/appearance.xml line \(ignored.line): \(ignored.element) ignores '\(ignored.attribute)'")
+        }
+        return baseTheme.withAppearance(appearance, mode: nil) { _ in nil }
+    } catch {
+        fail("Unable to load opal/appearance.xml: \(error.localizedDescription)")
+    }
 }
 
 /// A page of text, with the time stamped in from its Edit menu.

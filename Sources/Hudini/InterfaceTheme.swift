@@ -38,10 +38,18 @@ public struct InterfaceTheme: Sendable {
     public let selectedItem: Color
     /// Fills a menu's highlighted item and an open menu's title. Unless the theme is given one,
     /// it's `selectedItem`.
-    public let menuHighlight: Color
+    public var menuHighlight: Color {
+        givenMenuHighlight ?? selectedItem
+    }
     /// Draws the text of a menu's highlighted item and an open menu's title. Unless the theme is
     /// given one, it's `accent`.
-    public let menuHighlightedText: Color
+    public var menuHighlightedText: Color {
+        givenMenuHighlightedText ?? accent
+    }
+    // The menu colors the theme was given, kept apart so a theme made from this one with another
+    // `selectedItem` or `accent` still follows it.
+    private let givenMenuHighlight: Color?
+    private let givenMenuHighlightedText: Color?
     /// The shadow under an open menu, or `nil`, the default, for none. It's drawn as the menu's
     /// shape, a few pixels down and to the right.
     public let menuShadow: Color?
@@ -80,7 +88,7 @@ public struct InterfaceTheme: Sendable {
     /// Title bars, buttons, and panels keep their heights, so a size much larger than the default
     /// can outgrow them. ``TextField``, ``TextArea``, ``TextList``, and a UIScript `<Style>` can each
     /// set their own size, which wins over these.
-    public struct TextSizes: Sendable {
+    public struct TextSizes: Sendable, Equatable {
         /// Window titles.
         public let title: Int
         /// Form labels.
@@ -172,8 +180,8 @@ public struct InterfaceTheme: Sendable {
         self.titleBar = titleBar
         self.titleBarBottom = titleBarBottom
         self.selectedItem = selectedItem
-        self.menuHighlight = menuHighlight ?? selectedItem
-        self.menuHighlightedText = menuHighlightedText ?? accent
+        givenMenuHighlight = menuHighlight
+        givenMenuHighlightedText = menuHighlightedText
         self.menuShadow = menuShadow
         self.font = font
         self.monospaceFont = monospaceFont
@@ -277,6 +285,87 @@ public struct InterfaceTheme: Sendable {
         )
     }
 
+    /// Returns this theme with an appearance's `<Theme>`s and `<Fonts>` applied, for one look.
+    ///
+    /// The `<Theme>` with no `mode` applies first, then the one for `mode`, if any, so a light and
+    /// a dark theme can share what doesn't change. Whatever neither sets keeps this theme's value,
+    /// and the fonts apply as ``withFonts(from:loadFont:)`` applies them.
+    ///
+    /// With a `mode`, the result is dark exactly when the mode is. Without one, it's dark when its
+    /// `panel` is, if the appearance set a `panel`, and as dark as this theme otherwise.
+    ///
+    /// ```swift
+    /// let appearance = try Appearance(contentsOf: appearanceURL)
+    /// let theme = InterfaceTheme.standard.withAppearance(appearance, mode: isDarkMode ? .dark : .light) { font in
+    ///     loadFont(font)
+    /// }
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - appearance: The appearance whose themes and fonts to apply.
+    ///   - mode: The look to apply, or `nil` to apply only the theme for any look.
+    ///   - loadFont: Supplies each font the appearance's `<Fonts>` names, after `InitWindow`. The
+    ///     host owns the fonts.
+    /// - Returns: The theme with the appearance's settings in place.
+    public func withAppearance(
+        _ appearance: Appearance,
+        mode: Appearance.Theme.Mode?,
+        loadFont: (UIScript.FontResource) -> Font?
+    ) -> InterfaceTheme {
+        var theme = self
+        for settings in appearance.themes where settings.mode == nil || settings.mode == mode {
+            theme = theme.applying(settings)
+        }
+        return theme.withFonts(from: appearance, loadFont: loadFont)
+    }
+
+    // This theme with what one `<Theme>` sets.
+    private func applying(_ settings: Appearance.Theme) -> InterfaceTheme {
+        let colors = settings.colors
+        let sizes = settings.textSizes
+        let panel = colors[.panel] ?? panel
+        let isDark: Bool = switch settings.mode {
+        case .dark?: true
+        case .light?: false
+        case nil: colors[.panel] != nil ? Self.isDark(panel) : isDark
+        }
+        return InterfaceTheme(
+            accent: colors[.accent] ?? accent,
+            inputBackground: colors[.inputBackground] ?? inputBackground,
+            closeButton: colors[.closeButton] ?? closeButton,
+            closeMark: colors[.closeMark] ?? closeMark,
+            minimizeButton: colors[.minimizeButton] ?? minimizeButton,
+            minimizeMark: colors[.minimizeMark] ?? minimizeMark,
+            overlay: colors[.overlay] ?? overlay,
+            error: colors[.error] ?? error,
+            panel: panel,
+            border: colors[.border] ?? border,
+            text: colors[.text] ?? text,
+            secondaryText: colors[.secondaryText] ?? secondaryText,
+            titleBar: colors[.titleBar] ?? titleBar,
+            titleBarBottom: colors[.titleBarBottom] ?? titleBarBottom,
+            selectedItem: colors[.selectedItem] ?? selectedItem,
+            menuHighlight: colors[.menuHighlight] ?? givenMenuHighlight,
+            menuHighlightedText: colors[.menuHighlightedText] ?? givenMenuHighlightedText,
+            menuShadow: colors[.menuShadow] ?? menuShadow,
+            font: font,
+            monospaceFont: monospaceFont,
+            fontSpacing: settings.fontSpacing ?? fontSpacing,
+            textSizes: TextSizes(
+                title: sizes[.title] ?? textSizes.title,
+                label: sizes[.label] ?? textSizes.label,
+                body: sizes[.body] ?? textSizes.body,
+                button: sizes[.button] ?? textSizes.button,
+                input: sizes[.input] ?? textSizes.input,
+                tooltip: sizes[.tooltip] ?? textSizes.tooltip,
+                problem: sizes[.problem] ?? textSizes.problem,
+                largeTitle: sizes[.largeTitle] ?? textSizes.largeTitle
+            ),
+            cornerRadius: settings.cornerRadius ?? cornerRadius,
+            isDark: isDark
+        )
+    }
+
     private func replacingFonts(font: Font?, monospaceFont: Font?) -> InterfaceTheme {
         InterfaceTheme(
             accent: accent,
@@ -294,8 +383,8 @@ public struct InterfaceTheme: Sendable {
             titleBar: titleBar,
             titleBarBottom: titleBarBottom,
             selectedItem: selectedItem,
-            menuHighlight: menuHighlight,
-            menuHighlightedText: menuHighlightedText,
+            menuHighlight: givenMenuHighlight,
+            menuHighlightedText: givenMenuHighlightedText,
             menuShadow: menuShadow,
             font: font,
             monospaceFont: monospaceFont,

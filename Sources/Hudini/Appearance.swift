@@ -1,15 +1,20 @@
 import Foundation
+import Raylib
 
 /// The images, styles, fonts, and scroll bar art a game's windows share, read from one appearance
 /// document that the game loads.
 ///
 /// An appearance is a Hudini feature, not part of the UIScript spec. It holds UIScript's own
 /// `<Image>` and `<Style>` elements, a `<ScrollBar>` naming the images a list's or text area's
-/// scroll bar draws with, and `<Font>` files, which `<Fonts>` makes the theme's fonts and a
-/// `<Style>` can name in its `font`:
+/// scroll bar draws with, `<Font>` files, which `<Fonts>` makes the theme's fonts and a `<Style>`
+/// can name in its `font`, and `<Theme>`s, which set the theme's colors, text sizes, and corners
+/// for any look, or only a light or a dark one:
 ///
 /// ```xml
 /// <Appearance version="1">
+///   <Theme accent="#3584E4" cornerRadius="10" bodySize="14"/>
+///   <Theme mode="light" panel="#FAFAFB" text="#333338"/>
+///   <Theme mode="dark" panel="#222226" text="#FFFFFF"/>
 ///   <Image name="scrollThumb" path="scroll/thumb.png"/>
 ///   <Image name="scrollUp" path="scroll/up.png" stateCount="4"/>
 ///   <ScrollBar thumb="scrollThumb" thumbCap="6" up="scrollUp"/>
@@ -25,6 +30,9 @@ import Foundation
 /// unknown element refuses the document, and an unknown attribute is skipped and listed in
 /// `ignoredAttributes`. See `docs/design/2026-11-25-appearance.md` and
 /// `docs/design/2026-11-25-fonts.md`.
+///
+/// A host applies the fonts and themes to its own theme with
+/// ``InterfaceTheme/withAppearance(_:mode:loadFont:)``.
 public struct Appearance: Sendable {
     /// The newest appearance version this reader understands. A newer one is refused.
     public static let supportedVersion = 1
@@ -49,6 +57,9 @@ public struct Appearance: Sendable {
 
     /// The fonts that replace the theme's, or `nil` to keep the theme's.
     public let themeFonts: ThemeFonts?
+
+    /// The document's `<Theme>`s: at most one for any look, one for light, and one for dark.
+    public let themes: [Theme]
 
     /// Names a style's `font` takes for the theme's fonts, which a `<Font>` can't use.
     static let reservedFontNames: Set<String> = ["interface", "monospace"]
@@ -124,6 +135,103 @@ public struct Appearance: Sendable {
         public let monospace: String?
     }
 
+    /// Settings an appearance's `<Theme>` gives an ``InterfaceTheme``. Anything a theme leaves out
+    /// keeps the host's value.
+    ///
+    /// Colors are hex only, `#RRGGBB` or `#RRGGBBAA`: unlike a style's, they can't name a role,
+    /// since the roles are what a theme sets.
+    public struct Theme: Sendable, Equatable {
+        /// The look a theme is for.
+        public enum Mode: String, Sendable, CaseIterable {
+            /// Dark text on light surfaces.
+            case light
+            /// Light text on dark surfaces.
+            case dark
+        }
+
+        /// An ``InterfaceTheme`` color a theme can set. Its raw value is the attribute's name, the
+        /// same as the property's.
+        public enum ColorName: String, Sendable, CaseIterable {
+            /// Sets ``InterfaceTheme/accent``.
+            case accent
+            /// Sets ``InterfaceTheme/inputBackground``.
+            case inputBackground
+            /// Sets ``InterfaceTheme/closeButton``.
+            case closeButton
+            /// Sets ``InterfaceTheme/closeMark``.
+            case closeMark
+            /// Sets ``InterfaceTheme/minimizeButton``.
+            case minimizeButton
+            /// Sets ``InterfaceTheme/minimizeMark``.
+            case minimizeMark
+            /// Sets ``InterfaceTheme/overlay``.
+            case overlay
+            /// Sets ``InterfaceTheme/error``.
+            case error
+            /// Sets ``InterfaceTheme/panel``.
+            case panel
+            /// Sets ``InterfaceTheme/border``.
+            case border
+            /// Sets ``InterfaceTheme/text``.
+            case text
+            /// Sets ``InterfaceTheme/secondaryText``.
+            case secondaryText
+            /// Sets ``InterfaceTheme/titleBar``.
+            case titleBar
+            /// Sets ``InterfaceTheme/titleBarBottom``.
+            case titleBarBottom
+            /// Sets ``InterfaceTheme/selectedItem``.
+            case selectedItem
+            /// Sets ``InterfaceTheme/menuHighlight``.
+            case menuHighlight
+            /// Sets ``InterfaceTheme/menuHighlightedText``.
+            case menuHighlightedText
+            /// Sets ``InterfaceTheme/menuShadow``.
+            case menuShadow
+        }
+
+        /// One of ``InterfaceTheme/TextSizes``, which a theme sets with its name and `Size`, such
+        /// as `bodySize`.
+        public enum SizeName: String, Sendable, CaseIterable {
+            /// Sets ``InterfaceTheme/TextSizes/title``, with `titleSize`.
+            case title
+            /// Sets ``InterfaceTheme/TextSizes/label``, with `labelSize`.
+            case label
+            /// Sets ``InterfaceTheme/TextSizes/body``, with `bodySize`.
+            case body
+            /// Sets ``InterfaceTheme/TextSizes/button``, with `buttonSize`.
+            case button
+            /// Sets ``InterfaceTheme/TextSizes/input``, with `inputSize`.
+            case input
+            /// Sets ``InterfaceTheme/TextSizes/tooltip``, with `tooltipSize`.
+            case tooltip
+            /// Sets ``InterfaceTheme/TextSizes/problem``, with `problemSize`.
+            case problem
+            /// Sets ``InterfaceTheme/TextSizes/largeTitle``, with `largeTitleSize`.
+            case largeTitle
+
+            /// The attribute that sets it, such as `bodySize`.
+            public var attribute: String {
+                rawValue + "Size"
+            }
+        }
+
+        /// The look the theme is for, or `nil` for any.
+        public let mode: Mode?
+
+        /// The colors it sets.
+        public let colors: [ColorName: Color]
+
+        /// The text sizes it sets, each positive.
+        public let textSizes: [SizeName: Int]
+
+        /// The corners' radius it sets, zero or more, or `nil` to keep the host's.
+        public let cornerRadius: Float?
+
+        /// The spacing between characters it sets, or `nil` to keep the host's.
+        public let fontSpacing: Float?
+    }
+
     /// Parses and validates an appearance document, which must be UTF-8.
     public init(data: Data) throws {
         let appearance = try UIScriptParser.parseAppearance(data)
@@ -143,6 +251,7 @@ public struct Appearance: Sendable {
         scrollBar: ScrollBar?,
         fonts: [String: UIScript.FontResource] = [:],
         themeFonts: ThemeFonts? = nil,
+        themes: [Theme] = [],
         ignoredAttributes: [UIScript.IgnoredAttribute]
     ) {
         self.version = version
@@ -151,6 +260,7 @@ public struct Appearance: Sendable {
         self.scrollBar = scrollBar
         self.fonts = fonts
         self.themeFonts = themeFonts
+        self.themes = themes
         self.ignoredAttributes = ignoredAttributes
     }
 

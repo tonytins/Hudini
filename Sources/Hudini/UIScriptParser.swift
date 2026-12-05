@@ -51,6 +51,7 @@ enum UIScriptParser {
         var scrollBar: Appearance.ScrollBar?
         var fonts: [String: UIScript.FontResource] = [:]
         var themeFonts: Appearance.ThemeFonts?
+        var themes: [Appearance.Theme] = []
         var ignoredAttributes = rootReader.unusedAttributes()
 
         for element in elements {
@@ -87,6 +88,12 @@ enum UIScriptParser {
                     throw UIScriptError.duplicateElement("ScrollBar", line: element.line)
                 }
                 scrollBar = try makeScrollBar(reader)
+            case "Theme":
+                let theme = try makeTheme(reader)
+                guard !themes.contains(where: { $0.mode == theme.mode }) else {
+                    throw UIScriptError.duplicateTheme(mode: theme.mode?.rawValue, line: element.line)
+                }
+                themes.append(theme)
             default:
                 throw UIScriptError.unexpectedAppearanceElement(element.name, line: element.line)
             }
@@ -99,7 +106,42 @@ enum UIScriptParser {
             scrollBar: scrollBar,
             fonts: fonts,
             themeFonts: themeFonts,
+            themes: themes,
             ignoredAttributes: ignoredAttributes
+        )
+    }
+
+    private static func makeTheme(_ reader: AttributeReader) throws -> Appearance.Theme {
+        var mode: Appearance.Theme.Mode?
+        if let value = reader.string("mode") {
+            guard let named = Appearance.Theme.Mode(rawValue: value) else {
+                throw reader.invalid("mode", value)
+            }
+            mode = named
+        }
+        var colors: [Appearance.Theme.ColorName: Color] = [:]
+        for name in Appearance.Theme.ColorName.allCases {
+            colors[name] = try reader.color(name.rawValue)
+        }
+        var textSizes: [Appearance.Theme.SizeName: Int] = [:]
+        for name in Appearance.Theme.SizeName.allCases {
+            if let size = try reader.integer(name.attribute) {
+                guard size > 0 else {
+                    throw reader.invalid(name.attribute, String(size))
+                }
+                textSizes[name] = size
+            }
+        }
+        let cornerRadius = try reader.number("cornerRadius")
+        if let cornerRadius, cornerRadius < 0 {
+            throw reader.invalid("cornerRadius", reader.string("cornerRadius") ?? "")
+        }
+        return Appearance.Theme(
+            mode: mode,
+            colors: colors,
+            textSizes: textSizes,
+            cornerRadius: cornerRadius,
+            fontSpacing: try reader.number("fontSpacing")
         )
     }
 

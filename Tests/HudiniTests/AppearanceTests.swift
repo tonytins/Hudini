@@ -195,7 +195,7 @@ func anAppearanceHoldsOnlyImagesStylesAndAScrollBar(body: String, element: Strin
     ].map { $0.errorDescription ?? "" }
 
     #expect(messages.allSatisfy { $0.hasPrefix("Appearance") })
-    #expect(messages[2].contains("'Image', 'Style', 'Font', 'Fonts', and 'ScrollBar'"))
+    #expect(messages[2].contains("'Image', 'Style', 'Font', 'Fonts', 'ScrollBar', and 'Theme'"))
 }
 
 @Test func errorsBothKindsOfDocumentReachDontSayUIScript() {

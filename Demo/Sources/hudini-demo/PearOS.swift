@@ -12,17 +12,36 @@
 // - Items from a window's menus reach its handler as presses, through the WindowManager's
 //   pressMenuItem(named:), so each window handles its menu items and buttons in one switch.
 // - The WindowManager's work area starts below the bar, so no window can slide under it.
+// - PearOS's look comes from an appearance document (pearos/appearance.xml), after Distro Tycoon
+//   2's: a shared <Theme>, then one for light and one for dark. PearOS > Dark Mode applies the
+//   other one and hands the new theme to the bar and every window.
 // - Two status items sit at the bar's right end: the inbox, read from a <StatusItem> document
 //   (pearos/inbox.uix), with a badge until its message is read, and the uptime, a title-only item
 //   PearOS updates each frame.
 //
 // Scenes for screenshots: pearos (the desktop), pearosmenu (Notes' menu open, Delete Note
-// disabled), pearoshelp (the merged Help menu), and pearoswindow (the Window menu, Lamp checked).
-// Each shows the inbox's badge.
+// disabled), pearoshelp (the merged Help menu), pearoswindow (the Window menu, Lamp checked), and
+// pearosdark (the desktop in dark mode, with PearOS's menu open). Each shows the inbox's badge.
 
 import Foundation
 import Hudini
 import Raylib
+
+/// Loads PearOS's appearance, its light and dark themes, from `Resources/pearos`.
+func loadPearAppearance() -> Appearance {
+    do {
+        guard let url = Bundle.module.url(forResource: "appearance", withExtension: "xml", subdirectory: "pearos") else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let appearance = try Appearance(contentsOf: url)
+        for ignored in appearance.ignoredAttributes {
+            log("pearos/appearance.xml line \(ignored.line): \(ignored.element) ignores '\(ignored.attribute)'")
+        }
+        return appearance
+    } catch {
+        fail("Unable to load pearos/appearance.xml: \(error.localizedDescription)")
+    }
+}
 
 /// Loads one of PearOS's documents from `Resources/pearos`.
 func loadPearScript(named name: String) -> UIScript {
@@ -187,7 +206,10 @@ enum DesktopEnding {
 final class PearOS {
     private static let barHeight: Float = 24
 
-    private let theme: InterfaceTheme
+    private let baseTheme: InterfaceTheme
+    private let appearance = loadPearAppearance()
+    private var theme: InterfaceTheme
+    private var isDarkMode = false
     private let windows = WindowManager()
     private let menuBar: MenuBar
     private let notes: NotesApp
@@ -235,7 +257,10 @@ final class PearOS {
         This item comes from Notes' own Help menu, which joins PearOS's.
         """
 
-    init(theme: InterfaceTheme) {
+    /// Creates the desktop in its light look, from `baseTheme`, which gives the fonts.
+    init(baseTheme: InterfaceTheme) {
+        self.baseTheme = baseTheme
+        let theme = baseTheme.withAppearance(appearance, mode: .light) { _ in nil }
         self.theme = theme
         menuBar = MenuBar(theme: theme)
         menuBar.emphasizesFirstMenu = true
@@ -260,7 +285,7 @@ final class PearOS {
     }
 
     /// Runs the desktop until the player leaves or the window closes. A `scene` sets up what a
-    /// screenshot shows: pearos, pearosmenu, pearoshelp, or pearoswindow.
+    /// screenshot shows: pearos, pearosmenu, pearoshelp, pearoswindow, or pearosdark.
     func run(scene: String?, screenshot: String?) -> DesktopEnding {
         SetWindowTitle("Hudini Demo - PearOS")
         setUp(scene: scene)
@@ -294,6 +319,11 @@ final class PearOS {
             windows.bringToFront(lamp.frame)
             refreshMenus()
             menuBar.open(menuNamed: "window")
+        case "pearosdark":
+            setDarkMode(true)
+            notes.choose(1)
+            refreshMenus()
+            menuBar.open(menuNamed: "system")
         default:
             notes.choose(1)
             refreshMenus()
@@ -329,6 +359,7 @@ final class PearOS {
         return [
             UIScript.Menu(name: "system", title: "PearOS", hotkey: "P", entries: [
                 .item(.init(name: "about", title: "About PearOS", hotkey: "A")),
+                .item(.init(name: "darkMode", title: "Dark Mode", hotkey: "D")),
                 .separator,
                 .item(.init(name: "leave", title: "Back to Demos", hotkey: "B", shortcut: UIScript.Shortcut("Ctrl+Q"))),
             ]),
@@ -359,6 +390,7 @@ final class PearOS {
         for light in LampApp.Light.allCases {
             menuBar.setChecked(lamp.light == light, named: light.rawValue)
         }
+        menuBar.setChecked(isDarkMode, named: "darkMode")
         menuBar.setDisabled(!notes.hasChosenNote, named: "deleteNote")
         menuBar.setDisabled(windows.frontWindow == nil || windows.hasModal, named: "minimize")
         menuBar.setDisabled(windows.hasModal, named: "window")
@@ -372,6 +404,8 @@ final class PearOS {
                     windows.close(aboutFrame)
                 }
             }
+        case "darkMode":
+            setDarkMode(!isDarkMode)
         case "leave":
             isLeaving = true
         case "minimize":
@@ -392,6 +426,17 @@ final class PearOS {
         default:
             // Not one of PearOS's own, so it's from the front window's menus.
             windows.pressMenuItem(named: name)
+        }
+    }
+
+    // Applies the appearance's light or dark theme, and hands it to the bar and every window, each
+    // of which passes it on to its view.
+    private func setDarkMode(_ isDark: Bool) {
+        isDarkMode = isDark
+        theme = baseTheme.withAppearance(appearance, mode: isDark ? .dark : .light) { _ in nil }
+        menuBar.theme = theme
+        for frame in allFrames + [aboutFrame] {
+            frame.theme = theme
         }
     }
 
@@ -424,14 +469,11 @@ final class PearOS {
 
     private func draw() {
         BeginDrawing()
-        DrawRectangleGradientV(
-            0, 0, GetScreenWidth(), GetScreenHeight(),
-            Color(r: 70, g: 110, b: 90, a: 255), Color(r: 30, g: 50, b: 60, a: 255)
-        )
+        drawSky()
         drawDesktopNote()
         windows.draw()
-        // The bar draws over the windows, so its open menu does too.
-        theme.fillRectangle(barBounds, theme.titleBar)
+        // The bar draws over the windows, so its open menu does too. It fades as title bars do.
+        DrawRectangleGradientV(0, 0, GetScreenWidth(), Int(Self.barHeight), theme.titleBar, theme.titleBarBottom ?? theme.titleBar)
         DrawRectangle(0, Int(Self.barHeight) - 1, GetScreenWidth(), 1, theme.border)
         menuBar.draw(in: barBounds)
         windows.drawTooltip()
@@ -444,9 +486,21 @@ final class PearOS {
         menuBar.statusItems[1].title = String(format: "Up %d:%02d", seconds / 60, seconds % 60)
     }
 
+    // The sky behind the windows takes the accent's hue, as Distro Tycoon 2's does: deep blue
+    // to pale at the horizon in light mode, and night to dusk in dark.
+    private func drawSky() {
+        let hsv = ColorToHSV(theme.accent)
+        func tint(_ share: Float, _ value: Float) -> Color {
+            ColorFromHSV(hsv.x, hsv.y * share, value)
+        }
+        let (top, bottom) = isDarkMode ? (tint(0.85, 0.18), tint(0.45, 0.4)) : (tint(0.893, 0.549), tint(0.297, 0.949))
+        DrawRectangleGradientV(0, 0, GetScreenWidth(), GetScreenHeight(), top, bottom)
+    }
+
     private func drawDesktopNote() {
         let text = "PearOS: the menu bar follows the window in front."
         let size = theme.textSizes.tooltip
-        theme.drawText(text, x: 16, y: Int(screen.y) - size - 12, size: size, color: Color(r: 220, g: 235, b: 225, a: 200))
+        let color = isDarkMode ? Color(r: 220, g: 225, b: 235, a: 200) : Color(r: 40, g: 50, b: 70, a: 200)
+        theme.drawText(text, x: 16, y: Int(screen.y) - size - 12, size: size, color: color)
     }
 }

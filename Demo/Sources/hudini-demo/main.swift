@@ -26,7 +26,7 @@
 // - The Sims demo: live, stats, options, stand, standwindow, movelot, and accent, which shows the
 //   options panel after its Accent Color button is pressed.
 // - The city demo: city, citybudget, cityconfirm, and cityordinances. See CityDemo.swift.
-// - PearOS: pearos, pearosmenu, pearoshelp, and pearoswindow. See PearOS.swift.
+// - PearOS: pearos, pearosmenu, pearoshelp, pearoswindow, and pearosdark. See PearOS.swift.
 // - Opal 3.1: opal, opalmenu, and opalstep. See Opal.swift.
 // --pointer holds the pointer in place, and a screenshot then waits long enough to show a tooltip.
 // --font draws the interface in a font file, such as a .ttf. The demo's own lot art keeps raylib's
@@ -416,7 +416,7 @@ while let argument = arguments.popFirst() {
 }
 let simsScenes = ["live", "stats", "options", "stand", "standwindow", "movelot", "accent"]
 let cityScenes = ["city", "citybudget", "cityconfirm", "cityordinances"]
-let pearScenes = ["pearos", "pearosmenu", "pearoshelp", "pearoswindow"]
+let pearScenes = ["pearos", "pearosmenu", "pearoshelp", "pearoswindow", "pearosdark"]
 let opalScenes = ["opal", "opalmenu", "opalstep"]
 if let sceneArgument {
     let sceneDemo: DemoChoice?
@@ -533,11 +533,14 @@ while let current = demo, current != .sims {
     let backToMenu = switch current {
     case .city:
         CityDemo(theme: theme).run(scene: demoScene, screenshot: screenshot) == .menu
+    // The desktops take their looks from their appearance documents, over a theme that gives only
+    // the fonts, so the other demos' accent and --glossy don't reach them.
     case .pearos:
-        PearOS(theme: theme).run(scene: demoScene, screenshot: screenshot) == .menu
+        PearOS(baseTheme: InterfaceTheme(font: font, monospaceFont: monospaceFont))
+            .run(scene: demoScene, screenshot: screenshot) == .menu
     case .opal, .sims:
-        // Opal keeps its own look, whatever accent or --glossy the others take.
-        Opal(theme: makeOpalTheme()).run(scene: demoScene, screenshot: screenshot) == .menu
+        Opal(theme: makeOpalTheme(baseTheme: InterfaceTheme(font: font, monospaceFont: monospaceFont)))
+            .run(scene: demoScene, screenshot: screenshot) == .menu
     }
     demoScene = nil
     demo = backToMenu ? showMenu(theme: theme, screenshot: nil) : nil

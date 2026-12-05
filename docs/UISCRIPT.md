@@ -512,6 +512,59 @@ let view = UIView(script: chat, theme: theme, loadImage: textures.load, loadFont
   styled control in its font. A font it couldn't load is listed in `missingFonts`,
   and that text draws in the theme's font.
 
+### Themes
+
+An appearance can hold the theme's colors, text sizes, and corners too, so a game's
+look lives in one document rather than in Swift. A `<Theme>` with no `mode` sets what
+every look shares, and one with `mode="light"` or `mode="dark"` sets that look's own:
+
+```xml
+<Appearance version="1">
+  <Theme accent="#3584E4" menuHighlight="#3584E4" menuHighlightedText="#FFFFFF"
+         bodySize="14" cornerRadius="10"/>
+  <Theme mode="light" panel="#FAFAFB" text="#333338" titleBar="#FCFCFD" titleBarBottom="#E3E3E5"/>
+  <Theme mode="dark" panel="#222226" text="#FFFFFF" titleBar="#404044" titleBarBottom="#343438"/>
+</Appearance>
+```
+
+```swift
+let theme = InterfaceTheme(font: font).withAppearance(appearance, mode: isDarkMode ? .dark : .light,
+                                                      loadFont: fonts.load)
+```
+
+- **Every attribute is optional,** and one a theme leaves out keeps the host theme's
+  value. The colors are `accent`, `inputBackground`, `closeButton`, `closeMark`,
+  `minimizeButton`, `minimizeMark`, `overlay`, `error`, `panel`, `border`, `text`,
+  `secondaryText`, `titleBar`, `titleBarBottom`, `selectedItem`, `menuHighlight`,
+  `menuHighlightedText`, and `menuShadow`, each named after the `InterfaceTheme`
+  property it sets.
+- **Colors are hex only,** `#RRGGBB` or `#RRGGBBAA`. A theme sets the roles, so it
+  can't name one.
+- The text sizes are `titleSize`, `labelSize`, `bodySize`, `buttonSize`, `inputSize`,
+  `tooltipSize`, `problemSize`, and `largeTitleSize`, whole numbers above 0.
+  `cornerRadius` is 0 or more, and `fontSpacing` is any number.
+- At most one `<Theme>` per mode, and one without. A second is refused with
+  `duplicateTheme`, and a `mode` other than `light` or `dark` as an invalid attribute.
+- `withAppearance(_:mode:loadFont:)` applies the theme without a mode, then the
+  mode's, then the `<Fonts>`, as `withFonts(from:loadFont:)` would. With a mode, the
+  result's `isDark` follows it. With `mode: nil`, only the shared theme applies, and
+  the result is dark when the `panel` it sets is.
+- Menu colors a theme leaves out keep following `selectedItem` and `accent`, as they
+  do in Swift.
+- **A theme can set a color but not remove one.** `titleBarBottom` and `menuShadow`
+  are optional in `InterfaceTheme`, and a host theme that has them keeps them. Start
+  from a theme without them, such as `InterfaceTheme(font:)`, when the appearance
+  should decide.
+- Only appearances hold `<Theme>`. An older Hudini refuses an appearance with one,
+  naming the element.
+
+Depot's two built-in looks, `.depot` and `.depotLight`, can be written this way:
+`anAppearanceCanReplaceDepotsBuiltInThemes` in the tests applies that appearance to
+`.standard` and matches both. The demo's PearOS reads its light and dark looks from
+[`pearos/appearance.xml`](../Demo/Sources/hudini-demo/Resources/pearos/appearance.xml),
+and Opal 3.1 its one look from
+[`opal/appearance.xml`](../Demo/Sources/hudini-demo/Resources/opal/appearance.xml).
+
 ## Errors
 
 `UIScript(data:)` and `UIScript(contentsOf:)` throw `UIScriptError`, whose
@@ -632,6 +685,11 @@ The spec's change log is in
 [VentureOS's spec](https://github.com/tonytins/VentureOS/blob/main/docs/uiscript/README.md#change-log),
 including the changes made while Hudini kept it. Changes to Hudini's reader:
 
+- **2026-12-04:** Themes in appearances. An appearance reads `<Theme>`, with an
+  optional `mode` of `light` or `dark`, into `Appearance.themes`: hex colors, text
+  sizes, `cornerRadius`, and `fontSpacing`. `InterfaceTheme.withAppearance(_:mode:loadFont:)`
+  applies them with the appearance's fonts. A second theme for the same mode is
+  refused with `duplicateTheme`.
 - **2026-12-04:** Status items that are buttons: a `<StatusItem>` root reads into
   `UIScript.statusItem`, and `MenuBar.statusItems` shows them at the bar's right end.
   One holding anything is refused (`unsupportedStatusItem`), where every status item
