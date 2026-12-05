@@ -419,9 +419,13 @@ public struct UIScript: Sendable {
         }
     }
 
-    // Hotkeys are unique among the bar's menus and within each menu, and shortcuts across the
-    // document, all ignoring case.
+    // Titles from strings name ones the document has. Hotkeys are unique among the bar's menus
+    // and within each menu, and shortcuts across the document, all ignoring case.
     private func validateMenus() throws {
+        let titled = menus.map { ($0.name, $0.titleString) } + menus.flatMap(\.items).map { ($0.name, $0.titleString) }
+        for case let (owner, string?) in titled {
+            try validateReference(string, in: resources.strings, owner: owner, property: "string")
+        }
         func checkHotkeys(_ hotkeys: [Character?], in place: String) throws {
             var seen: Set<String> = []
             for hotkey in hotkeys.compactMap({ $0 }) where !seen.insert(hotkey.lowercased()).inserted {

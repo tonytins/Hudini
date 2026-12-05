@@ -369,7 +369,7 @@ enum UIScriptParser {
             titleField: titleField,
             tabs: tabs,
             sidebar: sidebar,
-            menus: menus.map(\.menu),
+            menus: withStringTitles(menus.map(\.menu), from: strings),
             ignoredAttributes: ignoredAttributes
         )
     }
@@ -408,13 +408,10 @@ enum UIScriptParser {
                 throw UIScriptError.invalidChild(child.name, parent: "Menu", line: child.line)
             }
         }
-        return UIScript.Menu(
-            name: name,
-            title: try reader.requiredString("title"),
-            hotkey: try menuHotkey(reader),
-            role: role,
-            entries: entries
-        )
+        let (title, titleString) = try menuTitle(reader)
+        var menu = UIScript.Menu(name: name, title: title, hotkey: try menuHotkey(reader), role: role, entries: entries)
+        menu.titleString = titleString
+        return menu
     }
 
     /// Reads an item or a separator, without its `menu`, which only a flat one has.
@@ -432,12 +429,48 @@ enum UIScriptParser {
             }
             shortcut = parsed
         }
-        return .item(UIScript.MenuItem(
-            name: try reader.requiredString("name"),
-            title: try reader.requiredString("title"),
-            hotkey: try menuHotkey(reader),
-            shortcut: shortcut
-        ))
+        let name = try reader.requiredString("name")
+        let (title, titleString) = try menuTitle(reader)
+        var item = UIScript.MenuItem(name: name, title: title, hotkey: try menuHotkey(reader), shortcut: shortcut)
+        item.titleString = titleString
+        return .item(item)
+    }
+
+    // A literal `title`, or a `string` naming a `<String>`, whose title stays empty until the
+    // document's strings are known. A menu or item needs one or the other.
+    private static func menuTitle(_ reader: AttributeReader) throws -> (title: String, string: String?) {
+        switch try reader.text(literal: "title", reference: "string") {
+        case let .literal(title)?:
+            (title, nil)
+        case let .string(name)?:
+            ("", name)
+        case nil:
+            throw reader.missing("title")
+        }
+    }
+
+    // Gives each menu and item that takes its title from a string its table and index as a title,
+    // as a view shows a string it can't resolve. An unknown string stays empty for the document's
+    // checks to refuse.
+    private static func withStringTitles(
+        _ menus: [UIScript.Menu],
+        from strings: [String: UIScript.StringResource]
+    ) -> [UIScript.Menu] {
+        func placeholder(_ name: String?) -> String? {
+            name.flatMap { strings[$0] }.map { "\($0.table)#\($0.index)" }
+        }
+        return menus.map { menu in
+            var menu = menu
+            menu.title = placeholder(menu.titleString) ?? menu.title
+            menu.entries = menu.entries.map { entry in
+                guard case var .item(item) = entry else {
+                    return entry
+                }
+                item.title = placeholder(item.titleString) ?? item.title
+                return .item(item)
+            }
+            return menu
+        }
     }
 
     // One letter or digit.

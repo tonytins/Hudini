@@ -7,7 +7,7 @@ import Raylib
 /// document with a region for the titles, or art of the game's own, and keeps the room it takes
 /// out of a ``WindowManager``'s `workArea`.
 ///
-/// Menus come from the host, a document, or both, merged with ``UIScript/Menu/merging(_:into:)``:
+/// Menus come from the host, a document, or both, merged with ``UIScript/Menu/merging(_:into:at:)``:
 ///
 /// ```swift
 /// menuBar.menus = UIScript.Menu.merging(windows.frontWindow?.view?.menus ?? [], into: appMenus)

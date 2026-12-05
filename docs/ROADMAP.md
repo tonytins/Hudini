@@ -284,7 +284,7 @@ treat the global bar as its application's menu.
 
 - [x] Let hosts drive and measure the bar in tests, find where an open menu sits, and
   let drop-downs reach past a bar narrower than they are.
-- [ ] Read menu and item titles from string tables, keep hotkeys unique, and choose
+- [x] Read menu and item titles from string tables, keep hotkeys unique, and choose
   where merged menus go.
 - [ ] Show a document's menus in its window's own menu bar when the host asks.
 - [ ] Read `<StatusItem>` buttons into the bar, and let hosts style the drop-down,

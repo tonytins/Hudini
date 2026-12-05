@@ -1,9 +1,11 @@
 // PearOS: a pretend desktop with a global menu bar, for trying Hudini's MenuBar.
 //
-// - The bar along the top is a MenuBar. PearOS's own menus come first: the PearOS menu, in bold,
-//   a Window menu it builds from the open windows, checking the one in front, and Help. The front
-//   window's menus follow, from its document (pearos/notes.uix and pearos/lamp.uix), and change as
-//   another window comes to the front.
+// - The bar along the top is a MenuBar. PearOS's own menus are the PearOS menu, in bold, a Window
+//   menu it builds from the open windows, checking the one in front, and Help. The front window's
+//   menus go between the PearOS and Window menus, from its document (pearos/notes.uix and
+//   pearos/lamp.uix), and change as another window comes to the front.
+// - Notes' menu titles come from a string table (uitext/_7_pearos.cst), and PearOS settles every
+//   menu's hotkeys, so a title without one, or a translated one, still has a letter to underline.
 // - Notes' Help menu has role="help", so it merges into PearOS's Help, its item first. Its Delete
 //   Note item is disabled while no note is chosen. Lamp's menu is written in the flat form, and
 //   checks the light that's on.
@@ -42,7 +44,7 @@ final class NotesApp {
     var showTips: () -> Void = {}
 
     init(theme: InterfaceTheme) {
-        view = UIView(script: loadPearScript(named: "notes"), theme: theme)
+        view = UIView(script: loadPearScript(named: "notes"), theme: theme, resolveString: demoString)
         view.list(named: "notes")?.items = ["Buy pears", "Water the lamp", "Try every menu"]
         frame = WindowFrame(view: view, title: "Notes")
         frame.showsMinimizeButton = true
@@ -316,11 +318,14 @@ final class PearOS {
         ]
     }
 
-    // Puts the front window's menus after PearOS's, and marks what's checked and disabled. The
-    // menus are only replaced when they change, since replacing them closes an open one.
+    // Puts the front window's menus before PearOS's Window menu, settles the hotkeys, and marks
+    // what's checked and disabled. The menus are only replaced when they change, since replacing
+    // them closes an open one.
     private func refreshMenus() {
         let documentMenus = windows.frontWindow?.view?.menus ?? []
-        let menus = UIScript.Menu.merging(documentMenus, into: desktopMenus)
+        let menus = UIScript.Menu.withUniqueHotkeys(
+            UIScript.Menu.merging(documentMenus, into: desktopMenus, at: .before(menuNamed: "window"))
+        )
         if menus != menuBar.menus {
             menuBar.menus = menus
         }

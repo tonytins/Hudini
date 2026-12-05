@@ -24,10 +24,11 @@ private func demoResource(_ name: String) -> URL {
         try UIScript(contentsOf: demoResource("optionspanel.uix")),
         try UIScript(contentsOf: demoResource("movelot.uix")),
         try UIScript(uisContentsOf: demoResource("lemonadestand.uis")),
-        try UIScript(uisContentsOf: demoResource("debugbar.uis"))
+        try UIScript(uisContentsOf: demoResource("debugbar.uis")),
+        try UIScript(contentsOf: demoResource("pearos/notes.uix"))
     ]
 
-    #expect(tableIDs.count == 6)
+    #expect(tableIDs.count == 7)
     for id in tableIDs {
         #expect(try text.table(for: id)?.problems == [])
     }

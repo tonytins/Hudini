@@ -343,6 +343,18 @@ public final class UIView {
             labels[titleField.name] = ""
         }
         self.labels = labels
+        menus = script.menus.map { menu in
+            var menu = menu
+            menu.title = menu.titleString.flatMap { resolved(.string($0)) } ?? menu.title
+            menu.entries = menu.entries.map { entry in
+                guard case var .item(item) = entry else {
+                    return entry
+                }
+                item.title = item.titleString.flatMap { resolved(.string($0)) } ?? item.title
+                return .item(item)
+            }
+            return menu
+        }
         self.lists = lists
         self.grids = grids
         self.textFields = textFields
@@ -517,11 +529,13 @@ public final class UIView {
         boundsOverrides[name] = bounds
     }
 
-    /// The menus the view's document puts in a global menu bar. A view doesn't draw them: a host
-    /// shows them in a ``MenuBar`` while the view's window is in front.
-    public var menus: [UIScript.Menu] {
-        script.menus
-    }
+    /// The menus the view's document puts in a global menu bar, with titles from string tables
+    /// resolved. A view doesn't draw them: a host shows them in a ``MenuBar`` while the view's
+    /// window is in front.
+    ///
+    /// A title whose string the view couldn't resolve shows its table and index, and the string
+    /// is listed in ``missingStrings``, as for a control's text.
+    public let menus: [UIScript.Menu]
 
     /// Returns the list with this name, or `nil` when no list has it.
     ///

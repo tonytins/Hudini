@@ -178,6 +178,28 @@ nonisolated private let hostMenus = [
     #expect(UIScript.Menu.merging([notes], into: hostMenus).map(\.name) == ["system", "hostEdit", "notes"])
 }
 
+@Test func aDocumentsMenusGoBeforeOrAfterAHostMenu() {
+    let notes = UIScript.Menu(name: "notes", title: "Notes")
+    let tools = UIScript.Menu(name: "tools", title: "Tools")
+    let edit = UIScript.Menu(name: "noteEdit", title: "Edit", entries: [item("bold")])
+
+    #expect(UIScript.Menu.merging([notes, edit, tools], into: hostMenus, at: .before(menuNamed: "hostEdit")).map(\.name)
+        == ["system", "notes", "tools", "hostEdit"])
+    #expect(UIScript.Menu.merging([notes, tools], into: hostMenus, at: .after(menuNamed: "system")).map(\.name)
+        == ["system", "notes", "tools", "hostEdit"])
+    #expect(UIScript.Menu.merging([notes], into: hostMenus, at: .after(menuNamed: "hostEdit")).map(\.name)
+        == ["system", "hostEdit", "notes"])
+}
+
+@Test func aPositionNamingNoHostMenuPutsTheMenusLast() {
+    let notes = UIScript.Menu(name: "notes", title: "Notes")
+
+    #expect(UIScript.Menu.merging([notes], into: hostMenus, at: .before(menuNamed: "window"))
+        == UIScript.Menu.merging([notes], into: hostMenus))
+    #expect(UIScript.Menu.merging([notes], into: hostMenus, at: .end)
+        == UIScript.Menu.merging([notes], into: hostMenus))
+}
+
 @Test func aMenuWithARoleJoinsTheHostsItemsFirst() {
     let edit = UIScript.Menu(name: "noteEdit", title: "Edit Note", role: .edit, entries: [item("bold"), item("selectWord", shortcut: "Ctrl+A")])
     let merged = UIScript.Menu.merging([edit], into: hostMenus)
@@ -198,6 +220,133 @@ nonisolated private let hostMenus = [
     let help = UIScript.Menu(name: "noteHelp", title: "Help", role: .help, entries: [item("guide")])
 
     #expect(UIScript.Menu.merging([help], into: hostMenus).last == help)
+}
+
+// MARK: Titles from strings
+
+nonisolated private let stringMenu = """
+    <String name='fileTitle' table='UIText:12' index='1'/>
+    <String name='releaseTitle' table='UIText:12' index='2'/>
+    <Menu name='file' string='fileTitle' hotkey='F'>
+      <MenuItem name='release' string='releaseTitle' shortcut='Ctrl+R'/>
+      <MenuItem name='quit' title='Quit'/>
+    </Menu>
+    """
+
+@Test func aTitleFromAStringShowsItsTableAndIndexUntilAViewResolvesIt() throws {
+    let loaded = try script(stringMenu)
+    let menu = try #require(loaded.menus.first)
+
+    #expect(menu.title == "UIText:12#1")
+    #expect(menu.titleString == "fileTitle")
+    #expect(menu.items.map(\.title) == ["UIText:12#2", "Quit"])
+    #expect(menu.items.map(\.titleString) == ["releaseTitle", nil])
+    #expect(loaded.ignoredAttributes.isEmpty)
+}
+
+@Test func aViewResolvesMenuTitlesAndListsTheOnesItCant() throws {
+    let view = UIView(script: try script(stringMenu)) { resource in
+        resource.index == 1 ? "Distro" : nil
+    }
+
+    #expect(view.menus.first?.title == "Distro")
+    #expect(view.menus.first?.items.map(\.title) == ["UIText:12#2", "Quit"])
+    #expect(view.missingStrings == ["releaseTitle"])
+}
+
+@Test func aFlatItemTakesItsTitleFromAStringToo() throws {
+    let loaded = try script("""
+        <String name='warm' table='UIText:3' index='7'/>
+        <Menu name='lamp' title='Lamp'/>
+        <MenuItem menu='lamp' name='warmLight' string='warm'/>
+        """)
+
+    #expect(loaded.menus.first?.items.first?.title == "UIText:3#7")
+}
+
+@Test func aMenuOrItemNeedsATitleOrAStringButNotBoth() {
+    #expect(throws: UIScriptError.conflictingAttributes(element: "Menu", first: "title", second: "string", line: 1)) {
+        try script("<String name='s' table='t' index='1'/><Menu name='m' title='M' string='s'/>")
+    }
+    #expect(throws: UIScriptError.conflictingAttributes(element: "MenuItem", first: "title", second: "string", line: 1)) {
+        try script("<String name='s' table='t' index='1'/><Menu name='m' title='M'><MenuItem name='i' title='I' string='s'/></Menu>")
+    }
+    #expect(throws: UIScriptError.missingAttribute(element: "Menu", attribute: "title", line: 1)) {
+        try script("<Menu name='m'/>")
+    }
+    #expect(throws: UIScriptError.missingAttribute(element: "MenuItem", attribute: "title", line: 1)) {
+        try script("<Menu name='m' title='M'><MenuItem name='i'/></Menu>")
+    }
+}
+
+@Test func aTitleNamingAnUnknownStringIsRefused() {
+    #expect(throws: UIScriptError.unknownReference(owner: "m", property: "string", reference: "missing")) {
+        try script("<Menu name='m' string='missing'/>")
+    }
+    #expect(throws: UIScriptError.unknownReference(owner: "i", property: "string", reference: "missing")) {
+        try script("<Menu name='m' title='M'><MenuItem name='i' string='missing'/></Menu>")
+    }
+}
+
+// MARK: Unique hotkeys
+
+private func hotkeys(_ menus: [UIScript.Menu]) -> [String] {
+    menus.map { menu in
+        String(menu.hotkey ?? "-") + ":" + String(menu.items.map { $0.hotkey ?? "-" })
+    }
+}
+
+@Test func menusThatShareAHotkeyMoveToTheNextFreeLetter() {
+    let menus = [
+        UIScript.Menu(name: "file", title: "File", hotkey: "F"),
+        UIScript.Menu(name: "format", title: "Format", hotkey: "F"),
+        UIScript.Menu(name: "favorites", title: "Fav"),
+    ]
+
+    // Format moves to its second letter, and Fav, with no hotkey, takes its first free one.
+    #expect(hotkeys(UIScript.Menu.withUniqueHotkeys(menus)) == ["F:", "o:", "a:"])
+}
+
+@Test func itemsAreSettledWithinTheirMenuAndSeparatorsStay() {
+    let menu = UIScript.Menu(name: "file", title: "File", entries: [
+        .item(.init(name: "save", title: "Save", hotkey: "S")),
+        .separator,
+        .item(.init(name: "saveAs", title: "Save As", hotkey: "s")),
+        .item(.init(name: "file", title: "F")),
+    ])
+    let settled = UIScript.Menu.withUniqueHotkeys([menu])[0]
+
+    // Matching ignores case, so Save As's "s" is taken. "F" is free among the items, though the
+    // menu itself uses it.
+    #expect(settled.items.map(\.hotkey) == ["S", "a", "F"])
+    #expect(settled.entries[1] == .separator)
+}
+
+@Test func menusSettlingLastGiveWayToTheOthers() {
+    let menus = [
+        UIScript.Menu(name: "system", title: "Hannah OS", hotkey: "H"),
+        UIScript.Menu(name: "help", title: "Help", hotkey: "H"),
+    ]
+
+    #expect(hotkeys(UIScript.Menu.withUniqueHotkeys(menus, settlingLast: ["system"])) == ["a:", "H:"])
+    #expect(hotkeys(UIScript.Menu.withUniqueHotkeys(menus)) == ["H:", "e:"])
+}
+
+@Test func aTitleWithNoFreeLetterGoesWithoutAHotkey() {
+    let menus = [
+        UIScript.Menu(name: "a", title: "Ab"),
+        UIScript.Menu(name: "b", title: "Ba"),
+        UIScript.Menu(name: "c", title: "AB!"),
+    ]
+
+    #expect(UIScript.Menu.withUniqueHotkeys(menus).map(\.hotkey) == ["A", "B", nil])
+}
+
+@Test func onlyLettersAndDigitsTheBarCanReadBecomeHotkeys() {
+    // The bar reads A to Z and 0 to 9, so "ß" and "É" are passed over, and "2" is taken.
+    let menus = [UIScript.Menu(name: "a", title: "ßÉ2x"), UIScript.Menu(name: "b", title: "É")]
+
+    #expect(UIScript.Menu.withUniqueHotkeys(menus).map(\.hotkey) == ["2", nil])
 }
 
 // MARK: The bar

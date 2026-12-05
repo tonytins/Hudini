@@ -234,10 +234,21 @@ A document's menus, in `menus`, go in a global menu bar while its window is in f
 as a desktop shows the focused app's menus. The view doesn't draw them, and neither
 does its `WindowFrame`: a `MenuBar` does, along the top of the screen, and the host
 puts its own menus first, such as an app or system menu.
-`UIScript.Menu.merging(_:into:)` joins the front window's menus, from its view's
+`UIScript.Menu.merging(_:into:at:)` joins the front window's menus, from its view's
 `menus`, to the host's, following the spec's rules for roles: a document menu with a
 `role`, or titled exactly `File`, `Edit`, `View`, or `Help`, adds its items to the
-top of the host's menu with that role.
+top of the host's menu with that role. The document's other menus go after the
+host's, or, with `at: .before(menuNamed:)` or `.after(menuNamed:)`, beside one of
+them, such as between a system menu and a Window menu.
+
+A menu or item takes its title from `title`, or from `string`, which names a
+`<String>`, as a control's `text` or `string` does. `UIView.menus` has the strings
+resolved through the view's `resolveString`; one it can't resolve shows its table
+and index and is listed in `missingStrings`. A document's own hotkeys must be
+unique, but menus a host builds or merges aren't checked, and a translated title
+may not contain the letter its hotkey names. `UIScript.Menu.withUniqueHotkeys(_:settlingLast:)`
+settles both: each menu and item keeps its hotkey if it's free, and otherwise takes
+the first free letter or digit of its title.
 
 ```swift
 let menuBar = MenuBar(menus: appMenus, theme: theme)
@@ -268,8 +279,16 @@ work the menus, and an item's `shortcut` picks it whether a menu is open or not.
 `setDisabled(_:named:)` and `setChecked(_:named:)` disable and check menus and items
 by name, and `open(menuNamed:)` opens one, as a key of the host's own might. The
 bar checks each key it uses with `IsKeyPressed`, so it leaves raylib's queue of
-pressed keys to the host. Call `SetExitKey(.null)` after `InitWindow`, so Escape
-closes a menu rather than the game.
+pressed keys to the host, but a key pressed and released within one frame, as
+automation such as `xdotool` can do, isn't seen; hold it for a frame or two. Call
+`SetExitKey(.null)` after `InitWindow`, so Escape closes a menu rather than the game.
+
+A host can test its menu handling without a window: set the bar's `measure`, such as
+to `{ $0.count * 8 }`, and pass `MenuBar.Input` values to `update(_:in:)`.
+`dropDownBounds(of:in:)` and `entryBounds(_:of:in:)` say where an open menu and its
+rows sit, so a test can press them, and a host can draw around an open menu, such as
+a shadow. `dropDownArea` keeps drop-downs inside an area, such as the screen, rather
+than the bar's width.
 
 Hudini reads menus without submenus: a `<Menu>` inside another refuses the document
 with `unsupportedSubmenu`. A `role` it doesn't know is ignored and listed, as the
@@ -564,6 +583,13 @@ with a plain track and thumb.
 The spec's change log is in
 [VentureOS's spec](https://github.com/tonytins/VentureOS/blob/main/docs/uiscript/README.md#change-log),
 including the changes made while Hudini kept it. Changes to Hudini's reader:
+
+- **2026-12-04:** `string` on `<Menu>` and `<MenuItem>`, in place of `title`, names a
+  `<String>` for the title, which `UIView.menus` resolves. `UIScript.Menu.merging(_:into:at:)`
+  places a document's own menus before or after a host menu, and
+  `UIScript.Menu.withUniqueHotkeys(_:settlingLast:)` settles hotkeys for menus a host
+  builds. `MenuBar`'s input, `measure`, and drop-down bounds are public, and
+  `dropDownArea` lets a drop-down reach past a bar narrower than it.
 
 - **2026-12-04:** Menus. `UIScript` reads `<Menu>`, `<MenuItem>`, and
   `<MenuSeparator>`, nested or flat, into `menus`, without submenus, which are
