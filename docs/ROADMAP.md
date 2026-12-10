@@ -239,7 +239,7 @@ the same controls. Grids join them: VentureOS's `<Grid>` chooses one of a set of
 pictures, colors, or tiles, as a palette or a picker does.
 
 - [x] Add `<Tab>`, which a toolbar item switches, to VentureOS's
-  [UIScript spec](https://github.com/tonytins/VentureOS/blob/main/docs/uiscript/README.md#tabs),
+  [UIScript spec](SPEC.md#tabs),
   and read it, with `<Sidebar>` and `<Pane>`. A view shows the first of each.
 - [x] Switch tabs when their toolbar items are pressed.
 - [x] Draw a sidebar of panes beside a window's content, and switch panes from its
@@ -247,7 +247,7 @@ pictures, colors, or tiles, as a palette or a picker does.
 - [x] Show it in the CityLimits demo: the city panel's City, Ordinances, and
   Neighbours tabs.
 - [x] Read VentureOS's
-  [`<Grid>` and `<Item>`](https://github.com/tonytins/VentureOS/blob/main/docs/uiscript/README.md#grid),
+  [`<Grid>` and `<Item>`](SPEC.md#grid),
   and draw grids of pictures, colors, and plain tiles that wrap, scroll, and choose
   one, reporting the chosen item's name. Since 2026-12-10, a grid holds controls
   in place of items, and lays them out without scrolling or choosing.
@@ -268,7 +268,7 @@ as the only game that does. Stacks of controls are left for later.
   between the panels, as VentureOS's do.
 - [x] Show it in the CityLimits demo: windows stay above the status bar.
 - [x] Draw a global menu bar from Swift, and read VentureOS's
-  [`<Menu>`](https://github.com/tonytins/VentureOS/blob/main/docs/uiscript/README.md#menus)
+  [`<Menu>`](SPEC.md#menus)
   into it, merging the focused window's menus. Submenus and status items wait for a
   game that needs them.
 - [x] Show it in a third demo, PearOS: a pretend desktop whose bar follows the window
@@ -302,4 +302,7 @@ treat the global bar as its application's menu.
 Pinned, not scheduled. Each waits for a game that needs it.
 
 - **Stacks.** `HStack` and `VStack` containers that lay out controls in a row or a
-  column, which the UIScript spec doesn't have yet.
+  column, which the UIScript spec doesn't have yet. Each would conform to
+  `Container`, as grids do.
+- **Submenus.** The [spec](SPEC.md#menus) has them, a `<Menu>` inside another, and
+  Hudini refuses them until `MenuBar` shows them.

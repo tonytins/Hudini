@@ -497,7 +497,7 @@ private func scrollDocument(_ scroller: String) -> String {
 }
 
 // Lists and text areas scroll by themselves now, so a control that scrolled one by hand is
-// refused rather than left in place doing nothing, as VentureOS does.
+// refused rather than left in place doing nothing, as the spec says.
 @Test(arguments: [
     "<Slider name='scroller' \(tenByTen) scrolls='history'/>",
     "<Button name='scroller' \(tenByTen) scrolls='history' direction='up'/>",

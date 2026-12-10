@@ -30,7 +30,7 @@ form layout.
 - A 2D camera with pointer-centered zoom and coordinate conversion
 - Declarative, vertically stacked form layout
 - Per-interface themes with colors, a font, text sizes, rounded corners, and glossy title bars
-- A reader for [UIScript](docs/UISCRIPT.md), a draft XML format (`.uix`) describing resources, styles, visuals, and controls. Its [spec](https://github.com/tonytins/VentureOS/blob/main/docs/uiscript/README.md) lives in VentureOS, and Hudini reads the subset a game needs
+- A reader for [UIScript](docs/UISCRIPT.md), a draft XML format (`.uix`) describing resources, styles, visuals, and controls. Hudini keeps its [spec](docs/SPEC.md), and reads all of it but submenus
 - `UIView`, which builds, updates, and draws a document's controls. It was called
   `UIScriptView`, a name that still works but is deprecated. A game that also imports
   UIKit writes `Hudini.UIView`.
@@ -395,6 +395,9 @@ swift package --disable-sandbox preview-documentation --target Hudini
 
 I license the source code under the BSD-3-Clause license. See [LICENSE](LICENSE)
 for details.
+
+The [UIScript spec](docs/SPEC.md) is in the public domain under
+[CC0](docs/LICENSE), so anyone may implement it.
 
 The demo includes [Comic Neue](https://github.com/crozynski/comicneue), by Craig
 Rozynski and Hrant Papazian, under the SIL Open Font License 1.1. Its license is in

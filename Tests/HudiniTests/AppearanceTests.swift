@@ -406,7 +406,7 @@ private func sharedAppearance() throws -> Appearance {
         try window("<List name='history' x='0' y='0' width='200' height='100' style='missing'/>",
                    appearance: try sharedAppearance())
     }
-    // Without the appearance, a window that leans on it is refused, as VentureOS refuses it.
+    // Without the appearance, a window that leans on it is refused, as the spec says.
     #expect(throws: UIScriptError.unknownReference(owner: "history", property: "style", reference: "chatText")) {
         try window("<List name='history' x='0' y='0' width='200' height='100' style='chatText'/>")
     }
