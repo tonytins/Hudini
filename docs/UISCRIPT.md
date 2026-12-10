@@ -32,7 +32,7 @@ Maxis' `.uis` files into the same model; see [Reading `.uis` files](#reading-uis
 | `alignment` on `<TextField>` and `<TextArea>` | Yes |
 | `scrolls` and `direction` | Refused, as the spec says, since nothing scrolls by hand |
 | `orientation` | Skipped and listed, as the spec says: a slider runs along its longer side |
-| `<Grid>` and `<Item>` | Yes. See [Grids](#grids). |
+| `<Grid>` holding controls | Yes. See [Grids](#grids). |
 | `<Shelf>` | No: refused as an unknown element |
 | `<StatusItem>` that holds nothing, a button | Yes. See [Status items](#status-items). |
 | `<StatusItem>` that holds menus, controls, or visuals | No: refused (`UIScriptError.unsupportedStatusItem`) |
@@ -69,9 +69,11 @@ complete examples, and
 [`city/citypanel.uix`](../Demo/Sources/hudini-demo/Resources/city/citypanel.uix) for
 tabs, and [`city/tools.uix`](../Demo/Sources/hudini-demo/Resources/city/tools.uix) for
 a grid. VentureOS's tests read copies of the demo's documents, so every
-document Hudini reads reads the same there, except one with tabs: VentureOS refuses
-`<Tab>` until it shows tabs. Leave a tabbed document, such as `city/citypanel.uix`,
-out of those copies until then.
+document Hudini reads reads the same there, except one with tabs or a grid:
+VentureOS refuses `<Tab>` until it shows tabs, and still reads grids of `<Item>`s,
+the form from before 2026-12-10. Leave a tabbed document, such as
+`city/citypanel.uix`, and a gridded one, such as `city/tools.uix` and
+`opal/launcher.uix`, out of those copies until then.
 
 ## Using a document
 
@@ -85,7 +87,7 @@ guard let history = view.list(named: "history") else { /* report it */ }
 history.items = messages
 
 // Each frame:
-for event in view.update(at: origin) { /* handle .pressed, .submitted, .changed, .committed, .selected, and .submittedItem */ }
+for event in view.update(at: origin) { /* handle .pressed, .submitted, .changed, .committed, and .selected */ }
 view.draw(at: origin) { name, bounds in /* draw into regions */ }
 view.drawTooltip(at: origin) // After every view, so nothing covers it.
 ```
@@ -100,6 +102,10 @@ view.drawTooltip(at: origin) // After every view, so nothing covers it.
 - Show and hide controls with `setHidden(_:named:)`, disable buttons and toolbar
   items with `setDisabled(_:named:)`, and mark toggles or choices with
   `setSelected(_:named:)`.
+- Draw a button yourself, such as a swatch of a color the game picks, with
+  `drawButton`. Return `true` for the buttons it drew and `false` for the rest,
+  which the view draws as usual. It gets the state the button's image would
+  show, `.pressed` for a selected one, and the button still reports presses.
 - A document's tabs switch themselves: pressing a toolbar item that names a tab
   shows that tab's controls in place of the others', and still reports `.pressed`.
   `selectedTab` says which is showing, and `setSelected(true, named:)` on a tab's
@@ -170,45 +176,36 @@ if view.focusedSlider == nil {
 
 ### Grids
 
-A `<Grid>` shows its items in as many columns as fit, row after row, and scrolls by
-rows with a scroll bar of its own once they don't all fit, as a list does. Pictures
-stretch to fill their cells, colors draw as circles, and an item with neither is a
-plain tile with its title inside. The chosen item is ringed in the theme's accent.
-A grid draws nothing behind its items.
+A `<Grid>` lays out the controls inside it in cells of one size, `cellWidth` by
+`cellHeight`, `spacing` apart (8 by default). They run from its top-left corner in
+as many columns as fit, row after row, in document order:
 
-Two kinds of item refuse the document: one with both `image` and `color`
-(`conflictingAttributes`), and a plain one with no `title` or `string`, which would
-have nothing to show (`emptyGridItem`).
-
-A click on an item chooses it and reports `.selected` with the grid's name, the
-item's index, and its `name` as `item`, or `nil` for an item without one. A second
-click on it soon after reports `.submittedItem` with the same three. While the
-pointer rests on an item, its `tooltip` shows under it, or, in a grid with
-`titles="none"`, its title; elsewhere on the grid, the grid's own `tooltip` shows.
-
-The control from `grid(named:)` is an `ItemGrid`. Its `selectedIndex` reads or sets
-the choice without an event, and its `items` start as the document lists them. Replace
-them to show the host's own, as a list is filled:
-
-```swift
-guard let wallpapers = view.grid(named: "wallpapers") else { /* report it */ }
-wallpapers.items = files.map { file in
-    ItemGrid.Item(name: file.name, title: file.title, content: .image(file.texture))
-}
-// Or one of the document's images:
-wallpapers.items.append(.init(name: "earthset", title: "Earthset", content: view.gridPicture(named: "earthset")))
+```xml
+<Grid name="tools" x="8" y="26" width="88" height="98" cellWidth="42" cellHeight="30" spacing="4">
+  <Button name="road" text="Road"/>
+  <Button name="park" text="Park"/>
+</Grid>
 ```
 
-An editor or a host that needs to know where the items are, such as for drawing its
-own selection or for keyboard navigation, asks the grid at the bounds it's drawn at.
-`cell(of:in:)` returns an item's cell, without its title or the ring, or `nil` while
-the item is scrolled out of view, and `scroll(toShow:in:)` scrolls the fewest rows
-that bring it into view.
+- A grid holds any control except another grid. A `<Visual>` or another grid in
+  one is refused (`invalidChild`).
+- A control in a grid fills its cell, so it takes no `x`, `y`, `width`, `height`,
+  or edge offsets (`placedGridControl`). It names no `tab` or `pane` either: a grid
+  in a tab or pane takes its controls with it.
+- A grid doesn't scroll. A document whose grid holds more controls than its cells
+  fit is refused (`gridOverflow`). A grid that shrinks at runtime, by edge offsets
+  or `setBounds(_:named:)`, hides the controls whose cells no longer fit.
+- A grid draws nothing and chooses nothing. Its controls draw, take input, and
+  report events as they would anywhere else, and show only while the grid does.
+  Hiding the grid hides them, though `isHidden(named:)` reports only what the host
+  hid itself.
+- To choose one of a grid's buttons, as a palette does, select it with
+  `setSelected(_:named:)` when it's pressed. To give a button a face that comes
+  from game data, draw it with `drawButton`.
 
-The host owns the textures it passes in, as it owns those `loadImage` returns. The
-CityLimits demo's tool palette,
+The CityLimits demo's tool palette,
 [`city/tools.uix`](../Demo/Sources/hudini-demo/Resources/city/tools.uix), is a grid
-of colors and plain tiles.
+of buttons, and the demo draws the zones' buttons as circles in their map colors.
 
 ### Styles
 
@@ -689,6 +686,16 @@ The spec's change log is in
 [VentureOS's spec](https://github.com/tonytins/VentureOS/blob/main/docs/uiscript/README.md#change-log),
 including the changes made while Hudini kept it. Changes to Hudini's reader:
 
+- **2026-12-10, breaking:** A `<Grid>` holds controls in cells, in place of
+  `<Item>`s, and is layout only. It takes `cellWidth` and `cellHeight` (was
+  `itemWidth` and `itemHeight`); `titles` is gone. `<Item>` is no longer read.
+  A grid doesn't scroll, and one whose controls don't fit is refused
+  (`gridOverflow`). A control in a grid takes no position or size
+  (`placedGridControl`). `ItemGrid`, `UIView.grid(named:)`,
+  `gridPicture(named:)`, and `Event.submittedItem` are removed, along with the
+  errors `itemOutsideGrid` and `emptyGridItem`. `Event.selected` keeps `item`,
+  which sidebar panes report. `UIView.drawButton` lets a host draw a button's face
+  itself, which is how a color swatch is drawn now.
 - **2026-12-04:** Themes in appearances. An appearance reads `<Theme>`, with an
   optional `mode` of `light` or `dark`, into `Appearance.themes`: hex colors, text
   sizes, `cornerRadius`, and `fontSpacing`. `InterfaceTheme.withAppearance(_:mode:loadFont:)`
