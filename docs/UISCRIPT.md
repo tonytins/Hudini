@@ -99,7 +99,8 @@ view.drawTooltip(at: origin) // After every view, so nothing covers it.
 - Check `view.missingImages` and `view.missingStrings` to find what could not be
   supplied. A missing string shows its table and index instead, and a missing image
   a 24-pixel stand-in with a red outline.
-- Show and hide controls with `setHidden(_:named:)`, disable buttons and toolbar
+- Show and hide controls with `setHidden(_:named:)`, which also hides everything in a
+  grid, tab, or pane hidden by name, disable buttons and toolbar
   items with `setDisabled(_:named:)`, and mark toggles or choices with
   `setSelected(_:named:)`.
 - Draw a button yourself, such as a swatch of a color the game picks, with
@@ -686,6 +687,11 @@ The spec's change log is in
 [VentureOS's spec](https://github.com/tonytins/VentureOS/blob/main/docs/uiscript/README.md#change-log),
 including the changes made while Hudini kept it. Changes to Hudini's reader:
 
+- **2026-12-10:** `Container`, which grids, tabs, and panes conform to: its `contents`,
+  and `placement(ofContentAt:in:)`, which puts each one at its own frame, at a place in
+  the container, or nowhere (`ContentPlacement`). `UIScript.containers` lists a
+  document's by name, and `UIView` places and shows contents through them. Hiding a
+  tab or pane by name now hides what it holds, as hiding a grid does.
 - **2026-12-10, breaking:** A `<Grid>` holds controls in cells, in place of
   `<Item>`s, and is layout only. It takes `cellWidth` and `cellHeight` (was
   `itemWidth` and `itemHeight`); `titles` is gone. `<Item>` is no longer read.

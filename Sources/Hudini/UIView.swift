@@ -63,8 +63,10 @@ public final class UIView {
     }
     private var labels: [String: String]
     private let lists: [String: TextList]
-    // Each control in a grid, with its grid and its place in it.
-    private let gridCells: [String: (grid: String, index: Int)]
+    // The document's containers by name, and each control or visual they hold, with its
+    // container and its place in it.
+    private let containers: [String: any Container]
+    private let containedIn: [String: (container: String, index: Int)]
     private let textFields: [String: TextField]
     private let textAreas: [String: TextArea]
     // Controls whose style asks for `font="monospace"`.
@@ -315,9 +317,10 @@ public final class UIView {
             return menu
         }
         self.lists = lists
-        gridCells = script.controls.reduce(into: [:]) { result, control in
-            for (index, name) in (control.grid?.contents ?? []).enumerated() {
-                result[name] = (control.name, index)
+        containers = script.containers
+        containedIn = containers.reduce(into: [:]) { result, entry in
+            for (index, name) in entry.value.contents.enumerated() {
+                result[name] = (entry.key, index)
             }
         }
         self.textFields = textFields
@@ -405,11 +408,9 @@ public final class UIView {
                 height: override.height
             )
         }
-        if let (gridName, index) = gridCells[name], let grid = script.control(named: gridName),
-           let layout = grid.grid {
-            let gridBounds = screenRectangle(for: grid.frame, named: gridName, at: origin)
-            let cell = layout.cell(at: index, width: gridBounds.width)
-            return Rectangle(x: gridBounds.x + cell.x, y: gridBounds.y + cell.y, width: cell.width, height: cell.height)
+        if let (containerName, placement) = placement(of: name), case let .at(place) = placement,
+           let container = bounds(named: containerName, at: origin) {
+            return Rectangle(x: container.x + place.x, y: container.y + place.y, width: place.width, height: place.height)
         }
         let size = sizes[name] ?? .zero
         let (x, width) = Self.placement(
@@ -648,9 +649,12 @@ public final class UIView {
 
     /// Shows or hides a control or visual. A hidden one takes no input and draws nothing.
     ///
+    /// Hiding a container, a grid, tab, or pane, hides everything it holds, though
+    /// ``isHidden(named:)`` reports only what the host hid itself.
+    ///
     /// - Parameters:
     ///   - isHidden: Whether to hide it.
-    ///   - name: The control's or visual's name.
+    ///   - name: The name of a control, visual, tab, or pane.
     public func setHidden(_ isHidden: Bool, named name: String) {
         if isHidden {
             hiddenNames.insert(name)
@@ -669,20 +673,28 @@ public final class UIView {
     /// Whether a control or visual draws and takes input: the host hasn't hidden it, and it's in
     /// the selected tab and pane, or in none.
     ///
-    /// A control in a grid also needs its grid shown, and its cell inside the grid's bounds, which
-    /// a resize or ``setBounds(_:named:)`` can shrink.
+    /// Something in a container also needs the container shown, and a place in it: a grid's
+    /// control is hidden once its cell falls outside a grid that a resize or
+    /// ``setBounds(_:named:)`` shrank.
     func isShown(_ name: String) -> Bool {
         guard !hiddenNames.contains(name), !switchedOffNames.contains(name) else {
             return false
         }
-        guard let (gridName, index) = gridCells[name] else {
+        guard let (containerName, placement) = placement(of: name) else {
             return true
         }
-        guard isShown(gridName), let layout = script.control(named: gridName)?.grid,
-              let gridBounds = bounds(named: gridName, at: .zero) else {
-            return false
+        return placement != .hidden && isShown(containerName)
+    }
+
+    // Where a control's or visual's container puts it, sized by the container's bounds, or by the
+    // window for a tab or pane, which has none. `nil` for one in no container.
+    private func placement(of name: String) -> (container: String, placement: ContentPlacement)? {
+        guard let (containerName, index) = containedIn[name], let container = containers[containerName] else {
+            return nil
         }
-        return index < layout.capacity(width: gridBounds.width, height: gridBounds.height)
+        let size = bounds(named: containerName, at: .zero).map { UIScript.Size(width: $0.width, height: $0.height) }
+            ?? UIScript.Size(width: windowSize.x, height: windowSize.y)
+        return (containerName, container.placement(ofContentAt: index, in: size))
     }
 
     private func selectTab(_ tab: String) {
@@ -715,8 +727,8 @@ public final class UIView {
         unfocusUnshownFields()
     }
 
-    // Takes the keyboard from text fields and areas that stopped showing, including those in a grid
-    // that did.
+    // Takes the keyboard from text fields and areas that stopped showing, including those in a
+    // container that did.
     private func unfocusUnshownFields() {
         for name in textFields.keys where !isShown(name) {
             textFields[name]?.setFocused(false)
