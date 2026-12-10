@@ -7,7 +7,7 @@
 //   through pressMenuItem(named:), so the apps' code doesn't change with the style.
 // - Shortcuts belong to the window in front: Ctrl+T stamps the time in Jotter only while Jotter is
 //   in front, and Ctrl+Q leaves only from the launcher.
-// - The launcher is a grid of apps. A double click, or File > Open, opens the chosen one. Tally's
+// - The launcher is a grid of buttons, one for each app, and a press opens it. Tally's
 //   Step menu selects one of its items, and Clock's Settings menu checks items, through the
 //   window's own menuBar.
 // - Opal's look comes from an appearance document (opal/appearance.xml), whose <Theme> highlights
@@ -194,7 +194,6 @@ final class Opal {
 
     private let theme: InterfaceTheme
     private let windows = WindowManager()
-    private let launcherView: UIView
     private let launcher: WindowFrame
     private let jotter: JotterApp
     private let tally: TallyApp
@@ -205,8 +204,7 @@ final class Opal {
     init(theme: InterfaceTheme) {
         self.theme = theme
         windows.showsMenusInWindows = true
-        launcherView = UIView(script: loadOpalScript(named: "launcher"), theme: theme)
-        launcher = WindowFrame(view: launcherView, title: "Opal Launcher")
+        launcher = WindowFrame(view: UIView(script: loadOpalScript(named: "launcher"), theme: theme), title: "Opal Launcher")
         launcher.showsCloseButton = false
         launcher.showsMinimizeButton = true
         jotter = JotterApp(theme: theme)
@@ -244,7 +242,6 @@ final class Opal {
         clock.open(in: windows, at: Vector2(x: 760, y: 40))
         tally.open(in: windows, at: Vector2(x: 520, y: 300))
         jotter.open(in: windows, at: Vector2(x: 140, y: 250))
-        launcherView.grid(named: "apps")?.selectedIndex = 0
         refreshLauncher()
         switch scene {
         case "opalmenu":
@@ -270,13 +267,8 @@ final class Opal {
 
     private func handleLauncher(_ event: WindowFrame.Event) {
         switch event {
-        case let .view(.submittedItem(control: "apps", index: _, item: name?)):
+        case let .view(.pressed(control: name)) where appFrames[name] != nil:
             openApp(named: name)
-        case .view(.pressed(control: "open")):
-            if let index = launcherView.grid(named: "apps")?.selectedIndex,
-               let name = launcherView.grid(named: "apps")?.items[index].name {
-                openApp(named: name)
-            }
         case let .view(.pressed(control: name)) where name.hasPrefix("show"):
             openApp(named: name.dropFirst("show".count).lowercased())
         case .view(.pressed(control: "exit")):
@@ -303,9 +295,8 @@ final class Opal {
         }
     }
 
-    // Open needs a chosen app, and the Window menu checks the apps that are open.
+    // The Window menu checks the apps that are open.
     private func refreshLauncher() {
-        launcher.menuBar?.setDisabled(launcherView.grid(named: "apps")?.selectedIndex == nil, named: "open")
         for (name, frame) in appFrames {
             launcher.menuBar?.setChecked(windows.isOpen(frame), named: "show" + name.prefix(1).uppercased() + name.dropFirst())
         }

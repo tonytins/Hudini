@@ -1,18 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Opal's launcher: a grid of the desktop's apps. Choosing one and File > Open, or a double click,
-     opens it. Its menus sit in its own menu bar, under its title bar, as every Opal window's do. -->
+<!-- Opal's launcher: a grid of the desktop's apps, as buttons. Pressing one opens it. Its menus sit in its own menu bar, under its title bar, as every Opal window's do. -->
 <UIScript version="1">
   <Window width="300" height="76"/>
 
-  <Grid name="apps" x="10" y="10" width="280" height="56" itemWidth="80" itemHeight="56" spacing="10">
-    <Item name="jotter" title="Jotter"/>
-    <Item name="tally" title="Tally"/>
-    <Item name="clock" title="Clock"/>
+  <Grid name="apps" x="10" y="10" width="280" height="56" cellWidth="80" cellHeight="56" spacing="10">
+    <Button name="jotter" text="Jotter"/>
+    <Button name="tally" text="Tally"/>
+    <Button name="clock" text="Clock"/>
   </Grid>
 
   <Menu name="file" title="File" hotkey="F">
-    <MenuItem name="open" title="Open" hotkey="O" shortcut="Ctrl+O"/>
-    <MenuSeparator/>
     <MenuItem name="exit" title="Exit Opal" hotkey="X" shortcut="Ctrl+Q"/>
   </Menu>
   <Menu name="window" title="Window" hotkey="W">

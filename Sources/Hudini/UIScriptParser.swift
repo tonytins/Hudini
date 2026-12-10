@@ -229,15 +229,17 @@ enum UIScriptParser {
         var firstContentElement: Element?
         var ignoredAttributes = rootReader.unusedAttributes()
 
-        // Reads a visual or control, directly under the root or inside `container`, a tab or pane,
-        // and returns its name. Only a grid holds anything: its items.
-        func readContent(_ element: Element, in container: Element?) throws -> String {
+        // Reads a visual or control, directly under the root or inside `container`, a tab, pane, or
+        // grid, and returns its name. Only a grid holds anything: the controls in its cells, which
+        // follow it in `controls` and take `cellSize` for their size.
+        func readContent(_ element: Element, in container: Element?, cellSize: UIScript.Size? = nil) throws -> String {
             let reader = AttributeReader(element)
             defer { ignoredAttributes += reader.unusedAttributes() }
-            if element.name == "Item" {
-                throw UIScriptError.itemOutsideGrid(line: element.line)
-            }
+            let isInGrid = cellSize != nil
             if element.name == "Visual" {
+                if isInGrid {
+                    throw UIScriptError.invalidChild(element.name, parent: "Grid", line: element.line)
+                }
                 let visual = UIScript.Visual(
                     name: try reader.requiredString("name"),
                     image: try reader.requiredString("image"),
@@ -250,19 +252,35 @@ enum UIScriptParser {
                 visuals.append(visual)
                 return visual.name
             }
-            guard let type = controlTypes[element.name] else {
+            guard let type = controlTypes[element.name], !(isInGrid && type == .grid) else {
                 guard let container else {
                     throw UIScriptError.unknownElement(element.name, line: element.line)
                 }
                 throw UIScriptError.invalidChild(element.name, parent: container.name, line: element.line)
             }
-            let grid = type == .grid ? try makeGrid(element, reader, ignoredAttributes: &ignoredAttributes) : nil
-            let control = try makeControl(type: type, reader, grid: grid)
-            if type != .grid, let child = element.children.first {
-                throw UIScriptError.unexpectedNesting(child.name, line: child.line)
+            if isInGrid {
+                let name = try reader.requiredString("name")
+                for attribute in Self.placementAttributes where reader.string(attribute) != nil {
+                    throw UIScriptError.placedGridControl(owner: name, attribute: attribute, line: element.line)
+                }
             }
             if reader.string("tab") != nil {
-                throw UIScriptError.tabAttributeOnControl(owner: control.name, line: element.line)
+                throw UIScriptError.tabAttributeOnControl(owner: try reader.requiredString("name"), line: element.line)
+            }
+            let gridLayout = type == .grid ? try makeGridLayout(reader) : nil
+            // A grid comes before its controls, so they're drawn over it and take input first.
+            let index = controls.count
+            let contents = try gridLayout.map { layout in
+                try element.children.map { try readContent($0, in: element, cellSize: layout.cellSize) }
+            } ?? []
+            let control = try makeControl(
+                type: type,
+                reader,
+                cellSize: cellSize,
+                grid: gridLayout.map { UIScript.Grid(cellSize: $0.cellSize, spacing: $0.spacing, contents: contents) }
+            )
+            if type != .grid, let child = element.children.first {
+                throw UIScriptError.unexpectedNesting(child.name, line: child.line)
             }
             if let pane = reader.string("pane") {
                 guard container == nil else {
@@ -270,7 +288,7 @@ enum UIScriptParser {
                 }
                 flatPaneControls.append((control.name, pane))
             }
-            controls.append(control)
+            controls.insert(control, at: index)
             return control.name
         }
 
@@ -694,12 +712,15 @@ enum UIScriptParser {
         )
     }
 
-    /// Reads what a grid takes beyond the rules for controls, and the items it holds.
-    private static func makeGrid(
-        _ element: Element,
-        _ reader: AttributeReader,
-        ignoredAttributes: inout [UIScript.IgnoredAttribute]
-    ) throws -> UIScript.Grid {
+    // A control in a grid takes none of these: the grid places it in a cell.
+    private static let placementAttributes = [
+        "x", "y", "width", "height",
+        "edgeOffsetLeft", "edgeOffsetRight", "edgeOffsetTop", "edgeOffsetBottom"
+    ]
+
+    /// Reads what a grid takes beyond the rules for controls: its cell size, which also sizes the
+    /// controls in it, and its spacing.
+    private static func makeGridLayout(_ reader: AttributeReader) throws -> (cellSize: UIScript.Size, spacing: Float) {
         func positive(_ attribute: String) throws -> Float {
             let value = try reader.requiredNumber(attribute)
             guard value > 0 else {
@@ -707,59 +728,20 @@ enum UIScriptParser {
             }
             return value
         }
-        let itemSize = UIScript.Size(width: try positive("itemWidth"), height: try positive("itemHeight"))
+        let cellSize = UIScript.Size(width: try positive("cellWidth"), height: try positive("cellHeight"))
         let spacing = try reader.number("spacing") ?? UIScript.Grid.defaultSpacing
         guard spacing >= 0 else {
             throw reader.invalid("spacing", reader.string("spacing") ?? "")
         }
-        var titles = UIScript.Grid.Titles.below
-        if let value = reader.string("titles") {
-            guard let named = UIScript.Grid.Titles(rawValue: value) else {
-                throw reader.invalid("titles", value)
-            }
-            titles = named
-        }
-        let gridName = try reader.requiredString("name")
-
-        let items = try element.children.map { child in
-            guard child.name == "Item" else {
-                throw UIScriptError.invalidChild(child.name, parent: "Grid", line: child.line)
-            }
-            let itemReader = AttributeReader(child)
-            defer { ignoredAttributes += itemReader.unusedAttributes() }
-            let title = try itemReader.text(literal: "title", reference: "string")
-            let content: UIScript.Grid.Item.Content
-            switch (itemReader.string("image"), try itemReader.color("color")) {
-            case let (image?, nil):
-                content = .image(image)
-            case let (nil, color?):
-                content = .color(color)
-            case (nil, nil):
-                guard title != nil else {
-                    throw UIScriptError.emptyGridItem(grid: gridName, line: child.line)
-                }
-                content = .plain
-            case (_?, _?):
-                throw UIScriptError.conflictingAttributes(
-                    element: "Item", first: "image", second: "color", line: child.line
-                )
-            }
-            if let grandchild = child.children.first {
-                throw UIScriptError.unexpectedNesting(grandchild.name, line: grandchild.line)
-            }
-            return UIScript.Grid.Item(
-                name: itemReader.string("name"),
-                title: title,
-                content: content,
-                tooltip: itemReader.string("tooltip")
-            )
-        }
-        return UIScript.Grid(itemSize: itemSize, spacing: spacing, titles: titles, items: items)
+        return (cellSize, spacing)
     }
 
+    /// Reads a control. One in a grid has no frame of its own, so it takes `cellSize` with no
+    /// position, and its view places it in its cell.
     private static func makeControl(
         type: UIScript.ControlType,
         _ reader: AttributeReader,
+        cellSize: UIScript.Size? = nil,
         grid: UIScript.Grid? = nil
     ) throws -> UIScript.Control {
         let name = try reader.requiredString("name")
@@ -771,7 +753,8 @@ enum UIScriptParser {
             name: name,
             type: type,
             legacyID: try reader.integer("legacyID"),
-            frame: try makeFrame(reader),
+            frame: try cellSize.map { UIScript.Frame(x: 0, y: 0, width: $0.width, height: $0.height, edgeOffsets: nil) }
+                ?? makeFrame(reader),
             style: reader.string("style"),
             text: try reader.text(literal: "text", reference: "string"),
             placeholder: try reader.text(literal: "placeholder", reference: "placeholderString"),

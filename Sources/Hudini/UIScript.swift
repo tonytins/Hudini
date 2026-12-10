@@ -200,10 +200,10 @@ public struct UIScript: Sendable {
             styles[name] = appearance.styles[name]
         }
 
-        let scrolls = controls.contains { $0.type == .list || $0.type == .textArea || $0.type == .grid }
+        let scrolls = controls.contains { $0.type == .list || $0.type == .textArea }
         let scrollBar = scrolls ? appearance.scrollBar : nil
         var images = resources.images
-        let usedImages = visuals.map(\.image) + controls.compactMap(\.image) + gridImageNames
+        let usedImages = visuals.map(\.image) + controls.compactMap(\.image)
             + [statusItem?.image].compactMap { $0 }
             + (scrollBar?.imageNames ?? [])
         for name in usedImages where images[name] == nil {
@@ -237,13 +237,6 @@ public struct UIScript: Sendable {
             ignoredAttributes: ignoredAttributes,
             conversionNotes: conversionNotes
         )
-    }
-
-    /// The images the document's grid items show, in document order.
-    private var gridImageNames: [String] {
-        controls.flatMap { $0.grid?.items ?? [] }.compactMap { item in
-            if case let .image(name) = item.content { name } else { nil }
-        }
     }
 
     /// Returns the style a control refers to, or `nil` when it has none.
@@ -288,7 +281,6 @@ public struct UIScript: Sendable {
             visuals.map(\.name) + controls.map(\.name) + toolbarItems.map(\.name)
                 + [titleField?.name, sidebar?.name].compactMap { $0 }
                 + tabs.map(\.name) + (sidebar?.panes.map(\.name) ?? [])
-                + controls.flatMap { $0.grid?.items.compactMap(\.name) ?? [] }
                 + menus.flatMap { [$0.name] + $0.items.map(\.name) }
         )
         try validateTabs()
@@ -380,25 +372,17 @@ public struct UIScript: Sendable {
                 )
             }
             if let grid = control.grid {
-                try validate(grid: grid, owner: control.name)
+                try validate(grid: grid, owner: control.name, frame: control.frame)
             }
             try validate(frame: control.frame, owner: control.name)
         }
     }
 
-    /// Checks what a grid's items refer to. An unnamed item is named for its grid and place in it.
-    private func validate(grid: Grid, owner: String) throws {
-        for (index, item) in grid.items.enumerated() {
-            let itemOwner = item.name ?? "item \(index + 1) of \(owner)"
-            if case let .image(image) = item.content {
-                try validateReference(image, in: resources.images, owner: itemOwner, property: "image")
-            }
-            if case let .string(stringName)? = item.title {
-                try validateReference(stringName, in: resources.strings, owner: itemOwner, property: "string")
-            }
-            if let tooltip = item.tooltip {
-                try validateReference(tooltip, in: resources.strings, owner: itemOwner, property: "tooltip")
-            }
+    /// Checks that a grid's controls all fit in it, since a grid doesn't scroll.
+    private func validate(grid: Grid, owner: String, frame: Frame) throws {
+        let fits = grid.capacity(width: frame.width ?? 0, height: frame.height ?? 0)
+        guard grid.contents.count <= fits else {
+            throw UIScriptError.gridOverflow(grid: owner, holds: grid.contents.count, fits: fits)
         }
     }
 
@@ -1201,73 +1185,56 @@ public struct UIScript: Sendable {
         public let contents: [String]
     }
 
-    /// What a grid control holds beyond the rules for controls: the size of its cells, and its
-    /// items.
+    /// What a grid control holds beyond the rules for controls: the size of its cells, and the
+    /// controls in them.
     public struct Grid: Sendable, Equatable {
-        /// The size of every item's cell, in pixels. A picture is scaled to fill it, and a title,
-        /// when one shows, sits under it.
-        public let itemSize: Size
+        /// The size of every cell, in pixels. A control in the grid fills its cell.
+        public let cellSize: Size
 
         /// The room between cells, across and down, in pixels.
         public let spacing: Float
 
-        /// Which items show their titles.
-        public let titles: Titles
-
-        /// The items the document lists, in document order. The host may replace them.
-        public let items: [Item]
+        /// The names of the controls the grid holds, in document order, which is the order of
+        /// their cells.
+        public let contents: [String]
 
         /// The room between cells when a document leaves out `spacing`.
         public static let defaultSpacing: Float = 8
 
-        /// Which items in a grid show their titles under their cells.
-        public enum Titles: String, Sendable {
-            /// Every item's title shows.
-            case below
-
-            /// Only the chosen item's title shows, as a row of colors names the one in use.
-            case selected
-
-            /// No title shows. A plain tile still shows its title inside it.
-            case none
+        /// Creates a grid's layout.
+        ///
+        /// Each parameter sets the property of the same name.
+        public init(cellSize: Size, spacing: Float = defaultSpacing, contents: [String]) {
+            self.cellSize = cellSize
+            self.spacing = spacing
+            self.contents = contents
         }
 
-        /// One cell of a grid.
-        public struct Item: Sendable, Equatable {
-            /// What the grid reports when the item is chosen, unique in the document like any
-            /// name, or `nil` for an item with no name.
-            public let name: String?
-
-            /// What the item's called, literal or a localized string.
-            public let title: Text?
-
-            /// What the cell shows.
-            public let content: Content
-
-            /// The name of a localized string shown while the pointer rests on the item.
-            public let tooltip: String?
-
-            /// What a grid item's cell shows.
-            public enum Content: Sendable, Equatable {
-                /// An image from `resources.images`, scaled to fill the cell.
-                case image(String)
-
-                /// A color, drawn as a circle.
-                case color(Color)
-
-                /// A plain tile with the item's title inside it.
-                case plain
+        /// How many columns of cells fit across `width`.
+        public func columns(across width: Float) -> Int {
+            guard width >= cellSize.width else {
+                return 0
             }
+            return Int((width + spacing) / (cellSize.width + spacing))
+        }
 
-            /// Creates an item. A plain item needs a `title`, since it has nothing else to show.
-            ///
-            /// Each parameter sets the property of the same name.
-            public init(name: String? = nil, title: Text? = nil, content: Content, tooltip: String? = nil) {
-                self.name = name
-                self.title = title
-                self.content = content
-                self.tooltip = tooltip
-            }
+        /// How many cells fit in a grid of this size: as many columns as fit across, in as many
+        /// rows as fit down.
+        public func capacity(width: Float, height: Float) -> Int {
+            let rows = height >= cellSize.height ? Int((height + spacing) / (cellSize.height + spacing)) : 0
+            return columns(across: width) * rows
+        }
+
+        /// Where the cell at `index` sits, relative to the grid's top-left corner, in a grid
+        /// `width` wide. Cells run from the left, row after row.
+        public func cell(at index: Int, width: Float) -> Rectangle {
+            let columns = max(1, columns(across: width))
+            return Rectangle(
+                x: Float(index % columns) * (cellSize.width + spacing),
+                y: Float(index / columns) * (cellSize.height + spacing),
+                width: cellSize.width,
+                height: cellSize.height
+            )
         }
     }
 
@@ -1334,7 +1301,7 @@ public struct UIScript: Sendable {
         /// Whether a text area stays at its last line when its text changes while it shows it.
         public let follows: Bool
 
-        /// A grid's cell size, spacing, titles, and items, or `nil` for every other control.
+        /// A grid's cell size, spacing, and the controls it holds, or `nil` for every other control.
         public let grid: Grid?
 
         /// Whether the control stays hidden until the host shows it.
@@ -1386,14 +1353,15 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
     case unexpectedNesting(String, line: Int)
 
     /// A tab or pane holds something other than controls and visuals, or a grid holds something
-    /// other than items.
+    /// other than controls, or another grid.
     case invalidChild(String, parent: String, line: Int)
 
-    /// An `Item` appears outside a `Grid`, the only element that holds items.
-    case itemOutsideGrid(line: Int)
+    /// A control in a grid has a position, size, or edge offset of its own. The grid places it in
+    /// a cell.
+    case placedGridControl(owner: String, attribute: String, line: Int)
 
-    /// A grid item has no image, color, or title, so it would show nothing.
-    case emptyGridItem(grid: String, line: Int)
+    /// A grid holds more controls than its cells fit. A grid doesn't scroll.
+    case gridOverflow(grid: String, holds: Int, fits: Int)
 
     /// A sidebar holds controls, or has no panes, so its rows would be the host's. Hudini reads
     /// only a sidebar of panes.
@@ -1565,13 +1533,13 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
         case let .unexpectedNesting(name, line):
             "UIScript line \(line): element '\(name)' can't be nested there. Only a 'Tab', a 'Pane', a 'Grid', or a 'Menu' holds elements, and only a grid inside a tab or pane holds anything in turn."
         case let .invalidChild(name, "Grid", line):
-            "UIScript line \(line): a 'Grid' holds only 'Item's, not '\(name)'."
+            "UIScript line \(line): a 'Grid' holds controls other than grids, not '\(name)'."
         case let .invalidChild(name, parent, line):
             "UIScript line \(line): a '\(parent)' holds controls and visuals, not '\(name)'."
-        case let .itemOutsideGrid(line):
-            "UIScript line \(line): an 'Item' belongs only in a 'Grid'."
-        case let .emptyGridItem(grid, line):
-            "UIScript line \(line): an item in grid '\(grid)' needs an 'image', a 'color', or a 'title' or 'string' to show."
+        case let .placedGridControl(owner, attribute, line):
+            "UIScript line \(line): '\(owner)' is in a grid, which places it in a cell, so it can't have '\(attribute)'."
+        case let .gridOverflow(grid, holds, fits):
+            "Grid '\(grid)' holds \(holds) controls, but its cells fit \(fits). A grid doesn't scroll, so make it larger or its cells smaller."
         case let .unsupportedSidebar(line):
             "UIScript line \(line): Hudini reads a sidebar of panes. A sidebar that holds controls, or whose rows the host fills, is outside the subset it reads."
         case let .panesWithoutSidebar(line):

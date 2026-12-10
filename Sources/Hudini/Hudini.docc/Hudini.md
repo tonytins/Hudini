@@ -50,7 +50,6 @@ The format's details, and which parts of the UIScript spec Hudini reads, are in
 - ``TextField``
 - ``TextArea``
 - ``TextList``
-- ``ItemGrid``
 - ``ButtonRow``
 - ``IconToolbar``
 
