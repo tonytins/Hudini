@@ -376,8 +376,8 @@ enum UIScriptParser {
                 guard sidebarWidth > 0 else {
                     throw reader.invalid("width", reader.string("width") ?? "")
                 }
-                // A sidebar that holds controls places them itself, which Hudini doesn't read.
-                // `edge` is left unread: the spec lets a reader draw the sidebar on the left.
+                // A sidebar's rows are the document's panes, so it holds nothing itself. `edge`,
+                // which the spec dropped, is left unread and listed.
                 if !element.children.isEmpty {
                     throw UIScriptError.unsupportedSidebar(line: element.line)
                 }
@@ -458,8 +458,8 @@ enum UIScriptParser {
         )
     }
 
-    /// The elements outside the controls that may hold others in a document Hudini reads. A grid
-    /// holds its items too, which `readContent` checks.
+    /// The elements outside the controls that may hold others. A grid holds its controls too,
+    /// which `readContent` checks.
     private static let holders: Set<String> = ["Tab", "Pane", "Sidebar", "Menu"]
 
     /// Reads a menu in the bar and the items and separators it holds. A `role` this reader doesn't
@@ -586,7 +586,7 @@ enum UIScriptParser {
             }
             return nil
         }
-        // A sidebar without panes is a list the host fills, which Hudini doesn't read.
+        // A sidebar's rows are its panes, so one without them would have none.
         guard !panes.isEmpty else {
             throw UIScriptError.unsupportedSidebar(line: element.line)
         }

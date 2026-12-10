@@ -199,13 +199,24 @@ func uiScriptRejectsInvalidVersions(version: String) {
     #expect(loaded.requiredFeatures == ["menus", "sidebar", "shelf", "panes"])
 }
 
-@Test(arguments: ["Shelf"])
-func uiScriptRefusesElementsOutsideItsSubset(element: String) {
+@Test(arguments: ["Shelf", "Item"])
+func uiScriptRefusesRetiredElementsSayingSo(element: String) {
     #expect(throws: UIScriptError.unknownElement(element, line: 1)) {
         try script("<\(element)/>", root: "requires='menus sidebar shelf panes'")
     }
     let message = UIScriptError.unknownElement(element, line: 1).localizedDescription
-    #expect(message.contains("outside the subset Hudini reads"))
+    #expect(message == "UIScript line 1: element '\(element)' was removed from UIScript on 2026-12-10.")
+}
+
+@Test func errorsForWhatTheSpecRefusesSayWhy() {
+    #expect(UIScriptError.unknownElement("Gizmo", line: 2).localizedDescription
+        == "UIScript line 2: element 'Gizmo' is not supported.")
+    #expect(UIScriptError.unsupportedSidebar(line: 3).localizedDescription
+        == "UIScript line 3: a 'Sidebar' lists the document's panes, so it needs at least one, and holds nothing itself.")
+    #expect(UIScriptError.unsupportedSubmenu(menu: "notes", line: 4).localizedDescription
+        == "UIScript line 4: menu 'notes' holds another menu. Submenus are part of UIScript, but Hudini doesn't read them yet.")
+    #expect(UIScriptError.unsupportedStatusItem("news", line: 1).localizedDescription
+        == "UIScript line 1: status item 'news' is a button, so its document has no menus, controls, or visuals.")
 }
 
 @Test func uiScriptIgnoresAndReportsUnknownAttributes() throws {

@@ -83,8 +83,8 @@ private func script(_ body: String, appearance: Appearance? = nil) throws -> UIS
     #expect(loaded.control(named: "inPane")?.grid?.contents == ["two"])
 }
 
-@Test func gridIsInHudinisSubset() {
-    #expect(!UIScript.elementsOutsideSubset.contains("Grid"))
+@Test func gridIsNotRetired() {
+    #expect(!UIScript.retiredElements.contains("Grid"))
 }
 
 @Test func aGridsCellsRunFromTheLeftRowAfterRow() {

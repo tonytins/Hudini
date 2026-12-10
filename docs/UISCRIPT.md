@@ -27,8 +27,9 @@ the spec says. Where the spec leaves a choice to the host, Hudini:
   old modules, which mean nothing (`UIScript.retiredFeatures`). Any other name
   refuses the document.
 
-An element the spec dropped on 2026-12-10, such as `<Shelf>`, is refused as the
-spec says, and an attribute it dropped, such as a window's `subtitle`, is ignored
+An element the spec dropped on 2026-12-10, `<Shelf>` or `<Item>`, is refused as an
+unknown element whose message says it was removed (`UIScript.retiredElements`
+lists them), and an attribute it dropped, such as a window's `subtitle`, is ignored
 and listed.
 
 An unknown attribute, such as a misspelled one, lands in
@@ -660,6 +661,11 @@ PearOS opens a window for Inbox's message.
 The spec's change log is in [SPEC.md](SPEC.md#change-log), including the changes
 made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2026-12-10, breaking:** Errors follow the spec Hudini keeps. `<Shelf>` and
+  `<Item>` are refused with a message saying they were removed from UIScript, and
+  `UIScript.retiredElements` lists them, replacing `elementsOutsideSubset`. The
+  messages for a sidebar without panes, a status item holding anything, and a
+  submenu say what the spec allows, rather than calling it outside Hudini's subset.
 - **2026-12-10:** The spec is back in Hudini, as [SPEC.md](SPEC.md), trimmed to
   what Hudini reads, with submenus kept for later. This page is now the guide for
   Swift hosts.

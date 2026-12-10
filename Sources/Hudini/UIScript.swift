@@ -18,13 +18,14 @@ public struct UIScript: Sendable {
     ///
     /// Menus, sidebars, shelves, and panes were modules with these names until
     /// 2026-11-20, when they became ordinary elements. Documents written before
-    /// still name them, so they read as before. Hudini reads menus and a sidebar
-    /// of panes; shelves are outside its subset, and refuse a document as unknown
-    /// elements.
+    /// still name them, so they read as before. Shelves are no longer part of the
+    /// format, so a `<Shelf>` still refuses the document.
     public static let retiredFeatures: Set<String> = ["menus", "sidebar", "shelf", "panes"]
 
-    /// Elements in the UIScript spec that Hudini's subset leaves out.
-    public static let elementsOutsideSubset: Set<String> = ["Shelf"]
+    /// Elements that were part of UIScript and were removed on 2026-12-10: `Shelf`, which only
+    /// VentureOS read, and `Item`, which a grid held before it held controls. A document with one
+    /// is refused as an unknown element, whose message says so.
+    public static let retiredElements: Set<String> = ["Shelf", "Item"]
 
     /// The document's format version.
     public let version: Int
@@ -1362,8 +1363,7 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
     /// A grid holds more controls than its cells fit. A grid doesn't scroll.
     case gridOverflow(grid: String, holds: Int, fits: Int)
 
-    /// A sidebar holds controls, or has no panes, so its rows would be the host's. Hudini reads
-    /// only a sidebar of panes.
+    /// A sidebar holds anything, or has no panes. A sidebar's rows are the document's panes.
     case unsupportedSidebar(line: Int)
 
     /// A document has panes but no sidebar to switch them.
@@ -1469,11 +1469,11 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
     /// slider.
     case invalidStep(owner: String)
 
-    /// A menu holds another menu. The spec allows submenus, but Hudini reads menus without them.
+    /// A menu holds another menu. Submenus are part of the spec, but Hudini doesn't read them yet.
     case unsupportedSubmenu(menu: String, line: Int)
 
-    /// A status item holds menus, controls, or visuals. The spec allows them, but Hudini reads
-    /// status items that are buttons.
+    /// A status item's document has menus, controls, or visuals. A status item is a button, and
+    /// holds nothing.
     case unsupportedStatusItem(String, line: Int)
 
     /// An appearance has two `<Theme>`s for the same look: two with no `mode`, or two with the
@@ -1526,8 +1526,8 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
         case let .unsupportedFeature(feature):
             "UIScript document requires '\(feature)', which this reader doesn't know. Remove it from the document's requires, or use a reader that knows it."
         case let .unknownElement(name, line):
-            UIScript.elementsOutsideSubset.contains(name)
-                ? "UIScript line \(line): element '\(name)' is part of UIScript, but outside the subset Hudini reads."
+            UIScript.retiredElements.contains(name)
+                ? "UIScript line \(line): element '\(name)' was removed from UIScript on 2026-12-10."
                 : "UIScript line \(line): element '\(name)' is not supported."
         case let .unexpectedNesting(name, line):
             "UIScript line \(line): element '\(name)' can't be nested there. Only a 'Tab', a 'Pane', a 'Grid', or a 'Menu' holds elements, and only a grid inside a tab or pane holds anything in turn."
@@ -1540,7 +1540,7 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
         case let .gridOverflow(grid, holds, fits):
             "Grid '\(grid)' holds \(holds) controls, but its cells fit \(fits). A grid doesn't scroll, so make it larger or its cells smaller."
         case let .unsupportedSidebar(line):
-            "UIScript line \(line): Hudini reads a sidebar of panes. A sidebar that holds controls, or whose rows the host fills, is outside the subset it reads."
+            "UIScript line \(line): a 'Sidebar' lists the document's panes, so it needs at least one, and holds nothing itself."
         case let .panesWithoutSidebar(line):
             "UIScript line \(line): panes need a 'Sidebar' to switch them."
         case let .paneUsesBothForms(pane):
@@ -1610,9 +1610,9 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
         case let .invalidValueRange(owner):
             "UIScript value range for '\(owner)' must have minValue below maxValue and requires a slider or progress bar."
         case let .unsupportedSubmenu(menu, line):
-            "UIScript line \(line): menu '\(menu)' holds another menu. Hudini reads menus without submenus."
+            "UIScript line \(line): menu '\(menu)' holds another menu. Submenus are part of UIScript, but Hudini doesn't read them yet."
         case let .unsupportedStatusItem(name, line):
-            "UIScript line \(line): status item '\(name)' holds menus, controls, or visuals. Hudini reads status items that are buttons, holding nothing."
+            "UIScript line \(line): status item '\(name)' is a button, so its document has no menus, controls, or visuals."
         case let .duplicateTheme(mode?, line):
             "Appearance line \(line): only one 'Theme' with mode '\(mode)' is allowed."
         case let .duplicateTheme(nil, line):
