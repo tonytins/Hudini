@@ -329,3 +329,44 @@ private func cellMiddle(_ index: Int) -> Vector2 {
     view.updateTooltip(pointer: Vector2(x: 10 + 31, y: 30), origin: .zero, elapsed: 1)
     #expect(view.pendingTooltip == "g")
 }
+
+// MARK: Buttons a host draws
+
+@Test func aHostCanDrawSomeButtonsItself() throws {
+    let view = try gridView("""
+    <Grid name='swatches' x='0' y='0' width='200' height='100' \(cells)>
+      <Button name='blue'/>
+      <Button name='teal'/>
+    </Grid>
+    """)
+    var drawn: [String: (bounds: Rectangle, state: UIScript.ButtonState)] = [:]
+    view.drawButton = { name, bounds, state in
+        drawn[name] = (bounds, state)
+        return true
+    }
+    view.setSelected(true, named: "teal")
+    view.setDisabled(true, named: "blue")
+
+    view.draw(at: Vector2(x: 5, y: 5))
+
+    #expect(drawn["blue"]?.bounds == Rectangle(x: 5, y: 5, width: 28, height: 24))
+    #expect(drawn["blue"]?.state == .disabled)
+    #expect(drawn["teal"]?.bounds == Rectangle(x: 41, y: 5, width: 28, height: 24))
+    #expect(drawn["teal"]?.state == .pressed)
+    // A button the host draws still reports its presses.
+    #expect(view.pressButton(at: Vector2(x: 50, y: 15), origin: Vector2(x: 5, y: 5)) == .pressed(control: "teal"))
+}
+
+@Test func aHiddenButtonIsntOfferedToTheHost() throws {
+    let view = try gridView("<Grid name='g' x='0' y='0' width='200' height='100' \(cells)><Button name='b'/></Grid>")
+    var names: [String] = []
+    view.drawButton = { name, _, _ in
+        names.append(name)
+        return true
+    }
+    view.setHidden(true, named: "g")
+
+    view.draw(at: .zero)
+
+    #expect(names.isEmpty)
+}

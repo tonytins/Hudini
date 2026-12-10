@@ -6,8 +6,9 @@
 //   overview with its minimap (city/overview.uix), and the status bar with its news ticker
 //   (city/status.uix), a <Panel> along the screen's bottom. The host draws them under the windows and
 //   keeps clicks on them off the map. The manager's work area ends above the status bar, so windows
-//   can't be dragged under it. The tool palette is a <Grid> of buttons, the zones in their map
-//   colors. Pressing one chooses that tool, and the demo selects its button.
+//   can't be dragged under it. The tool palette is a <Grid> of buttons. The demo draws the
+//   zones' buttons itself, as circles in their map colors, through UIView.drawButton. Pressing a
+//   button chooses that tool, and the demo selects it.
 // - Windows run by a WindowManager, each a small class with its own handler, so its logic lives with
 //   it rather than in one big switch in the game loop:
 //   - BudgetWindow (city/budget.uix) is modal, and the city pauses while any modal window is open.
@@ -592,6 +593,19 @@ final class CityDemo {
         )
         self.theme = theme
         tools = UIView(script: loadCityScript(named: "tools"), theme: theme)
+        // The zones' buttons are circles in the colors the map draws them, which come from the
+        // game's tiles rather than the document. The other tools draw as plain buttons.
+        tools.drawButton = { name, bounds, state in
+            guard let zone = Tool(rawValue: name), [.residential, .commercial, .industrial].contains(zone) else {
+                return false
+            }
+            let center = Vector2(x: bounds.x + (bounds.width / 2), y: bounds.y + (bounds.height / 2))
+            DrawCircleV(center, (min(bounds.width, bounds.height) / 2) - 3, zone.tile.color)
+            if state == .pressed || state == .hovered {
+                theme.outlineRectangle(bounds, state == .pressed ? theme.accent : theme.border)
+            }
+            return true
+        }
         overview = UIView(script: loadCityScript(named: "overview"), theme: theme)
         status = UIView(script: loadCityScript(named: "status"), theme: theme)
         confirm = ConfirmWindow(theme: theme)

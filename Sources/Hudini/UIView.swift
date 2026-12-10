@@ -495,6 +495,17 @@ public final class UIView {
         boundsOverrides[name] = bounds
     }
 
+    /// Draws a button in its bounds in place of the view's own drawing, or `nil` to let the view
+    /// draw every button. Return `true` when it drew the button, which then draws nothing of its
+    /// own, not even its text, or `false` to let the view draw it.
+    ///
+    /// Use it for a button whose face comes from game data rather than the document, such as a
+    /// swatch of a color the game picks. The state is the one the button's image would show: a
+    /// selected button shows `.pressed`, and a disabled one `.disabled`. Presses, tooltips, and
+    /// selection work as for any button. Set it before drawing; a ``WindowFrame`` showing the
+    /// view uses it too.
+    public var drawButton: ((_ name: String, _ bounds: Rectangle, _ state: UIScript.ButtonState) -> Bool)?
+
     /// The menus the view's document puts in a global menu bar, with titles from string tables
     /// resolved. A view doesn't draw them: a host shows them in a ``MenuBar`` while the view's
     /// window is in front.
@@ -1213,8 +1224,11 @@ public final class UIView {
     }
 
     private func drawButton(_ control: UIScript.Control, in bounds: Rectangle) {
-        let style = resolvedStyle(for: control)
         let state = buttonState(of: control, in: bounds)
+        if drawButton?(control.name, bounds, state) == true {
+            return
+        }
+        let style = resolvedStyle(for: control)
         if let image = control.image {
             drawImage(named: image, state: state, in: bounds)
         } else {

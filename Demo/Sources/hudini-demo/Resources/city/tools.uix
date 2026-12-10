@@ -1,22 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- The tool palette, a HUD panel along the map's top left. It never stacks with windows, so the
-     host draws it outside the WindowManager. The tools are buttons in a grid, the zones in the
-     colors the map draws them. A press chooses a tool, and the host selects its button. -->
+     host draws it outside the WindowManager. The tools are buttons in a grid. The host draws the
+     zones' buttons as circles in the colors the map draws them, so their text is only for a host
+     that doesn't. A press chooses a tool, and the host selects its button. -->
 <UIScript version="1">
   <Window width="104" height="170"/>
 
   <Style name="heading" textColor="accent"/>
   <Style name="note" textColor="secondaryText" fontSize="caption"/>
   <Style name="tool" textColor="text" selectedTextColor="accent" fontSize="caption"/>
-  <Style name="homes" backgroundColor="#5AAA5F" textColor="#14181E" selectedTextColor="#FFFFFF" fontSize="caption"/>
-  <Style name="shops" backgroundColor="#5082D2" textColor="#14181E" selectedTextColor="#FFFFFF" fontSize="caption"/>
-  <Style name="industry" backgroundColor="#CDAF50" textColor="#14181E" selectedTextColor="#FFFFFF" fontSize="caption"/>
 
   <Text name="heading" x="8" y="6" width="88" height="16" style="heading" text="Tools"/>
   <Grid name="tools" x="8" y="26" width="88" height="98" cellWidth="42" cellHeight="30" spacing="4">
-    <Button name="residential" style="homes" text="Homes"/>
-    <Button name="commercial" style="shops" text="Shops"/>
-    <Button name="industrial" style="industry" text="Ind."/>
+    <Button name="residential" style="tool" text="Homes"/>
+    <Button name="commercial" style="tool" text="Shops"/>
+    <Button name="industrial" style="tool" text="Ind."/>
     <Button name="road" style="tool" text="Road"/>
     <Button name="park" style="tool" text="Park"/>
     <Button name="bulldoze" style="tool" text="Doze"/>
