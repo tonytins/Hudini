@@ -1,0 +1,330 @@
+import Raylib
+
+/// One control as it stands at one moment: what it is, where it is on the screen, and its state.
+///
+/// A snapshot is for a tool that reads the screen, such as a script or an agent checking a game,
+/// that needs to know what's shown and where to click without reading pixels. It's made from the
+/// same reads a host uses, such as ``UIView/text(named:)`` and ``UIView/isDisabled(named:)``, so it
+/// never disagrees with them. Hudini only makes it: writing it anywhere is the game's choice.
+public struct ControlSnapshot: Equatable, Sendable {
+    /// What a control is: one of a document's elements, written as its element is with a
+    /// lowercase first letter, or a part of a window's frame.
+    public enum Kind: String, Equatable, Sendable {
+        /// A `<Text>`.
+        case text
+        /// A `<FormattedText>`.
+        case formattedText
+        /// A `<Button>`.
+        case button
+        /// A `<TextField>`.
+        case textField
+        /// A `<TextArea>`.
+        case textArea
+        /// A `<List>`.
+        case list
+        /// A `<Slider>`.
+        case slider
+        /// A `<ProgressBar>`.
+        case progressBar
+        /// A `<Region>`, which the host draws into.
+        case region
+        /// A `<Grid>`. Its controls follow it, each in its cell.
+        case grid
+        /// A window's close button.
+        case closeButton
+        /// A window's minimize button.
+        case minimizeButton
+        /// A window's title, where the title bar shows it.
+        case title
+        /// A document's `<TitleField>`, the title bar's editable title.
+        case titleField
+        /// A `<ToolbarItem>` on the title bar.
+        case toolbarItem
+        /// A `<Pane>`'s row in its window's sidebar.
+        case sidebarRow
+        /// A menu's title in a window's own menu bar.
+        case menu
+    }
+
+    /// The most rows a list's snapshot carries. ``rowCount`` says how many it has.
+    public static let maximumRows = 100
+
+    /// The control's name in its document. A part of a frame with no name of its own, such as the
+    /// close button, is named after its kind.
+    public let name: String
+    /// What the control is.
+    public let kind: Kind
+    /// Where it is on the screen.
+    public let bounds: Rectangle
+    /// The text it shows or holds, or `nil` for none. A secure text field's is always `nil`.
+    public let text: String?
+    /// A slider's or progress bar's value, or `nil` for any other control.
+    public let value: Float?
+    /// A list's first ``maximumRows`` rows, or none for any other control.
+    public let rows: [String]
+    /// How many rows a list has, or `nil` for any other control.
+    public let rowCount: Int?
+    /// The chosen row of a selectable list, from 0, or `nil` for none.
+    public let selectedRow: Int?
+    /// Whether it draws and takes input: the host hasn't hidden it, it's in the selected tab and
+    /// pane, and its container has room for it. A control that isn't shown is still listed.
+    public let isShown: Bool
+    /// Whether the host disabled it.
+    public let isDisabled: Bool
+    /// Whether it's selected: a toggled button, the selected tab's toolbar item, or the selected
+    /// pane's sidebar row.
+    public let isSelected: Bool
+    /// Whether it has the keyboard.
+    public let isFocused: Bool
+
+    /// Creates a snapshot of a control. Every parameter but the first three sets the property of
+    /// the same name, and defaults to none, or `false`.
+    ///
+    /// - Parameters:
+    ///   - name: The control's name.
+    ///   - kind: What the control is.
+    ///   - bounds: Where it is on the screen.
+    ///   - text: The text it shows or holds.
+    ///   - value: A slider's or progress bar's value.
+    ///   - rows: A list's rows, of which only the first ``maximumRows`` are kept.
+    ///   - rowCount: How many rows a list has.
+    ///   - selectedRow: The chosen row of a selectable list.
+    ///   - isShown: Whether it draws and takes input.
+    ///   - isDisabled: Whether the host disabled it.
+    ///   - isSelected: Whether it's selected.
+    ///   - isFocused: Whether it has the keyboard.
+    public init(
+        name: String,
+        kind: Kind,
+        bounds: Rectangle,
+        text: String? = nil,
+        value: Float? = nil,
+        rows: [String] = [],
+        rowCount: Int? = nil,
+        selectedRow: Int? = nil,
+        isShown: Bool = true,
+        isDisabled: Bool = false,
+        isSelected: Bool = false,
+        isFocused: Bool = false
+    ) {
+        self.name = name
+        self.kind = kind
+        self.bounds = bounds
+        self.text = text
+        self.value = value
+        self.rows = Array(rows.prefix(Self.maximumRows))
+        self.rowCount = rowCount
+        self.selectedRow = selectedRow
+        self.isShown = isShown
+        self.isDisabled = isDisabled
+        self.isSelected = isSelected
+        self.isFocused = isFocused
+    }
+}
+
+/// One window as it stands at one moment: its title, where it is, and its controls.
+///
+/// See ``ControlSnapshot`` for what a snapshot is for.
+public struct WindowSnapshot: Equatable, Sendable {
+    /// The title the title bar shows: the title field's text, or its placeholder while it's
+    /// empty, in a document with one.
+    public let title: String
+    /// Where the window is on the screen, title bar included.
+    public let bounds: Rectangle
+    /// Whether it's the window in front, which takes the input.
+    public let isFront: Bool
+    /// Whether it's minimized, and so not drawn.
+    public let isMinimized: Bool
+    /// Whether it's modal, holding all input while it's open.
+    public let isModal: Bool
+    /// The frame's parts, then the view's controls, in its document's order. A minimized window
+    /// has none, since nothing of it can be clicked.
+    public let controls: [ControlSnapshot]
+
+    /// Creates a snapshot of a window. Each parameter sets the property of the same name.
+    ///
+    /// - Parameters:
+    ///   - title: The title the title bar shows.
+    ///   - bounds: Where the window is on the screen.
+    ///   - isFront: Whether it's the window in front.
+    ///   - isMinimized: Whether it's minimized.
+    ///   - isModal: Whether it's modal.
+    ///   - controls: The frame's parts and the view's controls.
+    public init(
+        title: String,
+        bounds: Rectangle,
+        isFront: Bool = false,
+        isMinimized: Bool = false,
+        isModal: Bool = false,
+        controls: [ControlSnapshot] = []
+    ) {
+        self.title = title
+        self.bounds = bounds
+        self.isFront = isFront
+        self.isMinimized = isMinimized
+        self.isModal = isModal
+        self.controls = controls
+    }
+}
+
+extension UIView {
+    /// Returns a snapshot of every control in the view, in its document's order, for a view whose
+    /// corner is at `origin`.
+    ///
+    /// Controls that aren't shown are listed too, with ``ControlSnapshot/isShown`` off. Visuals
+    /// aren't listed, since they take no input. The title field is the frame's, so a
+    /// ``WindowFrame`` lists it.
+    public func snapshot(at origin: Vector2) -> [ControlSnapshot] {
+        script.controls.map { control in
+            snapshot(of: control, at: origin)
+        }
+    }
+
+    private func snapshot(of control: UIScript.Control, at origin: Vector2) -> ControlSnapshot {
+        let name = control.name
+        let list = list(named: name)
+        let field = textField(named: name)
+        let isSecret = field?.isSecure == true
+        let isFocused = field?.isFocused == true || textArea(named: name)?.isFocused == true || focusedSlider == name
+        return ControlSnapshot(
+            name: name,
+            kind: ControlSnapshot.Kind(control.type),
+            bounds: bounds(named: name, at: origin) ?? Rectangle(x: origin.x, y: origin.y, width: 0, height: 0),
+            text: isSecret || list != nil ? nil : text(named: name),
+            value: value(named: name),
+            rows: list?.items ?? [],
+            rowCount: list?.items.count,
+            selectedRow: list?.selectedIndex,
+            isShown: isShown(name),
+            isDisabled: isDisabled(named: name),
+            isSelected: isSelected(named: name),
+            isFocused: isFocused
+        )
+    }
+}
+
+extension WindowFrame {
+    /// Returns a snapshot of the window drawn at `bounds`: its close and minimize buttons, its
+    /// title or title field, its toolbar items, its sidebar's rows, its menu bar's menus, then its
+    /// view's controls.
+    ///
+    /// ``WindowManager/snapshot()`` adds whether the window is in front, minimized, or modal.
+    public func snapshot(in bounds: Rectangle) -> WindowSnapshot {
+        WindowSnapshot(title: displayedTitle.text, bounds: bounds, controls: frameSnapshot(in: bounds) + viewSnapshot(in: bounds))
+    }
+
+    private func frameSnapshot(in bounds: Rectangle) -> [ControlSnapshot] {
+        var parts: [ControlSnapshot] = []
+        if showsCloseButton {
+            parts.append(ControlSnapshot(name: "closeButton", kind: .closeButton, bounds: buttonBounds(bounds, slot: 0)))
+        }
+        if showsMinimizeButton {
+            let slot = showsCloseButton ? 1 : 0
+            parts.append(ControlSnapshot(name: "minimizeButton", kind: .minimizeButton, bounds: buttonBounds(bounds, slot: slot)))
+        }
+        parts.append(titleSnapshot(in: bounds))
+        parts += toolbarSnapshot(in: bounds)
+        parts += sidebarSnapshot(in: bounds)
+        parts += menuSnapshot(in: bounds)
+        return parts
+    }
+
+    private func titleSnapshot(in bounds: Rectangle) -> ControlSnapshot {
+        let area = titleBounds(bounds)
+        guard let view, let field = view.script.titleField else {
+            return ControlSnapshot(name: "title", kind: .title, bounds: area, text: title)
+        }
+        return ControlSnapshot(
+            name: field.name,
+            kind: .titleField,
+            bounds: area,
+            text: view.text(named: field.name) ?? "",
+            isDisabled: view.isDisabled(named: field.name),
+            isFocused: isEditingTitle
+        )
+    }
+
+    private func toolbarSnapshot(in bounds: Rectangle) -> [ControlSnapshot] {
+        guard let view else {
+            return toolbarItems.indices.map { index in
+                ControlSnapshot(
+                    name: toolbarItems[index],
+                    kind: .toolbarItem,
+                    bounds: toolBounds(bounds, index),
+                    text: toolbarItems[index],
+                    isSelected: selectedToolbarIndex == index
+                )
+            }
+        }
+        return view.script.toolbarItems.enumerated().map { index, item in
+            ControlSnapshot(
+                name: item.name,
+                kind: .toolbarItem,
+                bounds: toolBounds(bounds, index),
+                text: item.title,
+                isDisabled: view.isDisabled(named: item.name),
+                isSelected: view.isSelected(named: item.name)
+            )
+        }
+    }
+
+    // A row that runs past the sidebar's bottom isn't drawn in full, and takes no clicks.
+    private func sidebarSnapshot(in bounds: Rectangle) -> [ControlSnapshot] {
+        guard let view, let strip = sidebarBounds(in: bounds), let panes = view.script.sidebar?.panes else {
+            return []
+        }
+        return panes.enumerated().compactMap { index, pane in
+            guard let row = sidebarRowBounds(in: bounds, index) else {
+                return nil
+            }
+            return ControlSnapshot(
+                name: pane.name,
+                kind: .sidebarRow,
+                bounds: row,
+                text: pane.title,
+                isShown: row.y + row.height <= strip.y + strip.height,
+                isSelected: view.isSelected(named: pane.name)
+            )
+        }
+    }
+
+    private func menuSnapshot(in bounds: Rectangle) -> [ControlSnapshot] {
+        guard let menuBar, let bar = menuBarBounds(in: bounds) else {
+            return []
+        }
+        return menuBar.menus.enumerated().map { index, menu in
+            ControlSnapshot(
+                name: menu.name,
+                kind: .menu,
+                bounds: menuBar.titleBounds(index, in: bar),
+                text: menu.title,
+                isSelected: menuBar.openMenu == index
+            )
+        }
+    }
+
+    private func viewSnapshot(in bounds: Rectangle) -> [ControlSnapshot] {
+        guard let view else {
+            return []
+        }
+        let content = viewBounds(in: bounds)
+        return view.snapshot(at: Vector2(x: content.x, y: content.y))
+    }
+}
+
+extension ControlSnapshot.Kind {
+    init(_ type: UIScript.ControlType) {
+        switch type {
+        case .text: self = .text
+        case .formattedText: self = .formattedText
+        case .button: self = .button
+        case .textField: self = .textField
+        case .textArea: self = .textArea
+        case .list: self = .list
+        case .slider: self = .slider
+        case .progressBar: self = .progressBar
+        case .region: self = .region
+        case .grid: self = .grid
+        }
+    }
+}

@@ -444,7 +444,7 @@ public final class WindowFrame {
     }
 
     // What the bar shows as the title, and whether that's the field's placeholder.
-    private var displayedTitle: (text: String, isPlaceholder: Bool) {
+    var displayedTitle: (text: String, isPlaceholder: Bool) {
         guard let view, let field = view.script.titleField else {
             return (_title, false)
         }
@@ -918,7 +918,7 @@ public final class WindowFrame {
 
     // The close button sits in the first slot at the bar's left, and the minimize button after it,
     // or in the first slot when there's no close button.
-    private func buttonBounds(_ bounds: Rectangle, slot: Int) -> Rectangle {
+    func buttonBounds(_ bounds: Rectangle, slot: Int) -> Rectangle {
         Rectangle(
             x: bounds.x + Float(Self.margin) - 2 + Float(slot * Self.buttonHit),
             y: bounds.y + Float((Self.titleHeight - Self.buttonHit) / 2),

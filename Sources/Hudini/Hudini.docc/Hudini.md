@@ -64,6 +64,11 @@ The format's details, and which parts of the UIScript spec Hudini reads, are in
 - ``FormLayoutControl``
 - ``TextWrapper``
 
+### Snapshots
+
+- ``ControlSnapshot``
+- ``WindowSnapshot``
+
 ### Look
 
 - ``InterfaceTheme``

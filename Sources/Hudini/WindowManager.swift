@@ -222,6 +222,24 @@ public final class WindowManager {
         index(of: window).map { window.place(at: entries[$0].start) }
     }
 
+    /// Returns a snapshot of every open window, minimized ones included, from back to front, in
+    /// the order of ``windows``. See ``ControlSnapshot`` for what a snapshot is for.
+    public func snapshot() -> [WindowSnapshot] {
+        let front = frontWindow
+        return entries.map { entry in
+            let bounds = entry.frame.place(at: entry.start)
+            let window = entry.frame.snapshot(in: bounds)
+            return WindowSnapshot(
+                title: window.title,
+                bounds: bounds,
+                isFront: entry.frame === front,
+                isMinimized: entry.isMinimized,
+                isModal: entry.isModal,
+                controls: entry.isMinimized ? [] : window.controls
+            )
+        }
+    }
+
     /// Returns the frontmost showing window under `point`, or `nil`.
     public func window(at point: Vector2) -> WindowFrame? {
         entries.last { entry in

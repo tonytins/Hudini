@@ -27,6 +27,7 @@ form layout.
 - Panels that swap by mode, sit inside each other, or open in their own window
 - Confirmation and notice panels
 - Button rows with hit testing and enabled states
+- Snapshots of what windows and views show: each control's name, kind, place on the screen, text, and state, for a script or an agent checking a game without reading pixels
 - A 2D camera with pointer-centered zoom and coordinate conversion
 - Declarative, vertically stacked form layout
 - Per-interface themes with colors, a font, text sizes, rounded corners, and glossy title bars
