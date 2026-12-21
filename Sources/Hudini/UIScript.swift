@@ -5,8 +5,9 @@ import Raylib
 ///
 /// UIScript documents describe presentation. The host game remains responsible
 /// for control state, actions, and resolving image and localized-string data.
-/// Hudini keeps the UIScript format's spec, in `docs/SPEC.md`, and reads all of it but
-/// submenus. See `docs/UISCRIPT.md` for how a host uses it.
+/// Hudini keeps the UIScript Extended format's spec, in `docs/uiscript/UIX.md`, and
+/// reads all of it but submenus. See `docs/UISCRIPT.md` for how a host uses it, and
+/// `docs/uiscript/UIS.md` for the original `.uis` format Hudini also reads.
 public struct UIScript: Sendable {
     /// The newest document version this reader understands.
     public static let supportedVersion = 1

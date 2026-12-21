@@ -5,12 +5,13 @@ size, resources, styles, decorative images, and controls. `UIScript` reads it an
 `UIView` builds, updates, and draws it. The host game owns live data, actions,
 images, and localized text.
 
-**The format's spec is [SPEC.md](SPEC.md),** which Hudini keeps. VentureOS kept it
-from 2026-11-20 until 2026-12-10, when it came back here; the spec now describes
-what Hudini reads.
+**The format's spec is [UIScript Extended](uiscript/UIX.md),** which Hudini keeps.
+VentureOS kept it from 2026-11-20 until 2026-12-10, when it came back here; the
+spec now describes what Hudini reads. The original Maxis format (`.uis`) is
+described in [UIS.md](uiscript/UIS.md).
 
-This page says how a Swift host uses it. Hudini also reads Maxis' `.uis` files into
-the same model; see [Reading `.uis` files](#reading-uis-files).
+This page says how a Swift host uses both forms. Hudini reads `.uis` files into
+the same model; see [Reading `.uis` in Hudini](uiscript/UIS.md#reading-uis-in-hudini).
 
 ## What Hudini reads
 
@@ -553,62 +554,6 @@ On Linux, `XMLParser` comes from `FoundationXML`, which links the system's
 `libxml2.so.2` at runtime. Games shipping on Linux need that library installed or
 bundled.
 
-## Reading `.uis` files
-
-`UIScript(uisData:)` and `UIScript(uisContentsOf:)` read Maxis' `.uis` format into
-the same model, so `UIView` draws the result like any other document. See
-[`debugbar.uis`](../Demo/Sources/hudini-demo/Resources/debugbar.uis) for an original
-example.
-
-| `.uis` | Becomes |
-| --- | --- |
-| `DefineImage` | `<Image>`. Images used by `AddButton` have four states unless `ImageStates` says otherwise. |
-| `DefineString` | `<String>`, whose table is `stringDir:stringTable`. |
-| `AddText`, `AddFormatedText`, `AddButton` | `<Text>`, `<FormattedText>`, `<Button>` |
-| `AddTextEdit`, `AddListBox`, `AddSlider` | `<TextField>`, `<List>`, `<Slider>` |
-| `AddProgressBar` | `<ProgressBar>` |
-| `SetControlProperties "DialogSize"` | `<Window>`. Without one, the window fits the sizes the file states, which leaves out any size that comes from an image. |
-| `SetControlProperties` | A setting, available from `setting(named:)`. |
-| `SetControlProperties` with an `image` and `position` | Also a hidden `<Visual>`. |
-| `SetControlProperties` with a `position` and `size` | Also a hidden `<Region>`. |
-| `Begin`, `End`, `SetSharedProperties` | Copied onto each control in the scope. |
-
-A control's colors and font become a `<Style>` named after it. Names ignore case,
-as they do in real files, and `id` becomes `legacyID`.
-
-### Settings
-
-Game code gives `SetControlProperties` entries their meaning. They hold alternate
-art, animation frames, and positions that code applies when it needs them, so
-nothing from one draws until the host asks. Show a visual or region with
-`setHidden(false, named:)`, and read anything else from the setting:
-
-```swift
-let setting = script.setting(named: "PanelPosition") // Names ignore case.
-let position = setting?.position
-let columns = setting?.number("pageSize")
-let colors = setting?.numbers("normal") // A tuple such as (255,249,157).
-```
-
-### What gets reported
-
-A `.uis` file relies on game code for much of its meaning, so the reader is more
-forgiving than the XML parser. Only broken syntax throws, such as an unclosed tag
-or an unmatched `<End>`. Everything else is reported, and hosts should check both
-lists:
-
-- `conversionNotes` lists tags and values with no faithful equivalent, such as a
-  reference to an undefined image or a control with no size.
-- `ignoredAttributes` lists attributes the model has no place for, such as
-  `tracking` or `opaque`.
-
-Lists and text areas show their own scroll bars, so a `.uis` slider or scroll
-button placed beside one, which TSO's game code connected to it, reads as an
-ordinary slider or button that scrolls nothing. Hide it by name with
-`setHidden(_:named:)`. A slider runs along its longer side, so `orientation` is
-listed in `ignoredAttributes`. Only `alignment=3`, which centers, is understood. See
-the [roadmap's open questions](ROADMAP.md#open-questions) for what remains unknown.
-
 ## Reading CST text
 
 The Sims Online keeps its interface text in `.cst` tables, which `.uis` files refer
@@ -658,17 +603,17 @@ PearOS opens a window for Inbox's message.
 
 ## Change log
 
-The spec's change log is in [SPEC.md](SPEC.md#change-log), including the changes
-made while VentureOS kept it. Changes to Hudini's reader:
+The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
+including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
 - **2026-12-10, breaking:** Errors follow the spec Hudini keeps. `<Shelf>` and
   `<Item>` are refused with a message saying they were removed from UIScript, and
   `UIScript.retiredElements` lists them, replacing `elementsOutsideSubset`. The
   messages for a sidebar without panes, a status item holding anything, and a
   submenu say what the spec allows, rather than calling it outside Hudini's subset.
-- **2026-12-10:** The spec is back in Hudini, as [SPEC.md](SPEC.md), trimmed to
-  what Hudini reads, with submenus kept for later. This page is now the guide for
-  Swift hosts.
+- **2026-12-10:** The spec is back in Hudini, as
+  [UIScript Extended](uiscript/UIX.md), trimmed to what Hudini reads, with submenus
+  kept for later. This page is now the guide for Swift hosts.
 - **2026-12-10:** `Container`, which grids, tabs, and panes conform to: its `contents`,
   and `placement(ofContentAt:in:)`, which puts each one at its own frame, at a place in
   the container, or nowhere (`ContentPlacement`). `UIScript.containers` lists a

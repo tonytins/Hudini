@@ -2,10 +2,11 @@
 
 This directory holds Hudini's design notes and roadmap.
 
-- [The UIScript spec](SPEC.md) defines the XML interface format. Its text is in the
-  public domain under [CC0](LICENSE).
-- [UIScript in Hudini](UISCRIPT.md) describes how a Swift host uses the format, and
-  reading `.uis` files.
+- [UIScript](uiscript/README.md) covers the format's two forms: the original Maxis
+  `.uis` files ([UIS.md](uiscript/UIS.md)) and [UIScript Extended](uiscript/UIX.md),
+  Hudini's XML `.uix` format whose spec Hudini keeps. The spec texts are in the public
+  domain under [CC0](LICENSE).
+- [UIScript in Hudini](UISCRIPT.md) describes how a Swift host uses the format.
 - The Sims Online's text tables are specified in
   [SwiftCST's CST format](https://github.com/tonytins/swift-cst/blob/main/doc/CST.md), which also reads them.
 - [Roadmap](ROADMAP.md) tracks the milestones so far and the questions still open.

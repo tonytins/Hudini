@@ -3,8 +3,8 @@
 ## Project structure
 
 Hudini is a Swift library for game interfaces built with raylib-swift, by Tony Bark. Games describe their windows in
-UIScript, an XML format kept in [docs/SPEC.md](docs/SPEC.md), and Hudini lays them out, draws them, and reports what
-the player did. What goes in follows what the games built on it need, CityLimits, Simburbia, and Distro Tycoon 2
+UIScript, an XML format kept in [docs/uiscript/UIX.md](docs/uiscript/UIX.md), and Hudini lays them out, draws them,
+and reports what the player did. What goes in follows what the games built on it need, CityLimits, Simburbia, and Distro Tycoon 2
 among them, even when only one of them uses it. See [the roadmap](docs/ROADMAP.md) for where it's going.
 
 This file holds the rules every change follows. Read the guide for the work at hand rather than all of the docs.
@@ -13,7 +13,7 @@ This file holds the rules every change follows. Read the guide for the work at h
 | --- | --- |
 | Finding where something lives | [Project structure](#project-structure) |
 | Building or checking a change | [Build and test](#build-and-test) |
-| The UIScript format, or a reader of it | [docs/SPEC.md](docs/SPEC.md), [docs/UISCRIPT.md](docs/UISCRIPT.md), and [The format](#the-format) |
+| The UIScript format, or a reader of it | [docs/uiscript/README.md](docs/uiscript/README.md), [docs/uiscript/UIX.md](docs/uiscript/UIX.md), [docs/uiscript/UIS.md](docs/uiscript/UIS.md), [docs/UISCRIPT.md](docs/UISCRIPT.md), and [The format](#the-format) |
 | A control, a window, or drawing | [Swift and raylib](#swift-and-raylib) and [REVIEW.md](REVIEW.md) |
 | The roadmap or documentation status | [docs/ROADMAP.md](docs/ROADMAP.md) and [Keeping docs current](#keeping-docs-current) |
 
@@ -145,7 +145,8 @@ If none of these environments are available, stop and say so.
 
 Describe only what works today.
 
-- `docs/SPEC.md` when the format changes, and `docs/UISCRIPT.md` when how Hudini reads or shows it changes.
+- `docs/uiscript/UIX.md` when the `.uix` format changes, `docs/uiscript/UIS.md` when the `.uis` format or how
+  Hudini reads it changes, and `docs/UISCRIPT.md` when how Hudini reads or shows a document changes.
 - `docs/ROADMAP.md`: tick what landed, with what checked it.
 - `README.md` when a feature or the setup changes, and the DocC catalogue with the public API.
 - This file when the layout or the rules change.

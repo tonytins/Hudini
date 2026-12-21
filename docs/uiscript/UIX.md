@@ -1,15 +1,15 @@
-# UIScript Format
+# UIScript Extended
 
-A UIScript document is an XML file describing one interface: its window size, resources, styles, decorative images,
-and controls. A reader turns it into a model, and a host builds, updates, and draws an interface from that model,
-supplying the live data, actions, images, and localized text. The format describes presentation only. It's inspired
-by The Sims Online's `.uis` files.
+UIScript Extended is a UIScript document as an XML file (`.uix`): one interface's window size, resources, styles,
+decorative images, and controls. A reader turns it into a model, and a host builds, updates, and draws an interface
+from that model, supplying the live data, actions, images, and localized text. The format describes presentation
+only. It extends Maxis' original UIScript format (`.uis`), described in [UIS.md](UIS.md).
 
 This is the official spec, and Hudini keeps it. Hudini's reader, a Swift interface library for raylib games, follows
-it; [UISCRIPT.md](UISCRIPT.md) covers its Swift API and its reader for Maxis' `.uis` files. See [Readers](#readers)
-for what it doesn't read yet.
+it; [UISCRIPT.md](../UISCRIPT.md) covers its Swift API, and [UIS.md](UIS.md) its reader for Maxis' `.uis` files. See
+[Readers](#readers) for what it doesn't read yet.
 
-The spec text is in the public domain under [CC0](./LICENSE), so anyone may implement it.
+The spec text is in the public domain under [CC0](../LICENSE), so anyone may implement it.
 
 ## Status
 
@@ -26,9 +26,9 @@ VentureOS's change log is carried over below.
 
 ## Files
 
-UIScript documents use the `.uix` extension. The contents are XML, so `.uix` only says which format it is, and keeps
-documents apart from Maxis' `.uis` files. A reader must not depend on the extension: documents named `.xml` still
-load.
+UIScript Extended documents use the `.uix` extension. The contents are XML, so `.uix` only says which format it is,
+and keeps documents apart from Maxis' original `.uis` files ([UIS.md](UIS.md)). A reader must not depend on the
+extension: documents named `.xml` still load.
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -792,10 +792,10 @@ The format leaves to the host everything about live data and drawing. A host:
 ### Hudini
 
 Hudini reads version 1, all of this spec but submenus, which it refuses (`UIScriptError.unsupportedSubmenu`) until it
-shows them. A host can also read a game's windows with an [appearance](UISCRIPT.md#appearances): a separate document
-of images, styles, fonts, themes, and scroll bar art they share, which a window uses by name without declaring. It
-isn't part of this spec, and no element of it appears in a window. [UISCRIPT.md](UISCRIPT.md) says how a Swift host
-uses Hudini, and how it reads `.uis` files into the same model.
+shows them. A host can also read a game's windows with an [appearance](../UISCRIPT.md#appearances): a separate
+document of images, styles, fonts, themes, and scroll bar art they share, which a window uses by name without
+declaring. It isn't part of this spec, and no element of it appears in a window. [UISCRIPT.md](../UISCRIPT.md) says
+how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files into the same model.
 
 ## Change log
 
