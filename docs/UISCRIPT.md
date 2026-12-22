@@ -193,7 +193,8 @@ case let .submittedForm(form: "joinForm", texts: texts):
   Every other button in the form still reports `.pressed`.
 - Fields keep their text, so a player can correct a form the game turns down. With
   `clears="true"`, as for a chat, the form empties them itself, after taking the text
-  the event carries. Focus stays where it was.
+  the event carries, and the field the player was typing in keeps the keyboard when
+  the button submits, ready for the next message. Take it away with `clearFocus()`.
 - An empty form still submits. Check for what the game needs, or disable the `submit`
   button until it's there, which holds back Enter and double-clicks too.
 - Read a form's other controls by name, such as a list's `selectedIndex` or a

@@ -223,3 +223,31 @@ nonisolated private let submitted = UIView.Event.submittedForm(
     #expect(view.pressButton(at: Vector2(x: 60, y: 10), origin: .zero) == .submittedForm(form: "f", texts: ["code": "42"]))
     #expect(view.submitField("code") == .submittedForm(form: "f", texts: ["code": "42"]))
 }
+
+@Test func aClearingFormKeepsTheKeyboardWhenItsButtonSubmits() throws {
+    let view = try filledView("submit='go' clears='true'")
+    let field = try #require(view.textField(named: "address"))
+    let area = try #require(view.textArea(named: "notes"))
+
+    // The press took focus from the field, as a press anywhere outside it does.
+    view.keepFocus(in: "address", after: [submitted])
+    #expect(field.isFocused)
+    field.setFocused(false)
+    view.keepFocus(in: "notes", after: [submitted])
+    #expect(area.isFocused && !field.isFocused)
+    area.setFocused(false)
+
+    // Another button, another form, or a field outside the form changes nothing.
+    view.keepFocus(in: "address", after: [.pressed(control: "cancel")])
+    view.keepFocus(in: "address", after: [.submittedForm(form: "other", texts: [:])])
+    view.keepFocus(in: "alone", after: [submitted])
+    #expect(!field.isFocused)
+    #expect(view.textField(named: "alone")?.isFocused == false)
+}
+
+@Test func aFormThatKeepsItsTextLetsItsButtonTakeFocus() throws {
+    let view = try filledView()
+
+    view.keepFocus(in: "address", after: [submitted])
+    #expect(view.textField(named: "address")?.isFocused == false)
+}

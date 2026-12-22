@@ -837,6 +837,7 @@ public final class UIView {
         let pointer = GetMousePosition()
         let isPressed = IsMouseButtonPressed(MouseButton.left)
         let pressedBar = isPressed ? scrollBarControl(at: pointer, origin: origin) : nil
+        let typingIn = focusedTextControl
         if isPressed, pressedBar == nil {
             focusedCheckbox = nil
             if let event = pressButton(at: pointer, origin: origin) {
@@ -875,6 +876,9 @@ public final class UIView {
                 events.append(event)
             }
             _ = textAreas[control.name]?.update(in: bounds)
+        }
+        if let typingIn {
+            keepFocus(in: typingIn, after: events)
         }
         updateTooltip(
             pointer: pointer,
@@ -1180,6 +1184,26 @@ public final class UIView {
             }
         }
         return .submittedForm(form: form.name, texts: texts)
+    }
+
+    // The text field or area with the keyboard, if any.
+    private var focusedTextControl: String? {
+        textFields.first { $0.value.isFocused }?.key ?? textAreas.first { $0.value.isFocused }?.key
+    }
+
+    /// Gives the keyboard back to the field or area that had it, when the press that took it submitted
+    /// its form and the form `clears`, so the player can go on to the next message or entry.
+    func keepFocus(in name: String, after events: [Event]) {
+        guard let form = formsByControl[name], form.clears else {
+            return
+        }
+        let isSubmitted = events.contains { event in
+            if case .submittedForm(form.name, texts: _) = event { true } else { false }
+        }
+        if isSubmitted {
+            textFields[name]?.setFocused(true)
+            textAreas[name]?.setFocused(true)
+        }
     }
 
     /// Toggles the checkbox with the keyboard, as Space does, unless it's hidden or disabled, or the

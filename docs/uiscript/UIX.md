@@ -484,8 +484,9 @@ one of its selectable lists, after the first click has selected it. A host that 
 - Submits a form whose fields are empty, since only the app knows which ones it needs.
 - Submits nothing while the `submit` button is disabled, whichever way the player tries, so an app can hold back a form
   that isn't ready.
-- With `clears`, empties the form's text fields and text areas after taking their text, except read-only ones. Without
-  it, they keep their text, so a player whose form is turned down can correct it.
+- With `clears`, empties the form's text fields and text areas after taking their text, except read-only ones, and
+  leaves the keyboard with the one being typed in, even when the button submits, ready for the next. Without it, they
+  keep their text, so a player whose form is turned down can correct it.
 
 Enter in a text area adds a line, in a form or out of one. A text field in no form reports `submitted` itself, as it
 always has.
