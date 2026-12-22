@@ -22,6 +22,7 @@ public final class UIView {
     private static let textLineGap = 4
     private static let missingImageSize: Float = 24
     private static let sliderThumbLength: Float = 10
+    private static let checkboxGap: Float = 8
     private static let tooltipDelay: Float = 0.5
     private static let tooltipPadding: Float = 4
     private static let tooltipGap: Float = 4
@@ -84,6 +85,11 @@ public final class UIView {
     /// lands elsewhere or ``clearFocus()`` is called. A host that uses those keys itself, such as to
     /// move a camera, leaves them alone while this is set.
     public private(set) var focusedSlider: String?
+
+    /// The checkbox Space toggles, if any: the last one pressed, until a press lands elsewhere or
+    /// ``clearFocus()`` is called. A host that uses Space itself, such as to pause, leaves it alone
+    /// while this is set.
+    public private(set) var focusedCheckbox: String?
     // The control with a tooltip the pointer rests on.
     private var hovered: String?
     private var hoveredSeconds: Float = 0
@@ -130,6 +136,9 @@ public final class UIView {
     public enum Event: Equatable, Sendable {
         /// An enabled button was pressed.
         case pressed(control: String)
+        /// The player checked or unchecked a checkbox, which already shows it. A host that refuses
+        /// the change puts it back with ``UIView/setSelected(_:named:)``.
+        case toggled(control: String, isOn: Bool)
         /// A text field submitted its text.
         case submitted(control: String, text: String)
         /// A slider moved to a new value, by dragging, a click on its track, or a key. With a
@@ -222,7 +231,7 @@ public final class UIView {
             let text = resolved(control.text)
             let theme = Self.theme(theme, for: control.name, namedFonts: namedFonts, monospaceNames: monospaceNames)
             switch control.type {
-            case .text, .formattedText, .button:
+            case .text, .formattedText, .button, .checkbox:
                 labels[control.name] = text
             case .list:
                 lists[control.name] = TextList(
@@ -533,7 +542,7 @@ public final class UIView {
         textAreas[name]
     }
 
-    /// Returns the text of a text, formatted text, button, text field, or text area control, or of
+    /// Returns the text of a text, formatted text, button, checkbox, text field, or text area control, or of
     /// the document's title field, or `nil` when it has none.
     ///
     /// Typing in a text area reports no event, so read its text here when the host needs it. While
@@ -542,7 +551,7 @@ public final class UIView {
         textFields[name]?.text ?? textAreas[name]?.text ?? labels[name]
     }
 
-    /// Replaces the text of a text, formatted text, button, text field, or text area control, or of
+    /// Replaces the text of a text, formatted text, button, checkbox, text field, or text area control, or of
     /// the document's title field.
     ///
     /// This is cheap enough to call every frame, for example for a clock or a
@@ -567,7 +576,7 @@ public final class UIView {
             return
         }
         switch script.control(named: name)?.type {
-        case .text, .formattedText, .button:
+        case .text, .formattedText, .button, .checkbox:
             labels[name] = text
         default:
             break
@@ -616,10 +625,11 @@ public final class UIView {
             / (range.upperBound - range.lowerBound)
     }
 
-    /// Removes keyboard focus from the view's text fields, text areas, and sliders. Call this when a view
-    /// stops being shown, so it does not hold focus while it is away.
+    /// Removes keyboard focus from the view's text fields, text areas, sliders, and checkboxes. Call
+    /// this when a view stops being shown, so it does not hold focus while it is away.
     public func clearFocus() {
         focusedSlider = nil
+        focusedCheckbox = nil
         for field in textFields.values {
             field.setFocused(false)
         }
@@ -727,9 +737,12 @@ public final class UIView {
         unfocusUnshownFields()
     }
 
-    // Takes the keyboard from text fields and areas that stopped showing, including those in a
-    // container that did.
+    // Takes the keyboard from text fields, text areas, and a checkbox that stopped showing,
+    // including those in a container that did.
     private func unfocusUnshownFields() {
+        if let name = focusedCheckbox, !isShown(name) {
+            focusedCheckbox = nil
+        }
         for name in textFields.keys where !isShown(name) {
             textFields[name]?.setFocused(false)
         }
@@ -738,8 +751,8 @@ public final class UIView {
         }
     }
 
-    /// Enables or disables a button, slider, toolbar item, or title field. A disabled button shows
-    /// its disabled image and absorbs presses without reporting them. A disabled slider cannot be
+    /// Enables or disables a button, checkbox, slider, toolbar item, or title field. A disabled button
+    /// or checkbox shows its disabled look and absorbs presses without reporting them. A disabled slider cannot be
     /// dragged. A disabled toolbar item dims and ignores clicks, and a disabled title field can't be
     /// edited.
     ///
@@ -754,14 +767,15 @@ public final class UIView {
         }
     }
 
-    /// Returns whether a button, slider, toolbar item, or title field is disabled.
+    /// Returns whether a button, checkbox, slider, toolbar item, or title field is disabled.
     public func isDisabled(named name: String) -> Bool {
         disabledNames.contains(name)
     }
 
-    /// Selects or deselects a button or toolbar item, for a toggle or a choice among them. A selected
+    /// Selects or deselects a button, checkbox, or toolbar item, for a toggle or a choice. A selected
     /// button shows its pressed image and selected text color, a selected toolbar item shows held
-    /// down, and both still report presses.
+    /// down, and both still report presses. A selected checkbox is checked, and setting it reports no
+    /// event.
     ///
     /// Selecting a toolbar item that names a tab selects that tab, showing its controls and
     /// visuals in place of the other tabs', and reports no event. One tab is always selected, so
@@ -773,7 +787,7 @@ public final class UIView {
     ///
     /// - Parameters:
     ///   - isSelected: Whether to select it.
-    ///   - name: The button's, toolbar item's, or pane's name.
+    ///   - name: The button's, checkbox's, toolbar item's, or pane's name.
     public func setSelected(_ isSelected: Bool, named name: String) {
         if let tab = script.toolbarItems.first(where: { $0.name == name })?.tab {
             if isSelected {
@@ -796,7 +810,7 @@ public final class UIView {
         }
     }
 
-    /// Returns whether a button, toolbar item, or pane is selected.
+    /// Returns whether a button, toolbar item, or pane is selected, or a checkbox is checked.
     public func isSelected(named name: String) -> Bool {
         selectedNames.contains(name) || (selectedPane != nil && selectedPane == name)
     }
@@ -811,6 +825,7 @@ public final class UIView {
         let isPressed = IsMouseButtonPressed(MouseButton.left)
         let pressedBar = isPressed ? scrollBarControl(at: pointer, origin: origin) : nil
         if isPressed, pressedBar == nil {
+            focusedCheckbox = nil
             if let event = pressButton(at: pointer, origin: origin) {
                 events.append(event)
             }
@@ -829,6 +844,9 @@ public final class UIView {
             events.append(event)
         }
         events += sliderKeyEvents()
+        if focusedCheckbox != nil, IsKeyPressed(.space), let event = toggleFocusedCheckbox() {
+            events.append(event)
+        }
         for control in script.controls where isShown(control.name) {
             let bounds = screenRectangle(for: control.frame, named: control.name, at: origin)
             // A press was handled above, so it reaches only the topmost control. A press on a
@@ -1081,24 +1099,46 @@ public final class UIView {
         return Rectangle(x: track.x + 1 + ((width - thumb) * fraction), y: track.y + 1, width: thumb, height: height)
     }
 
-    /// Applies a press to the topmost visible button under a point.
+    /// Applies a press to the topmost visible button or checkbox under a point. A press anywhere in a
+    /// checkbox, its label included, toggles it and gives it the keyboard.
     ///
     /// - Parameters:
     ///   - point: Where the press landed, in screen coordinates.
     ///   - origin: The view's top-left corner.
-    /// - Returns: ``Event/pressed(control:)`` when the button is enabled, or `nil`.
+    /// - Returns: ``Event/pressed(control:)`` for an enabled button, ``Event/toggled(control:isOn:)``
+    ///   for an enabled checkbox, or `nil`.
     public func pressButton(at point: Vector2, origin: Vector2) -> Event? {
         for control in script.controls.reversed()
-        where control.type == .button && isShown(control.name) {
+        where (control.type == .button || control.type == .checkbox) && isShown(control.name) {
             guard CheckCollisionPointRec(point, screenRectangle(for: control.frame, named: control.name, at: origin)) else {
                 continue
             }
             guard !disabledNames.contains(control.name) else {
                 return nil
             }
-            return .pressed(control: control.name)
+            guard control.type == .checkbox else {
+                return .pressed(control: control.name)
+            }
+            focusedCheckbox = control.name
+            return toggleCheckbox(control.name)
         }
         return nil
+    }
+
+    /// Toggles the checkbox with the keyboard, as Space does, unless it's hidden or disabled, or the
+    /// host has given the keyboard to a text field or area since.
+    func toggleFocusedCheckbox() -> Event? {
+        guard let name = focusedCheckbox, isShown(name), !disabledNames.contains(name),
+              !textFields.values.contains(where: \.isFocused), !textAreas.values.contains(where: \.isFocused) else {
+            return nil
+        }
+        return toggleCheckbox(name)
+    }
+
+    private func toggleCheckbox(_ name: String) -> Event {
+        let isOn = !isSelected(named: name)
+        setSelected(isOn, named: name)
+        return .toggled(control: name, isOn: isOn)
     }
 
     /// Draws the visible visuals, then the visible controls in document order, later ones on top.
@@ -1128,6 +1168,8 @@ public final class UIView {
                 drawText(of: control, in: bounds, inset: Self.textInset)
             case .button:
                 drawButton(control, in: bounds)
+            case .checkbox:
+                drawCheckbox(control, in: bounds)
             case .textField:
                 textFields[control.name]?.draw(in: bounds)
             case .textArea:
@@ -1229,10 +1271,82 @@ public final class UIView {
         if selectedNames.contains(control.name) {
             return .pressed
         }
+        return Self.pointerState(in: bounds)
+    }
+
+    private static func pointerState(in bounds: Rectangle) -> UIScript.ButtonState {
         guard CheckCollisionPointRec(GetMousePosition(), bounds) else {
             return .normal
         }
         return IsMouseButtonDown(MouseButton.left) ? .pressed : .hovered
+    }
+
+    /// Where a checkbox's box goes: at the left of `bounds` and centered down it, at `size`, shrunk to
+    /// fit without changing its shape.
+    static func checkboxBox(size: Vector2, in bounds: Rectangle) -> Rectangle {
+        guard size.x > 0, size.y > 0 else {
+            return Rectangle(x: bounds.x, y: bounds.y, width: 0, height: 0)
+        }
+        let scale = min(1, bounds.width / size.x, bounds.height / size.y)
+        let height = size.y * scale
+        return Rectangle(
+            x: bounds.x,
+            y: bounds.y + ((bounds.height - height) / 2).rounded(.down),
+            width: size.x * scale,
+            height: height
+        )
+    }
+
+    // The box's size before it's fitted: one slice of its image, or a little over the text's height.
+    private func boxSize(image: String?, fontSize: Int) -> Vector2 {
+        guard let image else {
+            return Vector2(x: Float(fontSize) + 4, y: Float(fontSize) + 4)
+        }
+        guard let texture = textures[image], let resource = script.resources.images[image] else {
+            return Vector2(x: Self.missingImageSize, y: Self.missingImageSize)
+        }
+        return Vector2(x: Float(texture.width) / Float(resource.stateCount), y: Float(texture.height))
+    }
+
+    private func drawCheckbox(_ control: UIScript.Control, in bounds: Rectangle) {
+        let theme = self.theme(for: control.name)
+        let style = resolvedStyle(for: control)
+        let fontSize = style?.fontSize ?? theme.textSizes.body
+        let isOn = selectedNames.contains(control.name)
+        let isFocused = focusedCheckbox == control.name
+        let state = disabledNames.contains(control.name) ? .disabled : Self.pointerState(in: bounds)
+        let image = isOn ? control.checkedImage : control.image
+        let box = Self.checkboxBox(size: boxSize(image: image, fontSize: fontSize), in: bounds)
+        if let image {
+            drawImage(named: image, state: state, in: box)
+            if isFocused {
+                theme.outlineRectangle(box, theme.accent)
+            }
+        } else {
+            theme.fillRectangle(box, style?.backgroundColor ?? theme.inputBackground)
+            let isLit = isFocused || state == .hovered || state == .pressed
+            theme.outlineRectangle(box, isLit ? theme.accent : (style?.borderColor ?? theme.border))
+            if isOn {
+                let size = max(0, box.width - 4)
+                theme.drawCheck(
+                    at: Vector2(x: box.x + 2, y: box.y + (box.height / 2)),
+                    size: size,
+                    color: state == .disabled ? theme.secondaryText : (style?.fillColor ?? theme.accent)
+                )
+            }
+        }
+        let left = box.x + box.width + Self.checkboxGap
+        let room = bounds.x + bounds.width - left
+        guard let label = labels[control.name], room > 0 else {
+            return
+        }
+        theme.drawText(
+            theme.fitted(label, size: fontSize, in: room),
+            x: Int(clamping: left),
+            y: Int(clamping: bounds.y + ((bounds.height - Float(fontSize)) / 2)),
+            size: fontSize,
+            color: style?.textColor(for: state) ?? (state == .disabled ? theme.secondaryText : theme.text)
+        )
     }
 
     private func drawButton(_ control: UIScript.Control, in bounds: Rectangle) {

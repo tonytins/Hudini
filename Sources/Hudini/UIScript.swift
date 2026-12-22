@@ -335,19 +335,7 @@ public struct UIScript: Sendable {
                     reference: style
                 )
             }
-            if let image = control.image {
-                guard control.type == .button else {
-                    throw UIScriptError.invalidImage(owner: control.name)
-                }
-                try validateReference(
-                    image,
-                    in: resources.images,
-                    owner: control.name,
-                    property: "image"
-                )
-            } else if control.frame.width == nil || control.frame.height == nil {
-                throw UIScriptError.missingSize(owner: control.name)
-            }
+            try validateImages(of: control)
             if case let .string(stringName)? = control.text,
                resources.strings[stringName] == nil {
                 throw UIScriptError.unknownReference(
@@ -376,6 +364,29 @@ public struct UIScript: Sendable {
                 try validate(grid: grid, owner: control.name, frame: control.frame)
             }
             try validate(frame: control.frame, owner: control.name)
+        }
+    }
+
+    /// Checks the images a control names, and that it has a size, which only a button's image can
+    /// give it: a checkbox's image is its box, without the label.
+    private func validateImages(of control: Control) throws {
+        if control.image != nil, control.type != .button, control.type != .checkbox {
+            throw UIScriptError.invalidImage(owner: control.name)
+        }
+        if control.checkedImage != nil, control.type != .checkbox {
+            throw UIScriptError.invalidCheckedImage(owner: control.name)
+        }
+        if control.type == .checkbox, (control.image == nil) != (control.checkedImage == nil) {
+            throw UIScriptError.unpairedCheckboxImage(owner: control.name)
+        }
+        for (property, image) in [("image", control.image), ("checkedImage", control.checkedImage)] {
+            if let image {
+                try validateReference(image, in: resources.images, owner: control.name, property: property)
+            }
+        }
+        let takesImageSize = control.type == .button && control.image != nil
+        if !takesImageSize, control.frame.width == nil || control.frame.height == nil {
+            throw UIScriptError.missingSize(owner: control.name)
         }
     }
 
@@ -1073,6 +1084,9 @@ public struct UIScript: Sendable {
         /// A clickable button.
         case button
 
+        /// A box the player checks and unchecks, with its label beside it.
+        case checkbox
+
         /// A one-line text input.
         case textField
 
@@ -1271,8 +1285,13 @@ public struct UIScript: Sendable {
         /// Literal or localized guidance displayed while a text field or text area is empty.
         public let placeholder: Text?
 
-        /// The name of an image in `resources.images`.
+        /// The name of an image in `resources.images`: a button's, or a checkbox's box while it's
+        /// unchecked.
         public let image: String?
+
+        /// The name of the image a checkbox's box shows while it's checked, or `nil` for a drawn
+        /// box. A checkbox has both images or neither.
+        public let checkedImage: String?
 
         /// The name of a localized string in `resources.strings`.
         public let tooltip: String?
@@ -1428,10 +1447,17 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
     /// An image resource has a state count other than one, four, or six.
     case invalidStateCount(image: String)
 
-    /// An image is attached to a control other than a button.
+    /// An image is attached to a control other than a button or checkbox.
     case invalidImage(owner: String)
 
-    /// A control without an image leaves out its width or height.
+    /// A `checkedImage` is attached to a control other than a checkbox.
+    case invalidCheckedImage(owner: String)
+
+    /// A checkbox has only one of `image` and `checkedImage`, so its box would change looks or stay
+    /// the same when it's checked.
+    case unpairedCheckboxImage(owner: String)
+
+    /// A control other than a button with an image leaves out its width or height.
     case missingSize(owner: String)
 
     /// A visual or control has a negative frame size.
@@ -1585,9 +1611,13 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
         case let .invalidStateCount(image):
             "The state count for image '\(image)' must be 1, 4, or 6."
         case let .invalidImage(owner):
-            "UIScript image for '\(owner)' requires a button control."
+            "UIScript image for '\(owner)' requires a button or checkbox control."
+        case let .invalidCheckedImage(owner):
+            "UIScript checked image for '\(owner)' requires a checkbox control."
+        case let .unpairedCheckboxImage(owner):
+            "UIScript checkbox '\(owner)' needs both image and checkedImage, or neither."
         case let .missingSize(owner):
-            "UIScript control '\(owner)' needs a width and height, because it has no image to take them from."
+            "UIScript control '\(owner)' needs a width and height. Only a button with an image can take them from it."
         case let .invalidFrame(owner):
             "UIScript frame for '\(owner)' cannot have a negative size."
         case let .unknownReference(owner, property, reference):

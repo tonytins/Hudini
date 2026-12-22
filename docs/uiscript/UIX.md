@@ -211,8 +211,8 @@ take on Dark Mode with no changes. Colors written as hex still work, and each ha
 | --- | --- |
 | `name` | Required. The name controls use. |
 | `textColor`, `backgroundColor`, `borderColor` | Colors used when drawing. |
-| `selectedTextColor`, `highlightedTextColor`, `disabledTextColor` | Button label colors while pressed, hovered, and disabled. |
-| `fillColor` | The filled part of a progress bar or a slider's thumb. |
+| `selectedTextColor`, `highlightedTextColor`, `disabledTextColor` | Button and checkbox label colors while pressed, hovered, and disabled. |
+| `fillColor` | The filled part of a progress bar, a slider's thumb, or a checkbox's drawn check. |
 | `darkTextColor`, `darkBackgroundColor`, and the rest | A color's `dark` twin: the same attribute with `dark` before it, used in place of it on a dark theme. |
 | `fontSize` | A size role, or a positive size in pixels. Without one, text uses the `body` size. |
 | `font` | `interface` (the default) or `monospace`, a fixed-width typeface for code and terminals. The host picks the actual fonts. Any other value refuses the document. |
@@ -286,7 +286,7 @@ from the document's window size until the host gives the view another size, and 
 `minHeight`.
 
 A button or visual with an image may leave out `width`, `height`, or both to take them from one slice of the image.
-Any other control needs both. If the host cannot supply the image, it draws a 24-pixel stand-in with a red outline.
+Any other control needs both, a checkbox with images included, since they show only its box. If the host cannot supply the image, it draws a 24-pixel stand-in with a red outline.
 
 A control in a [grid](#grid) takes none of these: the grid places it.
 
@@ -311,6 +311,7 @@ Every control takes `name` and the position and size attributes. All of these ar
 | `<Text>` | Text at its position | `text` or `string`, `alignment` |
 | `<FormattedText>` | Text on a background, with an inset | `text` or `string`, `alignment` |
 | `<Button>` | A clickable button | `text` or `string`, `image` |
+| `<Checkbox>` | A box to check and uncheck, with a label | `text` or `string`, `image` with `checkedImage`. See [Checkboxes](#checkboxes). |
 | `<TextField>` | A one-line text entry | `text` or `string`, `placeholder` or `placeholderString`, `maximumLength`, `readOnly`, `secure`, `alignment` |
 | `<TextArea>` | A multi-line text entry | `text` or `string`, `placeholder` or `placeholderString`, `maximumLength`, `readOnly`, `follows`, `alignment` |
 | `<List>` | A scrollable list the host fills | `text` or `string`, shown as its first item, `selectable` |
@@ -321,7 +322,8 @@ Every control takes `name` and the position and size attributes. All of these ar
 
 - **`text` and `string`:** `text` is literal, and `string` names a `<String>`. A control takes one or the other, and
   `placeholder` and `placeholderString` work the same way.
-- **`image`:** an `<Image>` a button shows, scaled to it, in the slice for its state. Only a button takes it.
+- **`image`:** an `<Image>` a button shows, scaled to it, in the slice for its state. Only a button takes
+  it, and a [checkbox](#checkboxes), for its box.
 - **`alignment`:** `left`, `center`, or `right`, which defaults to `left`. A text area aligns each of its lines, and a
   text field its text while all of it fits; a field's text that doesn't fit fills it from the left and scrolls, as
   before. Either places its caret, selection, and placeholder with the text.
@@ -346,6 +348,28 @@ Every control takes `name` and the position and size attributes. All of these ar
 - **`step`:** a positive number, no more than the range, only on a `<Slider>`. The thumb snaps to `minValue` plus
   whole steps, so the host only ever gets those values, such as whole percents. Without it, a slider takes any value
   in its range.
+
+### Checkboxes
+
+A `<Checkbox>` turns one setting on or off:
+
+```xml
+<Checkbox name="fullscreen" x="16" y="16" width="200" height="24" string="fullscreenLabel"/>
+<Checkbox name="sound" x="16" y="44" width="200" height="24" text="Sound" image="boxOff" checkedImage="boxOn"/>
+```
+
+- The box sits at the control's left, centered down it, with the label to its right. A label too long for the
+  control's width is cut short.
+- A click anywhere in the control, box or label, checks or unchecks it and reports `toggled` with whether it's now
+  checked. With the keyboard, which a click gives it, Space does the same.
+- It starts unchecked. The host reads and sets it by name, as it marks a button selected, and setting it reports
+  nothing. A disabled one looks it and reports nothing.
+- `image` names the box's `<Image>` while it's unchecked, and `checkedImage` while it's checked, each in the slice for
+  its state, as a button's is. The image draws at its own size, or smaller to fit. Naming only one refuses the
+  document, as does `checkedImage` on any other control. Without them, the host draws a plain box and check.
+
+A reader from before refuses `<Checkbox>` as an unknown element. That's deliberate: a setting that isn't shown can't
+be changed.
 
 ### Sliders
 
@@ -728,6 +752,7 @@ Controls report what the person does as events carrying the control's name.
 | Event | Reported when |
 | --- | --- |
 | `pressed` | A button, toolbar item, menu item, or status item is chosen. Opening a menu or submenu reports nothing. |
+| `toggled` | A checkbox is checked or unchecked, with whether it's now checked. |
 | `submitted` | Enter is pressed in a text field or title field, with its text, or an item in a selectable list is double-clicked, with the item's text. |
 | `changed` | A text area's text changes by typing or an edit, with its text, where the reader reports it; or a slider moves, with its value. |
 | `committed` | A slider is let go, or a key moves it, with the value it ended on. |
@@ -777,7 +802,7 @@ relates to one element. There is no partial result.
 The format leaves to the host everything about live data and drawing. A host:
 
 - Supplies images and strings, and reports which it couldn't. A missing string shows its table and index instead.
-- Shows and hides controls, disables buttons and items, and marks toggles or choices, by name.
+- Shows and hides controls, disables buttons, checkboxes, and items, and marks toggles or choices, by name.
 - Sets text at runtime, the value of a progress bar, and a list's items and selection. A host's own items
   are the source of what a selection's index means, and setting a selection reports no event.
 - Gives the view a new size when the space around anchored controls changes, and never below the document's
@@ -804,6 +829,9 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
+- **2026-12-22:** `<Checkbox>`, a box and its label that a click or Space checks and unchecks, reporting `toggled`,
+  with `image` and `checkedImage` for its box. A reader from before refuses it as an unknown element; `version` stays
+  `1`.
 - **2026-12-22:** A click on the selected tab's item reports nothing, where it reported `pressed`, and a host may move
   the window by it. Documents don't change.
 - **2026-12-10:** Hudini keeps the spec again, as VentureOS is archived, and the spec describes what Hudini reads,

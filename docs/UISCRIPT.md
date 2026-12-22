@@ -22,7 +22,7 @@ the spec says. Where the spec leaves a choice to the host, Hudini:
 
 - Draws the classic scroll bar in lists and text areas, inside the control. See
   [Scroll bars and sliders](#scroll-bars-and-sliders).
-- Reports a button's and a toolbar item's press when the pointer goes down.
+- Reports a button's, checkbox's, and toolbar item's press when the pointer goes down.
 - Draws a sidebar on the window's left.
 - Accepts `menus`, `sidebar`, `shelf`, and `panes` in `requires`, the names of the
   old modules, which mean nothing (`UIScript.retiredFeatures`). Any other name
@@ -63,7 +63,7 @@ guard let history = view.list(named: "history") else { /* report it */ }
 history.items = messages
 
 // Each frame:
-for event in view.update(at: origin) { /* handle .pressed, .submitted, .changed, .committed, and .selected */ }
+for event in view.update(at: origin) { /* handle .pressed, .toggled, .submitted, .changed, .committed, and .selected */ }
 view.draw(at: origin) { name, bounds in /* draw into regions */ }
 view.drawTooltip(at: origin) // After every view, so nothing covers it.
 ```
@@ -76,7 +76,7 @@ view.drawTooltip(at: origin) // After every view, so nothing covers it.
   supplied. A missing string shows its table and index instead, and a missing image
   a 24-pixel stand-in with a red outline.
 - Show and hide controls with `setHidden(_:named:)`, which also hides everything in a
-  grid, tab, or pane hidden by name, disable buttons and toolbar
+  grid, tab, or pane hidden by name, disable buttons, checkboxes, and toolbar
   items with `setDisabled(_:named:)`, and mark toggles or choices with
   `setSelected(_:named:)`.
 - Draw a button yourself, such as a swatch of a color the game picks, with
@@ -157,6 +157,26 @@ if view.focusedSlider == nil {
     panCamera(with: arrowKeys)
 }
 ```
+
+### Checkboxes
+
+A `<Checkbox>` checks and unchecks itself, on a click anywhere in it or on Space once
+it's been clicked, and reports `.toggled` with whether it's now checked. Set one with
+`setSelected(_:named:)`, such as when a settings window opens, and read it with
+`isSelected(named:)`. Setting it reports nothing, so a host that refuses a change puts
+it back the same way:
+
+```swift
+case let .toggled(control: "fullscreen", isOn: isOn):
+    if !setFullscreen(isOn) {
+        view.setSelected(!isOn, named: "fullscreen")
+    }
+```
+
+Hudini draws a plain box and check from the theme, or the document's `image` and
+`checkedImage`, which can be images an [appearance](#appearances) shares, so every
+window's checkboxes match. As with a slider, the game sees Space too, so one that uses
+it checks that `focusedCheckbox` is `nil` first.
 
 ### Grids
 
@@ -613,6 +633,9 @@ PearOS opens a window for Inbox's message.
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2026-12-22, breaking:** `<Checkbox>`, with `Event.toggled(control:isOn:)` and
+  `UIView.focusedCheckbox`. `UIScript.ControlType`, `ControlSnapshot.Kind`, and
+  `UIView.Event` each gain a case, so a `switch` that lists them all needs it.
 - **2026-12-22, breaking:** A window drags by its selected tab's toolbar item, which no
   longer reports `.pressed`. Items without a `tab` report every press, as before.
 - **2026-12-22:** Text fields, text areas, and edited titles paste, copy, and cut. A

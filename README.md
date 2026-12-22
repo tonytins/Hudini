@@ -7,7 +7,7 @@ form layout.
 
 ## Features
 
-- Draggable and resizable windows with merged title bars and selectable toolbar items
+- Draggable and resizable windows with merged title bars and selectable toolbar items, which drag by their selected tab too
 - Tabs that toolbar items switch, and a sidebar of panes, with no code of the game's
 - A window manager with stacking, modal windows that stack and dim what's behind
   them, minimizing, a work area that keeps windows clear of panels, and a handler for
@@ -18,12 +18,12 @@ form layout.
   status items at the global bar's right end
 - Bottom-left icon toolbar with host-owned selection and custom icon drawing
 - Editable window titles with optional validation
-- Single-line and multiline text fields
+- Single-line and multiline text fields, with paste, copy, and cut
 - Scrollable plain-text lists and text areas, with their own scroll bars
 - Grids that lay out controls in cells of one size, such as a palette of buttons,
   with buttons the host can draw itself
 - Appearances: one document holding the images, styles, fonts, scroll bar art, and light and dark themes a game's windows share, which any window can override
-- Tooltips, value sliders with steps and the keyboard, and progress bars
+- Tooltips, checkboxes, value sliders with steps and the keyboard, and progress bars
 - Panels that swap by mode, sit inside each other, or open in their own window
 - Confirmation and notice panels
 - Button rows with hit testing and enabled states

@@ -717,7 +717,7 @@ public final class MenuBar {
             let textY = Int(row.y + (row.height - Float(fontSize)) / 2)
             let textX = row.x + Self.itemPadding - Self.dropDownPadding
             if isChecked(named: item.name) {
-                drawCheck(at: Vector2(x: textX, y: row.y + row.height / 2), size: Float(fontSize), color: color)
+                theme.drawCheck(at: Vector2(x: textX, y: row.y + row.height / 2), size: Float(fontSize), color: color)
             } else if isSelected(named: item.name) {
                 DrawCircleV(Vector2(x: textX + Float(fontSize) / 2, y: row.y + row.height / 2), Float(fontSize) / 5, color)
             }
@@ -728,14 +728,6 @@ public final class MenuBar {
                 theme.drawText(label, x: Int(x), y: textY, size: fontSize, color: isHighlighted ? color : theme.secondaryText)
             }
         }
-    }
-
-    // A tick drawn as two lines, since a game's font may hold only ASCII.
-    private func drawCheck(at left: Vector2, size: Float, color: Color) {
-        let unit = size / 8
-        let bottom = Vector2(x: left.x + unit * 3, y: left.y + unit * 2.5)
-        DrawLineEx(Vector2(x: left.x + unit, y: left.y), bottom, 2, color)
-        DrawLineEx(bottom, Vector2(x: left.x + unit * 7, y: left.y - unit * 3), 2, color)
     }
 
     // Underlines the hotkey's first match in the text, preferring one in the hotkey's own case, so

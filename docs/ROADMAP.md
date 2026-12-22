@@ -297,6 +297,20 @@ treat the global bar as its application's menu.
   its themes from Swift. PearOS reads its light and dark looks this way.
 - [x] Document it, and hand off to Distro Tycoon 2 and Depot.
 
+## Bobcat — Forms and settings
+
+CityLimits is redesigning its settings window and using more forms, and ran into what
+Hudini's controls couldn't do yet.
+
+- [x] Paste, copy, and cut in text fields, text areas, and edited titles. Checked with
+  the X clipboard in the demo on Linux; Command on macOS hasn't been tried by hand.
+- [x] Drag a window by its selected tab, so a title bar full of tabs can be grabbed.
+  Checked by dragging the CityLimits demo's city panel.
+- [x] Add `<Checkbox>`, with drawn or image boxes. The CityLimits demo's ordinances use
+  it, and checked it with clicks and Space.
+- [ ] Decide how a button submits a text field, as Enter does. Today the host handles
+  the button's press and clears the field itself.
+
 ## Later
 
 Pinned, not scheduled. Each waits for a game that needs it.

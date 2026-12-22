@@ -457,6 +457,20 @@ public struct InterfaceTheme: Sendable {
         return String(text.prefix(length)) + ellipsis
     }
 
+    /// Draws a tick as two lines, since a game's font may hold only ASCII.
+    ///
+    /// - Parameters:
+    ///   - left: The middle of the left edge of the square it fits in.
+    ///   - size: The square's side, in pixels.
+    ///   - color: The tick's color.
+    @MainActor
+    func drawCheck(at left: Vector2, size: Float, color: Color) {
+        let unit = size / 8
+        let bottom = Vector2(x: left.x + unit * 3, y: left.y + unit * 2.5)
+        DrawLineEx(Vector2(x: left.x + unit, y: left.y), bottom, 2, color)
+        DrawLineEx(bottom, Vector2(x: left.x + unit * 7, y: left.y - unit * 3), 2, color)
+    }
+
     // raylib's automatic count falls to one segment per corner at small radii, which draws a
     // straight diagonal, so a slider thumb would come out as a diamond.
     private static let cornerSegments = 8

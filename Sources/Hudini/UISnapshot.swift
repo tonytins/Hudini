@@ -16,6 +16,8 @@ public struct ControlSnapshot: Equatable, Sendable {
         case formattedText
         /// A `<Button>`.
         case button
+        /// A `<Checkbox>`.
+        case checkbox
         /// A `<TextField>`.
         case textField
         /// A `<TextArea>`.
@@ -71,7 +73,7 @@ public struct ControlSnapshot: Equatable, Sendable {
     public let isShown: Bool
     /// Whether the host disabled it.
     public let isDisabled: Bool
-    /// Whether it's selected: a toggled button, the selected tab's toolbar item, or the selected
+    /// Whether it's selected: a toggled button, a checked checkbox, the selected tab's toolbar item, or the selected
     /// pane's sidebar row.
     public let isSelected: Bool
     /// Whether it has the keyboard.
@@ -185,7 +187,8 @@ extension UIView {
         let list = list(named: name)
         let field = textField(named: name)
         let isSecret = field?.isSecure == true
-        let isFocused = field?.isFocused == true || textArea(named: name)?.isFocused == true || focusedSlider == name
+        let isFocused = field?.isFocused == true || textArea(named: name)?.isFocused == true
+            || focusedSlider == name || focusedCheckbox == name
         return ControlSnapshot(
             name: name,
             kind: ControlSnapshot.Kind(control.type),
@@ -318,6 +321,7 @@ extension ControlSnapshot.Kind {
         case .text: self = .text
         case .formattedText: self = .formattedText
         case .button: self = .button
+        case .checkbox: self = .checkbox
         case .textField: self = .textField
         case .textArea: self = .textArea
         case .list: self = .list

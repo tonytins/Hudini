@@ -469,7 +469,7 @@ final class HelpWindow {
 /// neighbours, as CityLimits' city panel has. The document's tabs switch themselves, so the panel
 /// only fills in figures and toggles ordinances.
 final class CityPanelWindow {
-    /// Each ordinance's button and what it costs a year.
+    /// Each ordinance's checkbox and what it costs a year.
     private static let ordinances = [
         ("curfew", 120), ("rationing", 80), ("clinics", 450), ("carpools", 200),
     ]
@@ -501,8 +501,7 @@ final class CityPanelWindow {
                 } else {
                     city.name = name
                 }
-            case let .view(.pressed(control: name)) where Self.ordinances.contains(where: { $0.0 == name }):
-                view.setSelected(!view.isSelected(named: name), named: name)
+            case .view(.toggled):
                 showOrdinanceCost()
             default:
                 handleCloseAndMinimize(event, of: frame, in: windows)
