@@ -204,7 +204,7 @@ public struct UIScript: Sendable {
         let scrolls = controls.contains { $0.type == .list || $0.type == .textArea }
         let scrollBar = scrolls ? appearance.scrollBar : nil
         var images = resources.images
-        let usedImages = visuals.map(\.image) + controls.compactMap(\.image)
+        let usedImages = visuals.map(\.image) + controls.compactMap(\.image) + controls.compactMap(\.checkedImage)
             + [statusItem?.image].compactMap { $0 }
             + (scrollBar?.imageNames ?? [])
         for name in usedImages where images[name] == nil {

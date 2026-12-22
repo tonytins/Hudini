@@ -64,6 +64,15 @@ private let onSound = Vector2(x: 15, y: 20)
     }
 }
 
+@Test func aCheckboxTakesBothImagesFromAnAppearance() throws {
+    let appearance = try Appearance(data: Data("<Appearance><Image name='boxOff' path='off.png'/><Image name='boxOn' path='on.png'/></Appearance>".utf8))
+    let document = Data("<UIScript><Window width='90' height='20'/><Checkbox name='a' x='0' y='0' width='90' height='20' image='boxOff' checkedImage='boxOn'/></UIScript>".utf8)
+
+    let images = try UIScript(data: document, appearance: appearance).resources.images
+    #expect(images["boxOff"]?.path == "off.png")
+    #expect(images["boxOn"]?.path == "on.png")
+}
+
 // MARK: Pressing
 
 @Test func aPressOnTheBoxOrTheLabelToggles() throws {
