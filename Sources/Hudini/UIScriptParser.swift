@@ -213,6 +213,7 @@ enum UIScriptParser {
         var toolbarItems: [UIScript.ToolbarItem] = []
         var titleField: UIScript.TitleField?
         var tabs: [UIScript.Tab] = []
+        var forms: [UIScript.Form] = []
         var sidebarElement: Element?
         var sidebarName = ""
         var sidebarWidth: Float = 0
@@ -229,9 +230,10 @@ enum UIScriptParser {
         var firstContentElement: Element?
         var ignoredAttributes = rootReader.unusedAttributes()
 
-        // Reads a visual or control, directly under the root or inside `container`, a tab, pane, or
-        // grid, and returns its name. Only a grid holds anything: the controls in its cells, which
-        // follow it in `controls` and take `cellSize` for their size.
+        // Reads a visual, control, or form, directly under the root or inside `container`, a tab,
+        // pane, form, or grid, and returns its name. A form holds what a tab does, except another
+        // form. A grid holds the controls in its cells, which follow it in `controls` and take
+        // `cellSize` for their size.
         func readContent(_ element: Element, in container: Element?, cellSize: UIScript.Size? = nil) throws -> String {
             let reader = AttributeReader(element)
             defer { ignoredAttributes += reader.unusedAttributes() }
@@ -251,6 +253,24 @@ enum UIScriptParser {
                 }
                 visuals.append(visual)
                 return visual.name
+            }
+            if element.name == "Form", !isInGrid, container?.name != "Form" {
+                let name = try reader.requiredString("name")
+                // Refused rather than ignored: the form would show on every tab or pane.
+                if reader.string("tab") != nil {
+                    throw UIScriptError.tabAttributeOnControl(owner: name, line: element.line)
+                }
+                if reader.string("pane") != nil {
+                    throw UIScriptError.paneAttributeOnForm(form: name, line: element.line)
+                }
+                let contents = try element.children.map { try readContent($0, in: element) }
+                forms.append(UIScript.Form(
+                    name: name,
+                    submit: reader.string("submit"),
+                    clears: try reader.boolean("clears") ?? false,
+                    contents: contents
+                ))
+                return name
             }
             guard let type = controlTypes[element.name], !(isInGrid && type == .grid) else {
                 guard let container else {
@@ -451,6 +471,7 @@ enum UIScriptParser {
             toolbarItems: toolbarItems,
             titleField: titleField,
             tabs: tabs,
+            forms: forms,
             sidebar: sidebar,
             menus: withStringTitles(menus.map(\.menu), from: strings),
             statusItem: statusItem,
@@ -458,7 +479,7 @@ enum UIScriptParser {
         )
     }
 
-    /// The elements outside the controls that may hold others. A grid holds its controls too,
+    /// The elements outside the controls that may hold others. A grid and a form hold controls too,
     /// which `readContent` checks.
     private static let holders: Set<String> = ["Tab", "Pane", "Sidebar", "Menu"]
 

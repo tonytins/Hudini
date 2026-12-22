@@ -15,8 +15,9 @@ the same model; see [Reading `.uis` in Hudini](uiscript/UIS.md#reading-uis-in-hu
 
 ## What Hudini reads
 
-Hudini reads version 1 of the spec, all of it but submenus: a `<Menu>` inside
-another is refused (`UIScriptError.unsupportedSubmenu`) until Hudini shows them.
+Hudini reads version 1 of the spec, all of it but submenus and submitting forms.
+A `<Menu>` inside another is refused (`UIScriptError.unsupportedSubmenu`) until
+Hudini shows them, and a `<Form>` is read but only groups its controls.
 Everything else, from the document rules to which values refuse a document, is as
 the spec says. Where the spec leaves a choice to the host, Hudini:
 
@@ -624,6 +625,10 @@ copying and cutting take the whole text. Typing in a text area reports no event.
 Hudini doesn't draw slider images, which `.uis` sliders name and the view replaces
 with a plain track and thumb.
 
+Forms are read, into `UIScript.forms`, but not submitted yet. A `<Form>`'s controls
+report as they would outside one, and `submit` and `clears` do nothing. Hiding a
+form by name does hide what it holds.
+
 Menus have no submenus yet, though the spec has them. A status item is a button,
 as the spec says; a host can open its own panel from its press, as the demo's
 PearOS opens a window for Inbox's message.
@@ -633,6 +638,10 @@ PearOS opens a window for Inbox's message.
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2026-12-22:** `<Form>` reads into `UIScript.forms`, and `UIScript.containers` lists
+  it. Its controls don't submit together yet.
+- **2026-12-22:** A checkbox's `checkedImage` can come from an appearance, as its
+  `image` could.
 - **2026-12-22, breaking:** `<Checkbox>`, with `Event.toggled(control:isOn:)` and
   `UIView.focusedCheckbox`. `UIScript.ControlType`, `ControlSnapshot.Kind`, and
   `UIView.Event` each gain a case, so a `switch` that lists them all needs it.

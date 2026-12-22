@@ -54,13 +54,13 @@ Hudini's demo documents, in `Demo/Sources/hudini-demo/Resources`, are complete e
 - `DOCTYPE` declarations are not allowed, which also rules out custom entities. The five standard entities, such as
   `&lt;`, work as usual.
 - Every element is a direct child of `<UIScript>`, in any order, and holds no children, except where its section
-  says it may hold others, as a [`<Menu>`](#menus), a [`<Pane>`](#panes), a [`<Tab>`](#tabs), and a
-  [`<Grid>`](#grid) do. An element anywhere else refuses the document.
+  says it may hold others, as a [`<Menu>`](#menus), a [`<Pane>`](#panes), a [`<Tab>`](#tabs), a
+  [`<Form>`](#forms), and a [`<Grid>`](#grid) do. An element anywhere else refuses the document.
 - No element holds text. Text goes in attributes.
 - Controls draw in document order, with later controls on top, whether they sit in `<UIScript>`, in a pane, in a tab,
-  or in a grid. Visuals draw before all controls.
-- Names are unique among controls, visuals, title bar elements, menus and their items, panes, and tabs, and within each
-  kind of resource. A control and an image may share a name.
+  in a form, or in a grid. Visuals draw before all controls.
+- Names are unique among controls, visuals, title bar elements, menus and their items, panes, tabs, and forms, and within
+  each kind of resource. A control and an image may share a name.
 
 ## Root
 
@@ -445,6 +445,54 @@ A reader without grids refuses the document, as it does any unknown element, by 
 `<Item>`s instead; a reader from before refuses a grid of controls, and a reader since refuses `<Item>` as an unknown
 element.
 
+## Forms
+
+A **form** is a set of controls submitted together: the player fills them in, and Enter or the form's button sends
+them all at once.
+
+```xml
+<Form name="joinForm" submit="join">
+  <TextField name="address" x="12" y="12" width="200" height="24" placeholder="Address"/>
+  <TextField name="invite" x="12" y="44" width="200" height="24" placeholder="Invite code"/>
+  <Button name="join" x="12" y="80" width="90" height="26" text="Join"/>
+  <Button name="cancel" x="110" y="80" width="90" height="26" text="Cancel"/>
+</Form>
+```
+
+| Attribute | Required | Value |
+| --- | --- | --- |
+| `name` | Yes | The name its submission reports. |
+| `submit` | No | The `<Button>` in the form that submits it. Without one, only the keyboard and lists do. |
+| `clears` | No | `true` or `false`, which defaults to `false`: whether submitting empties the form's text, as a chat does. |
+
+Rules:
+
+- A form holds controls and visuals, grids included, and sits in `<UIScript>`, a tab, or a pane. A form in a form or a
+  grid, or one that holds anything else, refuses the document.
+- `submit` names a button in the form, or in one of its grids. Anything else refuses the document.
+- Forms only nest. A form takes no `tab` or `pane`, and a control in one takes no `pane`: any of them refuses the
+  document.
+- Positions in a form are the window's content's, as for any control: a form is a set of controls, not a box. It draws
+  nothing of its own, and hiding it by name hides what it holds.
+
+A form is submitted by Enter in one of its text fields, a press on its `submit` button, or a double-click on an item in
+one of its selectable lists, after the first click has selected it. A host that submits forms:
+
+- Reports one `submitted` with the form's name and the text of each of its text fields and text areas, by name. The
+  field's or list's own `submitted`, and the button's `pressed`, aren't reported as well. Every other button in the
+  form reports `pressed` as it does anywhere.
+- Submits a form whose fields are empty, since only the app knows which ones it needs.
+- Submits nothing while the `submit` button is disabled, whichever way the player tries, so an app can hold back a form
+  that isn't ready.
+- With `clears`, empties the form's text fields and text areas after taking their text, except read-only ones. Without
+  it, they keep their text, so a player whose form is turned down can correct it.
+
+Enter in a text area adds a line, in a form or out of one. A text field in no form reports `submitted` itself, as it
+always has.
+
+A reader from before refuses `<Form>` as an unknown element. That's deliberate: ignoring it would leave a button that
+submits nothing.
+
 ## Title bar
 
 A document can describe what goes in its window's title bar. The host's window frame draws the bar: its height, its
@@ -666,7 +714,7 @@ A pane uses one form or the other: one that holds anything can't also be named b
 
 Rules:
 
-- A pane holds controls and visuals only, not resources, other panes, or anything else, and a control in a pane takes
+- A pane holds controls, visuals, and [forms](#forms) only, not resources, other panes, or anything else, and a control in a pane takes
   no `pane` of its own. Either refuses the document.
 - A `pane` that names no pane, or a pane that holds anything, refuses the document.
 - Positions in a pane are the window's content's, as for any control: a pane is a set of controls, not a box.
@@ -720,7 +768,7 @@ Rules:
 
 - Exactly one `<ToolbarItem>` names each tab with `tab`. A tab no item names, two items naming the same tab, or a
   `tab` that names no tab refuses the document. A toolbar item without `tab` stays an ordinary item.
-- A tab holds controls and visuals only, not resources, panes, other tabs, or anything else. Anything else refuses
+- A tab holds controls, visuals, and [forms](#forms) only, not resources, panes, other tabs, or anything else. Anything else refuses
   the document.
 - Tabs only nest. A control takes no `tab`: one that does refuses the document, rather than being read as a control
   on every tab.
@@ -753,7 +801,7 @@ Controls report what the person does as events carrying the control's name.
 | --- | --- |
 | `pressed` | A button, toolbar item, menu item, or status item is chosen. Opening a menu or submenu reports nothing. |
 | `toggled` | A checkbox is checked or unchecked, with whether it's now checked. |
-| `submitted` | Enter is pressed in a text field or title field, with its text, or an item in a selectable list is double-clicked, with the item's text. |
+| `submitted` | Enter is pressed in a text field or title field, with its text, or an item in a selectable list is double-clicked, with the item's text. In a [form](#forms), either one, or the form's button, reports the form's name with its fields' text instead. |
 | `changed` | A text area's text changes by typing or an edit, with its text, where the reader reports it; or a slider moves, with its value. |
 | `committed` | A slider is let go, or a key moves it, with the value it ended on. |
 | `selected` | A click on a selectable list or sidebar picks a different row, with its index, and a sidebar's with its pane's name. |
@@ -819,7 +867,8 @@ The format leaves to the host everything about live data and drawing. A host:
 ### Hudini
 
 Hudini reads version 1, all of this spec but submenus, which it refuses (`UIScriptError.unsupportedSubmenu`) until it
-shows them. A host can also read a game's windows with an [appearance](../UISCRIPT.md#appearances): a separate
+shows them. It reads [forms](#forms) but doesn't submit them yet: their controls report as they do outside one. A
+host can also read a game's windows with an [appearance](../UISCRIPT.md#appearances): a separate
 document of images, styles, fonts, themes, and scroll bar art they share, which a window uses by name without
 declaring. It isn't part of this spec, and no element of it appears in a window. [UISCRIPT.md](../UISCRIPT.md) says
 how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files into the same model.
@@ -829,6 +878,9 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
+- **2026-12-22:** `<Form>`, a set of controls submitted together by Enter, a button it names with `submit`, or a
+  double-click in a list, with `clears` to empty its text afterward. A reader from before refuses it as an unknown
+  element; `version` stays `1`.
 - **2026-12-22:** `<Checkbox>`, a box and its label that a click or Space checks and unchecks, reporting `toggled`,
   with `image` and `checkedImage` for its box. A reader from before refuses it as an unknown element; `version` stays
   `1`.

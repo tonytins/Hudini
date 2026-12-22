@@ -308,8 +308,10 @@ Hudini's controls couldn't do yet.
   Checked by dragging the CityLimits demo's city panel.
 - [x] Add `<Checkbox>`, with drawn or image boxes. The CityLimits demo's ordinances use
   it, and checked it with clicks and Space.
-- [ ] Decide how a button submits a text field, as Enter does. Today the host handles
-  the button's press and clears the field itself.
+- [x] Read `<Form>`, a set of controls submitted together, which names the button that
+  submits it. Checked with headless tests.
+- [ ] Submit forms, by Enter, their button, or a double-click in a list, and show it in
+  PearOS's Notes and the chat window.
 
 ## Later
 

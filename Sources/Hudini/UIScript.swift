@@ -67,6 +67,9 @@ public struct UIScript: Sendable {
     /// The first starts selected. A control or visual in no tab shows on every tab.
     public let tabs: [Tab]
 
+    /// The document's forms, in document order, each a set of controls submitted together.
+    public let forms: [Form]
+
     /// The sidebar the document gives its window, or `nil` when it has none. A view alone doesn't
     /// draw it.
     public let sidebar: Sidebar?
@@ -164,6 +167,7 @@ public struct UIScript: Sendable {
         toolbarItems: [ToolbarItem] = [],
         titleField: TitleField? = nil,
         tabs: [Tab] = [],
+        forms: [Form] = [],
         sidebar: Sidebar? = nil,
         menus: [Menu] = [],
         statusItem: StatusItem? = nil,
@@ -183,6 +187,7 @@ public struct UIScript: Sendable {
         self.toolbarItems = toolbarItems
         self.titleField = titleField
         self.tabs = tabs
+        self.forms = forms
         self.sidebar = sidebar
         self.menus = menus
         self.statusItem = statusItem
@@ -230,6 +235,7 @@ public struct UIScript: Sendable {
             toolbarItems: toolbarItems,
             titleField: titleField,
             tabs: tabs,
+            forms: forms,
             sidebar: sidebar,
             menus: menus,
             statusItem: statusItem,
@@ -281,10 +287,11 @@ public struct UIScript: Sendable {
         try validateUniqueNames(
             visuals.map(\.name) + controls.map(\.name) + toolbarItems.map(\.name)
                 + [titleField?.name, sidebar?.name].compactMap { $0 }
-                + tabs.map(\.name) + (sidebar?.panes.map(\.name) ?? [])
+                + tabs.map(\.name) + forms.map(\.name) + (sidebar?.panes.map(\.name) ?? [])
                 + menus.flatMap { [$0.name] + $0.items.map(\.name) }
         )
         try validateTabs()
+        try validateForms()
         try validateMenus()
 
         for visual in visuals {
@@ -428,6 +435,19 @@ public struct UIScript: Sendable {
             case 0: throw UIScriptError.tabWithoutItem(tab.name)
             case 1: break
             default: throw UIScriptError.tabWithSeveralItems(tab.name)
+            }
+        }
+    }
+
+    // A form's `submit` names a button it holds, itself or in one of its grids.
+    private func validateForms() throws {
+        for form in forms {
+            guard let submit = form.submit else {
+                continue
+            }
+            let held = form.contents + form.contents.flatMap { control(named: $0)?.grid?.contents ?? [] }
+            guard held.contains(submit), control(named: submit)?.type == .button else {
+                throw UIScriptError.invalidFormSubmit(form: form.name, submit: submit)
             }
         }
     }
@@ -1159,6 +1179,23 @@ public struct UIScript: Sendable {
         public let contents: [String]
     }
 
+    /// A set of controls and visuals the player submits together, as a sign-in does its name and
+    /// password. It has no place of its own: its controls keep theirs.
+    public struct Form: Sendable, Equatable {
+        /// The stable document-local name.
+        public let name: String
+
+        /// The name of the button in the form that submits it, or `nil` for none.
+        public let submit: String?
+
+        /// Whether submitting the form empties its text fields and text areas, as a chat does.
+        public let clears: Bool
+
+        /// The names of the controls and visuals the form holds, in document order. A grid's own
+        /// controls are in its ``Grid/contents``.
+        public let contents: [String]
+    }
+
     /// A list down the side of a window, beside its content.
     public struct Sidebar: Sendable, Equatable {
         /// The stable document-local name.
@@ -1372,8 +1409,9 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
     /// inside another.
     case unexpectedNesting(String, line: Int)
 
-    /// A tab or pane holds something other than controls and visuals, or a grid holds something
-    /// other than controls, or another grid.
+    /// A tab or pane holds something other than controls, visuals, and forms, a form holds something
+    /// other than controls and visuals, or a grid holds something other than controls, or another
+    /// grid.
     case invalidChild(String, parent: String, line: Int)
 
     /// A control in a grid has a position, size, or edge offset of its own. The grid places it in
@@ -1392,8 +1430,14 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
     /// A pane holds controls and is also named by a control's `pane`. A pane uses one form.
     case paneUsesBothForms(pane: String)
 
-    /// A control inside a tab or pane names a pane, which would put it in two of them.
+    /// A control inside a tab, pane, or form names a pane, which would put it in two of them.
     case containedControlNamesPane(owner: String, line: Int)
+
+    /// A form has `pane`. A form in a pane goes inside the `Pane`.
+    case paneAttributeOnForm(form: String, line: Int)
+
+    /// A form's `submit` doesn't name a button in the form.
+    case invalidFormSubmit(form: String, submit: String)
 
     /// A control has `tab`. Tabs only nest: their controls go inside the `Tab`.
     case tabAttributeOnControl(owner: String, line: Int)
@@ -1557,11 +1601,13 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
                 ? "UIScript line \(line): element '\(name)' was removed from UIScript on 2026-12-10."
                 : "UIScript line \(line): element '\(name)' is not supported."
         case let .unexpectedNesting(name, line):
-            "UIScript line \(line): element '\(name)' can't be nested there. Only a 'Tab', a 'Pane', a 'Grid', or a 'Menu' holds elements, and only a grid inside a tab or pane holds anything in turn."
+            "UIScript line \(line): element '\(name)' can't be nested there. Only a 'Tab', a 'Pane', a 'Form', a 'Grid', or a 'Menu' holds elements."
         case let .invalidChild(name, "Grid", line):
             "UIScript line \(line): a 'Grid' holds controls other than grids, not '\(name)'."
+        case let .invalidChild(name, "Form", line):
+            "UIScript line \(line): a 'Form' holds controls and visuals, not '\(name)'."
         case let .invalidChild(name, parent, line):
-            "UIScript line \(line): a '\(parent)' holds controls and visuals, not '\(name)'."
+            "UIScript line \(line): a '\(parent)' holds controls, visuals, and forms, not '\(name)'."
         case let .placedGridControl(owner, attribute, line):
             "UIScript line \(line): '\(owner)' is in a grid, which places it in a cell, so it can't have '\(attribute)'."
         case let .gridOverflow(grid, holds, fits):
@@ -1573,7 +1619,11 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
         case let .paneUsesBothForms(pane):
             "Pane '\(pane)' holds controls and is also named by a control's 'pane'. A pane uses one form or the other."
         case let .containedControlNamesPane(owner, line):
-            "UIScript line \(line): '\(owner)' is inside a tab or pane, so it can't also name a 'pane'."
+            "UIScript line \(line): '\(owner)' is inside a tab, pane, or form, so it can't also name a 'pane'."
+        case let .paneAttributeOnForm(form, line):
+            "UIScript line \(line): form '\(form)' has 'pane'. Put the form inside the 'Pane' instead."
+        case let .invalidFormSubmit(form, submit):
+            "Form '\(form)' submits with '\(submit)', which isn't a button in the form."
         case let .tabAttributeOnControl(owner, line):
             "UIScript line \(line): '\(owner)' has 'tab'. A tab holds its controls, so put it inside the 'Tab'."
         case let .tabWithoutItem(tab):

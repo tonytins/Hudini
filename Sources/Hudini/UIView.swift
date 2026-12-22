@@ -659,12 +659,12 @@ public final class UIView {
 
     /// Shows or hides a control or visual. A hidden one takes no input and draws nothing.
     ///
-    /// Hiding a container, a grid, tab, or pane, hides everything it holds, though
+    /// Hiding a container, a grid, tab, pane, or form, hides everything it holds, though
     /// ``isHidden(named:)`` reports only what the host hid itself.
     ///
     /// - Parameters:
     ///   - isHidden: Whether to hide it.
-    ///   - name: The name of a control, visual, tab, or pane.
+    ///   - name: The name of a control, visual, tab, pane, or form.
     public func setHidden(_ isHidden: Bool, named name: String) {
         if isHidden {
             hiddenNames.insert(name)

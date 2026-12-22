@@ -193,7 +193,7 @@ func aControlInAGridTakesNoPlaceOfItsOwn(attribute: String) {
     #expect(UIScriptError.invalidChild("Visual", parent: "Grid", line: 4).errorDescription
         == "UIScript line 4: a 'Grid' holds controls other than grids, not 'Visual'.")
     #expect(UIScriptError.invalidChild("Image", parent: "Tab", line: 4).errorDescription
-        == "UIScript line 4: a 'Tab' holds controls and visuals, not 'Image'.")
+        == "UIScript line 4: a 'Tab' holds controls, visuals, and forms, not 'Image'.")
     #expect(UIScriptError.placedGridControl(owner: "b", attribute: "x", line: 2).errorDescription
         == "UIScript line 2: 'b' is in a grid, which places it in a cell, so it can't have 'x'.")
     #expect(UIScriptError.gridOverflow(grid: "g", holds: 16, fits: 15).errorDescription?

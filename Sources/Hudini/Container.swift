@@ -4,7 +4,8 @@ import Raylib
 /// each goes.
 ///
 /// A ``UIScript/Grid`` places its controls in cells. A ``UIScript/Tab`` or ``UIScript/Pane`` leaves
-/// them where the document puts them, and only switches whether they show. ``UIView`` asks a
+/// them where the document puts them, and only switches whether they show, and a ``UIScript/Form``
+/// leaves them too, and only groups them. ``UIView`` asks a
 /// container where each of its contents goes, so a new kind of container, such as a stack, only
 /// has to answer that.
 public protocol Container: Sendable {
@@ -15,14 +16,14 @@ public protocol Container: Sendable {
     ///
     /// - Parameters:
     ///   - index: The content's place in ``contents``.
-    ///   - size: The container's size. A tab or pane has no bounds of its own, so it gets the
-    ///     view's window size.
+    ///   - size: The container's size. A tab, pane, or form has no bounds of its own, so it gets
+    ///     the view's window size.
     func placement(ofContentAt index: Int, in size: UIScript.Size) -> ContentPlacement
 }
 
 /// Where a ``Container`` puts one of its contents.
 public enum ContentPlacement: Sendable, Equatable {
-    /// Where the content's own frame in the document says, as in a tab or pane.
+    /// Where the content's own frame in the document says, as in a tab, pane, or form.
     case own
 
     /// At this rectangle, relative to the container's top-left corner, as a grid's cell.
@@ -47,6 +48,13 @@ extension UIScript.Pane: Container {
     }
 }
 
+extension UIScript.Form: Container {
+    /// A form's contents keep their own frames.
+    public func placement(ofContentAt index: Int, in size: UIScript.Size) -> ContentPlacement {
+        .own
+    }
+}
+
 extension UIScript.Grid: Container {
     /// A grid's control goes in its cell, or is hidden when the cell doesn't fit in `size`.
     public func placement(ofContentAt index: Int, in size: UIScript.Size) -> ContentPlacement {
@@ -59,7 +67,7 @@ extension UIScript.Grid: Container {
 
 extension UIScript {
     /// Every container in the document, by name: its grids, by their controls' names, its tabs,
-    /// and its panes.
+    /// its forms, and its panes.
     public var containers: [String: any Container] {
         var result: [String: any Container] = [:]
         for control in controls {
@@ -69,6 +77,9 @@ extension UIScript {
         }
         for tab in tabs {
             result[tab.name] = tab
+        }
+        for form in forms {
+            result[form.name] = form
         }
         for pane in sidebar?.panes ?? [] {
             result[pane.name] = pane
