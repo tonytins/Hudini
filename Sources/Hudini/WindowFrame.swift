@@ -424,6 +424,15 @@ public final class WindowFrame {
         return view.isSelected(named: view.script.toolbarItems[index].name)
     }
 
+    // Whether a press on the item moves the window, since the item has nothing else to do: it's
+    // already selected. Around a view, only a tab's item is sure to do nothing then.
+    private func dragsByItem(_ index: Int) -> Bool {
+        guard let view else {
+            return selectedToolbarIndex == index
+        }
+        return view.script.toolbarItems[index].tab != nil && isItemSelected(index)
+    }
+
     private func isItemDisabled(_ index: Int) -> Bool {
         guard let view else {
             return false
@@ -459,7 +468,7 @@ public final class WindowFrame {
 
     /// Starts a drag on the title bar or selected toolbar item, but not on the close or minimize
     /// button, an unselected toolbar item, or an editable title. A frame around a view drags from
-    /// none of its toolbar items, since each one reports a click.
+    /// the selected tab's item, and none of its others, since those report a click.
     ///
     /// - Parameters:
     ///   - point: Where the press landed, in screen coordinates.
@@ -469,7 +478,7 @@ public final class WindowFrame {
         let toolbarIndex = toolAt(point, bounds)
         if isCloseButton(at: point, in: bounds)
             || isMinimizeButton(at: point, in: bounds)
-            || (toolbarIndex >= 0 && (view != nil || selectedToolbarIndex != toolbarIndex))
+            || (toolbarIndex >= 0 && !dragsByItem(toolbarIndex))
             || (isTitleEditable && CheckCollisionPointRec(point, titleBounds(bounds))) {
             return false
         }
@@ -648,7 +657,8 @@ public final class WindowFrame {
         }
         let tool = toolAt(point, bounds)
         if tool >= 0, let view {
-            guard !isItemDisabled(tool) else {
+            // The selected tab's item only drags the window.
+            guard !isItemDisabled(tool), !dragsByItem(tool) else {
                 return []
             }
             // The edit stays, so the item can act on what was typed. An item that names a tab

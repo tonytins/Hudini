@@ -85,6 +85,8 @@ view.drawTooltip(at: origin) // After every view, so nothing covers it.
   show, `.pressed` for a selected one, and the button still reports presses.
 - A document's tabs switch themselves: pressing a toolbar item that names a tab
   shows that tab's controls in place of the others', and still reports `.pressed`.
+  Pressing the selected tab's item reports nothing, and in a `WindowFrame` drags the
+  window, as the rest of the title bar does.
   `selectedTab` says which is showing, and `setSelected(true, named:)` on a tab's
   item switches to it without an event. One tab is always selected, so deselecting
   its item does nothing. Hiding a control with `setHidden(_:named:)` is separate:
@@ -611,6 +613,8 @@ PearOS opens a window for Inbox's message.
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2026-12-22, breaking:** A window drags by its selected tab's toolbar item, which no
+  longer reports `.pressed`. Items without a `tab` report every press, as before.
 - **2026-12-22:** Text fields, text areas, and edited titles paste, copy, and cut. A
   secure field only pastes. A long word with no spaces wraps without stalling.
 - **2026-12-10, breaking:** Errors follow the spec Hudini keeps. `<Shelf>` and

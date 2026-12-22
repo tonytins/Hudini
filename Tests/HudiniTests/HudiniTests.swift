@@ -2355,7 +2355,7 @@ private func documentFrame(_ body: String = titleBarDocument) throws -> (WindowF
     #expect(frame.beginDragging(at: Vector2(x: 200, y: 15), within: frameBounds))
 }
 
-@Test func aFrameAroundAViewDragsFromNoneOfItsItems() throws {
+@Test func aFrameAroundAViewDragsFromNoItemWithoutATab() throws {
     let (frame, view) = try documentFrame()
     view.setSelected(true, named: "go")
 

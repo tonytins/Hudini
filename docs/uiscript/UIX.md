@@ -714,6 +714,8 @@ A host that shows tabs:
 - Selects a tab when its item is clicked, unless the item is disabled, and still reports `pressed` with the item's
   name, so an app can follow it, such as by retitling its window. Setting an item's selection by name selects its
   tab, and reports no event.
+- Reports nothing for a click on the selected tab's item, which has nothing to do. A host whose windows move by their
+  title bars moves the window from there too, so a bar full of tabs can still be grabbed.
 
 A reader without tabs refuses `<Tab>` as an unknown element. That's deliberate: a reader that drew the document
 without them would draw every tab's controls over each other. A reader that knows toolbar items but not `tab` never
@@ -802,6 +804,8 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
+- **2026-12-22:** A click on the selected tab's item reports nothing, where it reported `pressed`, and a host may move
+  the window by it. Documents don't change.
 - **2026-12-10:** Hudini keeps the spec again, as VentureOS is archived, and the spec describes what Hudini reads,
   with submenus kept for Hudini to show later. Gone with VentureOS, which alone read them: `<Shelf>`; a sidebar that
   holds controls or whose rows the host fills, and its `edge`; status items that hold menus, controls, or visuals,

@@ -302,6 +302,34 @@ nonisolated private let paned = """
     #expect(view.selectedTab == "laws")
 }
 
+@Test func aWindowDragsByItsSelectedTabsItemAlone() throws {
+    let view = UIView(script: try script(tabbed))
+    let frame = WindowFrame(view: view)
+    let bounds = Rectangle(x: 0, y: 0, width: 400, height: 200)
+    func center(ofItem index: Int) -> Vector2 {
+        let item = frame.toolBounds(bounds, index)
+        return Vector2(x: item.x + item.width / 2, y: item.y + item.height / 2)
+    }
+
+    // The items are the City tab's, which starts selected, Refresh, and the Laws tab's.
+    #expect(!frame.beginDragging(at: center(ofItem: 2), within: bounds))
+    view.setSelected(true, named: "refresh")
+    #expect(!frame.beginDragging(at: center(ofItem: 1), within: bounds))
+    #expect(!frame.isDragging)
+
+    #expect(frame.beginDragging(at: center(ofItem: 0), within: bounds))
+    #expect(frame.isDragging)
+    // The same press reports nothing, since the tab is already showing.
+    #expect(frame.press(at: center(ofItem: 0), in: bounds) == [])
+    #expect(view.selectedTab == "city")
+    frame.drag(to: center(ofItem: 0), isHeld: false, windowSize: Vector2(x: 400, y: 200))
+
+    // Once another tab is showing, its item drags and the first one switches back.
+    #expect(frame.press(at: center(ofItem: 2), in: bounds) == [.view(.pressed(control: "lawsTab"))])
+    #expect(!frame.beginDragging(at: center(ofItem: 0), within: bounds))
+    #expect(frame.beginDragging(at: center(ofItem: 2), within: bounds))
+}
+
 // MARK: Switching panes
 
 @Test func selectingAPaneByNameSwitchesPanesWithoutAnEvent() throws {
