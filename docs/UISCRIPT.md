@@ -15,9 +15,8 @@ the same model; see [Reading `.uis` in Hudini](uiscript/UIS.md#reading-uis-in-hu
 
 ## What Hudini reads
 
-Hudini reads version 1 of the spec, all of it but submenus and submitting forms.
-A `<Menu>` inside another is refused (`UIScriptError.unsupportedSubmenu`) until
-Hudini shows them, and a `<Form>` is read but only groups its controls.
+Hudini reads version 1 of the spec, all of it but submenus: a `<Menu>` inside
+another is refused (`UIScriptError.unsupportedSubmenu`) until Hudini shows them.
 Everything else, from the document rules to which values refuse a document, is as
 the spec says. Where the spec leaves a choice to the host, Hudini:
 
@@ -64,7 +63,7 @@ guard let history = view.list(named: "history") else { /* report it */ }
 history.items = messages
 
 // Each frame:
-for event in view.update(at: origin) { /* handle .pressed, .toggled, .submitted, .changed, .committed, and .selected */ }
+for event in view.update(at: origin) { /* handle .pressed, .toggled, .submitted, .submittedForm, .changed, .committed, and .selected */ }
 view.draw(at: origin) { name, bounds in /* draw into regions */ }
 view.drawTooltip(at: origin) // After every view, so nothing covers it.
 ```
@@ -178,6 +177,28 @@ Hudini draws a plain box and check from the theme, or the document's `image` and
 `checkedImage`, which can be images an [appearance](#appearances) shares, so every
 window's checkboxes match. As with a slider, the game sees Space too, so one that uses
 it checks that `focusedCheckbox` is `nil` first.
+
+### Forms
+
+A `<Form>` sends its controls together. Enter in one of its text fields, its `submit`
+button, or a double-click in one of its selectable lists all report one event, with
+the text of its fields and areas by name:
+
+```swift
+case let .submittedForm(form: "joinForm", texts: texts):
+    join(address: texts["address"] ?? "", invite: texts["invite"] ?? "")
+```
+
+- The event replaces the field's or list's `.submitted` and the button's `.pressed`.
+  Every other button in the form still reports `.pressed`.
+- Fields keep their text, so a player can correct a form the game turns down. With
+  `clears="true"`, as for a chat, the form empties them itself, after taking the text
+  the event carries. Focus stays where it was.
+- An empty form still submits. Check for what the game needs, or disable the `submit`
+  button until it's there, which holds back Enter and double-clicks too.
+- Read a form's other controls by name, such as a list's `selectedIndex` or a
+  checkbox with `isSelected(named:)`.
+- A secure field's text is the real text, so keep `texts` out of a log.
 
 ### Grids
 
@@ -625,10 +646,6 @@ copying and cutting take the whole text. Typing in a text area reports no event.
 Hudini doesn't draw slider images, which `.uis` sliders name and the view replaces
 with a plain track and thumb.
 
-Forms are read, into `UIScript.forms`, but not submitted yet. A `<Form>`'s controls
-report as they would outside one, and `submit` and `clears` do nothing. Hiding a
-form by name does hide what it holds.
-
 Menus have no submenus yet, though the spec has them. A status item is a button,
 as the spec says; a host can open its own panel from its press, as the demo's
 PearOS opens a window for Inbox's message.
@@ -638,8 +655,9 @@ PearOS opens a window for Inbox's message.
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
-- **2026-12-22:** `<Form>` reads into `UIScript.forms`, and `UIScript.containers` lists
-  it. Its controls don't submit together yet.
+- **2026-12-22, breaking:** `<Form>`, read into `UIScript.forms`, and
+  `Event.submittedForm(form:texts:)`, which a `switch` over every `UIView.Event`
+  needs a case for. Controls in no form report as they did.
 - **2026-12-22:** A checkbox's `checkedImage` can come from an appearance, as its
   `image` could.
 - **2026-12-22, breaking:** `<Checkbox>`, with `Event.toggled(control:isOn:)` and

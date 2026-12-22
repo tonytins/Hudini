@@ -957,9 +957,8 @@ while running && !WindowShouldClose() {
                 moveLot.setDisabled(false, named: "moveConfirm")
             case .view(.pressed(control: "moveCancel")):
                 closeMoveLot()
-            // Double-clicking a lot moves there, as Move does.
-            case .view(.pressed(control: "moveConfirm")), .view(.submitted(control: "lotKey", text: _)),
-                 .view(.submitted(control: "lotChoices", text: _)):
+            // The Move button, Enter in the key, or a double-click on a lot.
+            case .view(.submittedForm(form: "moveForm", texts: _)):
                 confirmMoveLot()
             case let .view(.submitted(control: "lotSearch", text: search)):
                 findLots(search)
@@ -996,7 +995,10 @@ while running && !WindowShouldClose() {
             }
         }
         if !isOverStandWindow {
-            for case let .submitted(control: "chatEntry", text: message) in chat.update(at: chatOrigin) {
+            for case let .submittedForm(form: "chatForm", texts: texts) in chat.update(at: chatOrigin) {
+                guard let message = texts["chatEntry"], message.contains(where: { !$0.isWhitespace }) else {
+                    continue
+                }
                 chatMessages.append("You: \(message)")
                 chatMessages.append("Maya: \(residentReplies[residentReplyIndex])")
                 history.items = chatMessages

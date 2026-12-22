@@ -867,8 +867,7 @@ The format leaves to the host everything about live data and drawing. A host:
 ### Hudini
 
 Hudini reads version 1, all of this spec but submenus, which it refuses (`UIScriptError.unsupportedSubmenu`) until it
-shows them. It reads [forms](#forms) but doesn't submit them yet: their controls report as they do outside one. A
-host can also read a game's windows with an [appearance](../UISCRIPT.md#appearances): a separate
+shows them. A host can also read a game's windows with an [appearance](../UISCRIPT.md#appearances): a separate
 document of images, styles, fonts, themes, and scroll bar art they share, which a window uses by name without
 declaring. It isn't part of this spec, and no element of it appears in a window. [UISCRIPT.md](../UISCRIPT.md) says
 how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files into the same model.

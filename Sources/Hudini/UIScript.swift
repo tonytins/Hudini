@@ -445,8 +445,7 @@ public struct UIScript: Sendable {
             guard let submit = form.submit else {
                 continue
             }
-            let held = form.contents + form.contents.flatMap { control(named: $0)?.grid?.contents ?? [] }
-            guard held.contains(submit), control(named: submit)?.type == .button else {
+            guard form.controlNames(in: self).contains(submit), control(named: submit)?.type == .button else {
                 throw UIScriptError.invalidFormSubmit(form: form.name, submit: submit)
             }
         }
@@ -1194,6 +1193,11 @@ public struct UIScript: Sendable {
         /// The names of the controls and visuals the form holds, in document order. A grid's own
         /// controls are in its ``Grid/contents``.
         public let contents: [String]
+
+        /// The names of what the form holds, with the controls in its grids after each grid.
+        func controlNames(in script: UIScript) -> [String] {
+            contents.flatMap { [$0] + (script.control(named: $0)?.grid?.contents ?? []) }
+        }
     }
 
     /// A list down the side of a window, beside its content.

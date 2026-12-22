@@ -68,6 +68,8 @@ public final class UIView {
     // container and its place in it.
     private let containers: [String: any Container]
     private let containedIn: [String: (container: String, index: Int)]
+    // The form each control in one belongs to, by the control's name.
+    private let formsByControl: [String: UIScript.Form]
     private let textFields: [String: TextField]
     private let textAreas: [String: TextArea]
     // Controls whose style asks for `font="monospace"`.
@@ -139,8 +141,14 @@ public final class UIView {
         /// The player checked or unchecked a checkbox, which already shows it. A host that refuses
         /// the change puts it back with ``UIView/setSelected(_:named:)``.
         case toggled(control: String, isOn: Bool)
-        /// A text field submitted its text.
+        /// A text field in no form submitted its text, or an item in a selectable list in none was
+        /// double-clicked, with the item's text.
         case submitted(control: String, text: String)
+        /// The player submitted a form, by Enter in one of its text fields, its `submit` button, or a
+        /// double-click in one of its lists. `texts` holds the text of each of its text fields and
+        /// text areas by name, empty ones included. A secure field's is the real text, so take care
+        /// where it's written.
+        case submittedForm(form: String, texts: [String: String])
         /// A slider moved to a new value, by dragging, a click on its track, or a key. With a
         /// `step`, the value is always on a step.
         case changed(control: String, value: Float)
@@ -330,6 +338,11 @@ public final class UIView {
         containedIn = containers.reduce(into: [:]) { result, entry in
             for (index, name) in entry.value.contents.enumerated() {
                 result[name] = (entry.key, index)
+            }
+        }
+        formsByControl = script.forms.reduce(into: [:]) { result, form in
+            for name in form.controlNames(in: script) {
+                result[name] = form
             }
         }
         self.textFields = textFields
@@ -857,8 +870,9 @@ public final class UIView {
             if !isPressed || pressedBar != nil {
                 lists[control.name]?.update(in: bounds)
             }
-            if case let .submitted(text)? = textFields[control.name]?.update(in: bounds) {
-                events.append(.submitted(control: control.name, text: text))
+            if let field = textFields[control.name], field.takeInput(in: bounds),
+               let event = submitField(control.name) {
+                events.append(event)
             }
             _ = textAreas[control.name]?.update(in: bounds)
         }
@@ -879,7 +893,7 @@ public final class UIView {
 
     /// Applies a click at `time`, in seconds, to the item under `point` when a selectable list is
     /// the topmost control there. A changed choice reports `.selected`, and a double-click reports
-    /// `.submitted` with the item's text.
+    /// `.submitted` with the item's text, or submits the form the list is in.
     func selectItem(at point: Vector2, origin: Vector2, time: Double) -> Event? {
         guard let control = topmostControl(at: point, origin: origin) else {
             return nil
@@ -892,6 +906,9 @@ public final class UIView {
         case let .selected(index)?:
             return .selected(control: control.name, index: index, item: nil)
         case let .submitted(index)?:
+            if let form = formsByControl[control.name] {
+                return submitForm(form)
+            }
             return .submitted(control: control.name, text: list.items[index])
         case nil:
             return nil
@@ -1100,13 +1117,15 @@ public final class UIView {
     }
 
     /// Applies a press to the topmost visible button or checkbox under a point. A press anywhere in a
-    /// checkbox, its label included, toggles it and gives it the keyboard.
+    /// checkbox, its label included, toggles it and gives it the keyboard. A press on a form's `submit`
+    /// button submits the form.
     ///
     /// - Parameters:
     ///   - point: Where the press landed, in screen coordinates.
     ///   - origin: The view's top-left corner.
-    /// - Returns: ``Event/pressed(control:)`` for an enabled button, ``Event/toggled(control:isOn:)``
-    ///   for an enabled checkbox, or `nil`.
+    /// - Returns: ``Event/pressed(control:)`` for an enabled button,
+    ///   ``Event/submittedForm(form:texts:)`` for one that submits its form,
+    ///   ``Event/toggled(control:isOn:)`` for an enabled checkbox, or `nil`.
     public func pressButton(at point: Vector2, origin: Vector2) -> Event? {
         for control in script.controls.reversed()
         where (control.type == .button || control.type == .checkbox) && isShown(control.name) {
@@ -1117,12 +1136,50 @@ public final class UIView {
                 return nil
             }
             guard control.type == .checkbox else {
+                if let form = formsByControl[control.name], form.submit == control.name {
+                    return submitForm(form)
+                }
                 return .pressed(control: control.name)
             }
             focusedCheckbox = control.name
             return toggleCheckbox(control.name)
         }
         return nil
+    }
+
+    /// Submits a text field's form, or the field by itself when it's in none, as Enter does.
+    func submitField(_ name: String) -> Event? {
+        if let form = formsByControl[name] {
+            return submitForm(form)
+        }
+        guard case let .submitted(text)? = textFields[name]?.submit() else {
+            return nil
+        }
+        return .submitted(control: name, text: text)
+    }
+
+    /// Reports a form with the text of its fields and areas, and then empties them when the form
+    /// `clears`. A disabled `submit` button holds the form back, however the player tries.
+    private func submitForm(_ form: UIScript.Form) -> Event? {
+        if let submit = form.submit, disabledNames.contains(submit) {
+            return nil
+        }
+        let names = form.controlNames(in: script)
+        var texts: [String: String] = [:]
+        for name in names {
+            texts[name] = textFields[name]?.text ?? textAreas[name]?.text
+        }
+        if form.clears {
+            for name in names {
+                if let field = textFields[name], !field.isReadOnly {
+                    field.text = ""
+                }
+                if let area = textAreas[name], !area.isReadOnly {
+                    area.text = ""
+                }
+            }
+        }
+        return .submittedForm(form: form.name, texts: texts)
     }
 
     /// Toggles the checkbox with the keyboard, as Space does, unless it's hidden or disabled, or the

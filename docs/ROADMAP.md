@@ -308,10 +308,9 @@ Hudini's controls couldn't do yet.
   Checked by dragging the CityLimits demo's city panel.
 - [x] Add `<Checkbox>`, with drawn or image boxes. The CityLimits demo's ordinances use
   it, and checked it with clicks and Space.
-- [x] Read `<Form>`, a set of controls submitted together, which names the button that
-  submits it. Checked with headless tests.
-- [ ] Submit forms, by Enter, their button, or a double-click in a list, and show it in
-  PearOS's Notes and the chat window.
+- [x] Submit controls together with `<Form>`, by Enter, its button, or a double-click in
+  a list. PearOS's Notes, the chat window, and Move Lot use it, and checked it with
+  clicks and keys on Linux.
 
 ## Later
 

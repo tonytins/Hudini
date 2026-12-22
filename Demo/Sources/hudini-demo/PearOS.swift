@@ -81,8 +81,8 @@ final class NotesApp {
     func open(in windows: WindowManager, at start: Vector2? = nil) {
         windows.open(frame, at: start) { [unowned self, unowned windows] event in
             switch event {
-            case .view(.pressed(control: "add")), .view(.submitted(control: "draft", text: _)):
-                addDraft()
+            case let .view(.submittedForm(form: "newNoteForm", texts: texts)):
+                addNote(texts["draft"] ?? "")
             case .view(.pressed(control: "newNote")):
                 view.setText("", named: "draft")
                 view.textField(named: "draft")?.setFocused(true)
@@ -103,13 +103,13 @@ final class NotesApp {
         view.list(named: "notes")?.selectedIndex = index
     }
 
-    private func addDraft() {
-        let draft = (view.text(named: "draft") ?? "").trimmingCharacters(in: .whitespaces)
-        guard !draft.isEmpty, let list = view.list(named: "notes") else {
+    // The form empties the field itself, and submits it even when it's blank.
+    private func addNote(_ text: String) {
+        let note = text.trimmingCharacters(in: .whitespaces)
+        guard !note.isEmpty else {
             return
         }
-        list.items.append(draft)
-        view.setText("", named: "draft")
+        view.list(named: "notes")?.items.append(note)
     }
 
     private func deleteChosenNote() {

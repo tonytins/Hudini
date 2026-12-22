@@ -9,6 +9,9 @@
   <!-- The history shows its own scroll bar, where a slider and two scroll buttons were. -->
   <List name="chatHistory" legacyID="1" x="40" y="45" width="340" height="150" style="history"/>
 
-  <TextField name="chatEntry" legacyID="5" x="52" y="216" width="299" height="22"
-             style="entry" placeholder="Type a message..." maximumLength="120"/>
+  <!-- A form with no button: Enter sends the message, and the form empties itself. -->
+  <Form name="chatForm" clears="true">
+    <TextField name="chatEntry" legacyID="5" x="52" y="216" width="299" height="22"
+               style="entry" placeholder="Type a message..." maximumLength="120"/>
+  </Form>
 </UIScript>

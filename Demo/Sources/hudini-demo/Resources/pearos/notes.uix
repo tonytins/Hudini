@@ -10,10 +10,14 @@
 
   <List name="notes" x="8" y="8" width="284" height="186" selectable="true"
         edgeOffsetLeft="8" edgeOffsetRight="8" edgeOffsetTop="8" edgeOffsetBottom="46"/>
-  <TextField name="draft" x="8" y="202" width="220" height="28" placeholder="A new note"
-             edgeOffsetLeft="8" edgeOffsetRight="72" edgeOffsetBottom="10"/>
-  <Button name="add" x="236" y="202" width="56" height="28" text="Add"
-          edgeOffsetRight="8" edgeOffsetBottom="10"/>
+  <!-- Enter or Add sends the note, and the form empties itself for the next one. The list is outside
+       it, so a double-click on a note adds nothing. -->
+  <Form name="newNoteForm" submit="add" clears="true">
+    <TextField name="draft" x="8" y="202" width="220" height="28" placeholder="A new note"
+               edgeOffsetLeft="8" edgeOffsetRight="72" edgeOffsetBottom="10"/>
+    <Button name="add" x="236" y="202" width="56" height="28" text="Add"
+            edgeOffsetRight="8" edgeOffsetBottom="10"/>
+  </Form>
 
   <String name="notesTitle" table="DemoText:7" index="1"/>
   <String name="newNoteTitle" table="DemoText:7" index="2"/>

@@ -20,6 +20,7 @@ form layout.
 - Editable window titles with optional validation
 - Single-line and multiline text fields, with paste, copy, and cut
 - Scrollable plain-text lists and text areas, with their own scroll bars
+- Forms that Enter, a button, or a double-click submits as one, with their fields' text
 - Grids that lay out controls in cells of one size, such as a palette of buttons,
   with buttons the host can draw itself
 - Appearances: one document holding the images, styles, fonts, scroll bar art, and light and dark themes a game's windows share, which any window can override

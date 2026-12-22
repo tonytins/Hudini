@@ -19,13 +19,17 @@
 
   <Style name="label" textColor="#FFF99D" fontSize="12"/>
 
-  <Text name="pickLabel" x="12" y="10" width="200" height="14" style="label" string="pickText"/>
-  <List name="lotChoices" x="12" y="28" width="274" height="88" selectable="true"/>
+  <!-- Move, Enter in the key, or a double-click on a lot moves there. The host disables Move until a
+       lot is chosen, which holds back all three. -->
+  <Form name="moveForm" submit="moveConfirm">
+    <Text name="pickLabel" x="12" y="10" width="200" height="14" style="label" string="pickText"/>
+    <List name="lotChoices" x="12" y="28" width="274" height="88" selectable="true"/>
 
-  <Text name="keyLabel" x="12" y="128" width="40" height="14" style="label" string="keyText"/>
-  <TextField name="lotKey" x="60" y="124" width="226" height="22" secure="true"
-             maximumLength="24" tooltip="keyTip"/>
+    <Text name="keyLabel" x="12" y="128" width="40" height="14" style="label" string="keyText"/>
+    <TextField name="lotKey" x="60" y="124" width="226" height="22" secure="true"
+               maximumLength="24" tooltip="keyTip"/>
 
-  <Button name="moveCancel" x="96" y="156" width="90" height="24" string="cancelText"/>
-  <Button name="moveConfirm" x="196" y="156" width="90" height="24" string="moveText"/>
+    <Button name="moveCancel" x="96" y="156" width="90" height="24" string="cancelText"/>
+    <Button name="moveConfirm" x="196" y="156" width="90" height="24" string="moveText"/>
+  </Form>
 </UIScript>

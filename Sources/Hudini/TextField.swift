@@ -229,21 +229,24 @@ public final class TextField: FormLayoutControl {
     /// Clicking outside the field gives up focus. Enter returns a submission
     /// event for non-empty text and clears the draft.
     public func update(in bounds: Rectangle) -> Event? {
+        takeInput(in: bounds) ? submit() : nil
+    }
+
+    /// Updates focus and takes typing as ``update(in:)`` does, and reports whether Enter was pressed,
+    /// leaving what that submits to the caller.
+    func takeInput(in bounds: Rectangle) -> Bool {
         self.bounds = bounds
         guard !isReadOnly else {
-            return nil
+            return false
         }
         if IsMouseButtonPressed(MouseButton.left) {
             isFocused = CheckCollisionPointRec(GetMousePosition(), bounds)
         }
         guard isFocused else {
-            return nil
+            return false
         }
         _ = takeTyping()
-        if IsKeyPressed(KeyboardKey.enter) || IsKeyPressed(KeyboardKey.kpEnter) {
-            return submit()
-        }
-        return nil
+        return IsKeyPressed(KeyboardKey.enter) || IsKeyPressed(KeyboardKey.kpEnter)
     }
 
     /// Submits and clears the current draft when it contains non-whitespace text.
