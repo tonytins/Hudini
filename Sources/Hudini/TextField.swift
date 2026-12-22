@@ -5,6 +5,10 @@ import Raylib
 /// last one, repeating while held. Raylib's built-in font draws only printable ASCII, so other
 /// characters are not taken.
 ///
+/// While it has focus, Command+V on macOS, or Control+V elsewhere, pastes at the end of the text,
+/// leaving out the characters the field doesn't take, line breaks among them. The same with C
+/// copies the whole text, and with X cuts it. A secure field pastes, but never copies or cuts.
+///
 /// A field can remember its bounds through `place(in:)`, for example from a ``FormLayout``, or
 /// receive them on each `update(in:)` and `draw(in:)`.
 @MainActor
@@ -168,9 +172,7 @@ public final class TextField: FormLayoutControl {
         }
         set {
             _text.removeAll()
-            for c in newValue {
-                add(c)
-            }
+            _ = type(newValue)
         }
     }
 
@@ -206,14 +208,15 @@ public final class TextField: FormLayoutControl {
 
     /// Takes this frame's typing regardless of focus and reports whether the text changed.
     func takeTyping() -> Bool {
-        let length = _text.count
+        let before = _text
         while let character = GetCharPressed() {
-            add(Character(character))
+            _ = type(String(character))
         }
+        ClipboardShortcut.applyPressed(apply)
         if (IsKeyPressed(KeyboardKey.backspace) || IsKeyPressedRepeat(KeyboardKey.backspace)), _text.count > 0 {
             _text.removeLast()
         }
-        return _text.count != length
+        return _text != before
     }
 
     /// Updates focus and keyboard input using the field's most recently assigned bounds.
@@ -299,9 +302,36 @@ public final class TextField: FormLayoutControl {
         }
     }
 
-    private func add(_ c: Character) {
-        if _text.count < maxLength, (c >= " " && c <= "~"), accepts(c) {
-            _text.append(c)
+    /// Adds typed or pasted text at the caret, dropping the characters the field doesn't take and
+    /// any past its maximum length, and reports whether the text changed.
+    func type(_ typed: String) -> Bool {
+        var room = maxLength - _text.count
+        let before = room
+        for c in typed {
+            guard room > 0 else {
+                break
+            }
+            if c >= " ", c <= "~", accepts(c) {
+                _text.append(c)
+                room -= 1
+            }
+        }
+        return room != before
+    }
+
+    /// Applies a clipboard shortcut, reading what's pasted from `clipboard` and leaving there what's
+    /// copied or cut.
+    func apply(_ shortcut: ClipboardShortcut, clipboard: inout String?) {
+        if shortcut == .paste {
+            _ = type(clipboard ?? "")
+            return
+        }
+        guard !isSecure, !_text.isEmpty else {
+            return
+        }
+        clipboard = _text
+        if shortcut == .cut {
+            _text = ""
         }
     }
 }

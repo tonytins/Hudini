@@ -10,6 +10,9 @@ import Raylib
 /// The caret stays at the end of the text, and typing scrolls it back into view. The built-in
 /// raylib font draws printable ASCII, so other characters are ignored.
 ///
+/// While it has focus, Command+V on macOS, or Control+V elsewhere, pastes at the caret, line breaks
+/// included. The same with C copies the whole text, and with X cuts it.
+///
 /// An area can remember its bounds through `place(in:)`, for example from a ``FormLayout``, or
 /// receive them on each `update(in:)` and `draw(in:)`.
 @MainActor
@@ -187,9 +190,7 @@ public final class TextArea: FormLayoutControl {
                 movesToEnd = true
             }
             _text.removeAll()
-            for c in newValue {
-                add(c)
-            }
+            add(newValue)
             wrappedWidth = nil
         }
     }
@@ -258,8 +259,9 @@ public final class TextArea: FormLayoutControl {
     func takeTyping() -> Bool {
         let before = _text
         while let character = GetCharPressed() {
-            add(Character(character))
+            add(String(character))
         }
+        ClipboardShortcut.applyPressed(apply)
         for enter in [KeyboardKey.enter, KeyboardKey.kpEnter]
         where IsKeyPressed(enter) || IsKeyPressedRepeat(enter) {
             add("\n")
@@ -284,10 +286,26 @@ public final class TextArea: FormLayoutControl {
     /// Adds typed text at the caret, as typing does, and reports whether the text changed.
     func type(_ typed: String) -> Bool {
         let before = _text
-        for c in typed {
-            add(c)
-        }
+        add(typed)
         return self.typed(changing: before)
+    }
+
+    /// Applies a clipboard shortcut, reading what's pasted from `clipboard` and leaving there what's
+    /// copied or cut.
+    func apply(_ shortcut: ClipboardShortcut, clipboard: inout String?) {
+        if shortcut == .paste {
+            _ = type(clipboard ?? "")
+            return
+        }
+        guard !_text.isEmpty else {
+            return
+        }
+        clipboard = _text
+        if shortcut == .cut {
+            let before = _text
+            _text = ""
+            _ = typed(changing: before)
+        }
     }
 
     // MARK: Scrolling
@@ -486,11 +504,18 @@ public final class TextArea: FormLayoutControl {
         }
     }
 
-    private func add(_ c: Character) {
-        // "\r\n" is one Character in Swift, so it never equals "\n".
-        let c: Character = c == "\r\n" || c == "\r" ? "\n" : c
-        if _text.count < maxLength, c == "\n" || (c >= " " && c <= "~") {
-            _text.append(c)
+    private func add(_ added: String) {
+        var room = maxLength - _text.count
+        for c in added {
+            guard room > 0 else {
+                return
+            }
+            // "\r\n" is one Character in Swift, so it never equals "\n".
+            let c: Character = c == "\r\n" || c == "\r" ? "\n" : c
+            if c == "\n" || (c >= " " && c <= "~") {
+                _text.append(c)
+                room -= 1
+            }
         }
     }
 }

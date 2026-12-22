@@ -41,9 +41,12 @@ public enum TextWrapper {
             if !line.isEmpty {
                 lines.append(line)
             }
-            var remaining = Substring(word)
-            while remaining.count > 1, width(String(remaining)) > maximumWidth {
+            var remaining = Array(word)[...]
+            while true {
                 let fitting = fittingPrefixLength(of: remaining, maximumWidth: maximumWidth, width)
+                if fitting == remaining.count {
+                    break
+                }
                 lines.append(String(remaining.prefix(fitting)))
                 remaining = remaining.dropFirst(fitting)
             }
@@ -55,15 +58,31 @@ public enum TextWrapper {
         return lines
     }
 
+    // The most characters from the start of `text` that fit, and at least one. It measures pieces not
+    // much longer than a line, so a long word, such as a pasted key, doesn't stall the game.
     private static func fittingPrefixLength(
-        of text: Substring,
+        of text: ArraySlice<Character>,
         maximumWidth: Int,
         _ width: (String) -> Int
     ) -> Int {
-        var length = text.count - 1
-        while length > 1, width(String(text.prefix(length))) > maximumWidth {
-            length -= 1
+        func fits(_ length: Int) -> Bool {
+            width(String(text.prefix(length))) <= maximumWidth
         }
-        return length
+        var fitting = 1
+        var tooLong = 2
+        while tooLong <= text.count, fits(tooLong) {
+            fitting = tooLong
+            tooLong *= 2
+        }
+        tooLong = min(tooLong, text.count + 1)
+        while tooLong - fitting > 1 {
+            let middle = (fitting + tooLong) / 2
+            if fits(middle) {
+                fitting = middle
+            } else {
+                tooLong = middle
+            }
+        }
+        return fitting
     }
 }

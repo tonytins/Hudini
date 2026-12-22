@@ -110,6 +110,11 @@ view.drawTooltip(at: origin) // After every view, so nothing covers it.
 - Open a window ready for typing with `textField(named:)?.setFocused(true)`, or
   `textArea(named:)?.setFocused(true)`, after taking focus from any other view with
   `clearFocus()`.
+- Text fields, text areas, and an edited title paste, copy, and cut with Command on
+  macOS and Control elsewhere, with V, C, and X, while they have the keyboard. A
+  paste goes at the end of the text, up to the control's `maximumLength`, and leaves
+  out what the control doesn't take, such as line breaks in a field. Copy and cut
+  take the whole text, and a secure field ignores them.
 - Read what was typed in a text area with `text(named:)`, since typing reports no
   event.
 - Place something the document leaves to the game with `setBounds(_:named:)`.
@@ -590,9 +595,9 @@ the game's own package.
 A sidebar shows the rows that fit and has no scroll bar, so a pane whose row
 doesn't fit can only be selected by the host. A long title ends in an ellipsis.
 
-A text area's caret stays at the end of its text. Clicking to
-place it, moving it with the arrow keys, selection, and the clipboard aren't
-supported yet. Typing in a text area reports no event.
+The caret of a text field or text area stays at the end of its text. Clicking to
+place it, moving it with the arrow keys, and selection aren't supported yet, so
+copying and cutting take the whole text. Typing in a text area reports no event.
 
 Hudini doesn't draw slider images, which `.uis` sliders name and the view replaces
 with a plain track and thumb.
@@ -606,6 +611,8 @@ PearOS opens a window for Inbox's message.
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2026-12-22:** Text fields, text areas, and edited titles paste, copy, and cut. A
+  secure field only pastes. A long word with no spaces wraps without stalling.
 - **2026-12-10, breaking:** Errors follow the spec Hudini keeps. `<Shelf>` and
   `<Item>` are refused with a message saying they were removed from UIScript, and
   `UIScript.retiredElements` lists them, replacing `elementsOutsideSubset`. The
