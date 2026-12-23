@@ -4,8 +4,8 @@
 
 Hudini is a Swift library for game interfaces built with raylib-swift, by Tony Bark. Games describe their windows in
 UIScript, an XML format kept in [docs/uiscript/UIX.md](docs/uiscript/UIX.md), and Hudini lays them out, draws them,
-and reports what the player did. What goes in follows what the games built on it need, CityLimits, Simburbia, and Distro Tycoon 2
-among them, even when only one of them uses it. See [the roadmap](docs/ROADMAP.md) for where it's going.
+and reports what the player did. The games built on it, CityLimits, Simburbia, and Distro Tycoon 2 among them, are
+small operating systems in their own right, so what goes in is what an interface like that is expected to have. See [the roadmap](docs/ROADMAP.md) for where it's going.
 
 This file holds the rules every change follows. Read the guide for the work at hand rather than all of the docs.
 
@@ -92,8 +92,10 @@ UIScript is a format other games and tools, such as Depot, read and write, so it
 - **Iterate.** A first design or name is a draft. Rebuild clumsy parts as understanding improves.
 - **Ask when a decision is open**, and explain the reasoning behind what you suggest. A request that starts a
   discussion ("discuss", "brainstorm", a question) gets an answer, not code.
-- **Serve the games.** A feature goes in when a game needs it. Keep what's specific to one game in that game, and what
-  any game could use here. Don't add machinery for a game that doesn't exist yet.
+- **Serve the games.** The games built on Hudini are small operating systems in their own right, with windows, menus,
+  and forms. A feature can go in because an interface like that is expected to have it, before a game asks. What games
+  ask for comes first. Finish what goes in: tested, documented, and shown in the demo. Keep what's specific to one
+  game in that game, and what any game could use here.
 - **Do one thing.** Give each type, control, and function one clear purpose. Split separate jobs instead of growing an
   old one with unrelated options.
 - **Keep the game in charge.** Hudini reports what the player did, and the game decides what it means. Content,

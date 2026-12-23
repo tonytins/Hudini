@@ -1,9 +1,10 @@
 # Hudini Roadmap
 
 Hudini is a Swift interface library for games using raylib. It aims to make
-game interfaces easier to describe and compose without hiding raylib. What goes in
-follows what the games built on it need, including games that look like a desktop,
-such as Distro Tycoon 2's menu bar, even when only one game uses a feature.
+game interfaces easier to describe and compose without hiding raylib. The games built
+on it are small operating systems in their own right, as VentureOS, a hobby one,
+showed by sharing Hudini's format. So what goes in is what an interface like that is
+expected to have, with what the games ask for first.
 
 Hudini grew out of CityLimits, a city builder whose windows outgrew the code that
 ran them. Along the way it became a showcase for interfaces inspired by The Sims
@@ -314,7 +315,7 @@ Hudini's controls couldn't do yet.
 
 ## Later
 
-Pinned, not scheduled. Each waits for a game that needs it.
+Pinned, not scheduled. What a game asks for goes first.
 
 - **Stacks.** `HStack` and `VStack` containers that lay out controls in a row or a
   column, which the UIScript spec doesn't have yet. Each would conform to
