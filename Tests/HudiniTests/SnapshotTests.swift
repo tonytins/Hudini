@@ -249,3 +249,57 @@ private func control(_ name: String, in controls: [ControlSnapshot]) throws -> C
 @Test func aManagerWithNoWindowsListsNone() {
     #expect(WindowManager().snapshot().isEmpty)
 }
+
+// MARK: A list's rows
+
+private func listView(height: Int, items: [String]) throws -> (view: UIView, list: TextList) {
+    let script = try UIScript(data: Data("""
+        <UIScript><Window width='200' height='200'/>
+        <List name='l' x='10' y='20' width='100' height='\(height)' selectable='true'/></UIScript>
+        """.utf8))
+    let view = UIView(script: script)
+    let list = try #require(view.list(named: "l"))
+    list.items = items
+    return (view, list)
+}
+
+private func rows(_ view: UIView) -> [ControlSnapshot.Row] {
+    view.snapshot(at: Vector2(x: 5, y: 5)).first?.visibleRows ?? []
+}
+
+@Test func aListsSnapshotSaysWhereItsRowsInViewAre() throws {
+    // Three lines of 16 fit in 60, with 6 above.
+    let (view, list) = try listView(height: 60, items: (0..<250).map { "Row \($0)" })
+    #expect(rows(view).map(\.index) == [0, 1, 2])
+    #expect(rows(view).first?.text == "Row 0")
+    // The scroll bar takes 15 from the right.
+    #expect(rows(view).first?.bounds == Rectangle(x: 15, y: 31, width: 85, height: 16))
+
+    // Rows past the hundredth are still found.
+    list.scroll(byLines: -200)
+    #expect(rows(view).map(\.text) == ["Row 200", "Row 201", "Row 202"])
+}
+
+@Test func aClickWhereARowIsLandsOnIt() throws {
+    let (view, list) = try listView(height: 92, items: ["one", "two\nlines", "three", "four\nmore\nlines", "five"])
+    #expect(rows(view).map(\.index) == [0, 1, 2, 3])
+    list.scroll(byLines: -2)
+    let shown = rows(view)
+    let place = Rectangle(x: 15, y: 25, width: 100, height: 92)
+    #expect(shown.map(\.index) == [1, 2, 3])
+    // Only one of the second row's two lines is in view.
+    #expect(shown.map(\.bounds.height) == [16, 16, 48])
+    for row in shown {
+        let middle = Vector2(x: row.bounds.x + (row.bounds.width / 2), y: row.bounds.y + (row.bounds.height / 2))
+        #expect(list.itemIndex(at: middle, in: place) == row.index)
+    }
+}
+
+@Test func aListWithNothingToShowHasNoRowsInView() throws {
+    #expect(rows(try listView(height: 60, items: []).view).isEmpty)
+    #expect(rows(try listView(height: 0, items: ["one"]).view).isEmpty)
+    let (view, _) = try listView(height: 60, items: ["one"])
+    view.setHidden(true, named: "l")
+    #expect(rows(view).isEmpty)
+    #expect(view.snapshot(at: .zero).first?.rowCount == 1)
+}

@@ -15,6 +15,7 @@
 //   - ConfirmWindow (city/confirm.uix) is modal, dims what's behind it, and stacks over the budget.
 //     One window answers every yes-or-no question: whoever asks passes what to do with the answer,
 //     which is how play and an editor could share a window without mode checks.
+//   - MeetWindow (city/meet.uix) lists who's waiting, and a click opens their petition.
 //   - PetitionWindow (city/petition.uix) shows portraits the demo makes, through UIView.setImage,
 //     with words of any length, which its stacks lay out and its window is sized to. An advisor's opinion (city/opinion.uix) opens as a sheet over it:
 //     the petition waits for it, while the city and the other windows go on.
@@ -325,6 +326,7 @@ private func portrait(skin: Color, coat: Color, background: Color) -> Texture2D 
 final class PetitionWindow {
     private struct Petition {
         let petitioner: String
+        let wanted: String
         let plea: String
         let effects: String
         let portrait: Texture2D
@@ -346,10 +348,19 @@ final class PetitionWindow {
     private let advisors: [Advisor]
     private let petitions: [Petition]
     private var shown = 0
+    // The petitions nobody has answered yet, by their places in `petitions`.
+    private var waiting: [Int]
+    /// Told when the player answers one.
+    var onAnswer: () -> Void = {}
+
+    /// Who's waiting, and what for, in order.
+    var summaries: [String] {
+        waiting.map { "\(petitions[$0].petitioner): \(petitions[$0].wanted)" }
+    }
 
     init(theme: InterfaceTheme) {
         view = UIView(script: loadCityScript(named: "petition"), theme: theme)
-        frame = WindowFrame(view: view, title: "Petitions")
+        frame = WindowFrame(view: view, title: "Petition")
         opinion = UIView(script: loadCityScript(named: "opinion"), theme: theme)
         opinionFrame = WindowFrame(view: opinion)
         frame.showsMinimizeButton = true
@@ -362,6 +373,7 @@ final class PetitionWindow {
         petitions = [
             Petition(
                 petitioner: "Wilhelmina Featherstonehaugh-Lindqvist",
+                wanted: "street lamps on every road",
                 plea: """
                     Mayor, my bakery opens at five, and the street outside is as dark as my rye. I've walked into \
                     the same mailbox four times this month. The mailbox is winning.
@@ -381,12 +393,14 @@ final class PetitionWindow {
             ),
             Petition(
                 petitioner: "Theo Marsh",
+                wanted: "a duck pond",
                 plea: "Can we have a duck pond?",
                 effects: "Turns one park tile into a pond.",
                 portrait: portrait(skin: Color(r: 150, g: 104, b: 76, a: 255), coat: Color(r: 90, g: 160, b: 200, a: 255), background: Color(r: 60, g: 90, b: 70, a: 255)),
                 opinions: ["Ducks pay no taxes.", "Yes.", "I have no quarrel with ducks."]
             ),
         ]
+        waiting = Array(petitions.indices)
         for advisor in advisors {
             // The picture takes the text's place on the screen, but a snapshot still gives the name.
             view.setText(advisor.name, named: advisor.button)
@@ -407,7 +421,17 @@ final class PetitionWindow {
         }
     }
 
-    func open(in windows: WindowManager, at start: Vector2? = nil) {
+    /// Opens the petition in this row of `summaries`, closing an opinion on the last one.
+    func open(row: Int, in windows: WindowManager, at start: Vector2? = nil) {
+        guard waiting.indices.contains(row) else {
+            return
+        }
+        windows.close(opinionFrame)
+        for advisor in advisors {
+            view.setSelected(false, named: advisor.button)
+        }
+        shown = waiting[row]
+        showPetition()
         windows.open(frame, at: start) { [unowned self, unowned windows] event in
             if case let .view(.pressed(control: name)) = event {
                 press(name, in: windows)
@@ -444,9 +468,10 @@ final class PetitionWindow {
     private func press(_ name: String, in windows: WindowManager) {
         switch name {
         case "agree", "turnDown":
-            // Either answer brings the next petition in, around and around.
-            shown = (shown + 1) % petitions.count
-            showPetition()
+            // The demo's city only takes note: a real one would pass the petition or not.
+            waiting.removeAll { $0 == shown }
+            windows.close(frame)
+            onAnswer()
         default:
             ask(name, in: windows)
         }
@@ -463,6 +488,52 @@ final class PetitionWindow {
 
     // The stacks place everything, and the window is as tall as they come to.
     private func fitHeight(of view: UIView) {
+        view.setWindowSize(Vector2(x: view.windowSize.x, y: view.fittingHeight(margin: 12)))
+    }
+}
+
+/// Who's waiting to see the mayor. A click on one opens their petition.
+final class MeetWindow {
+    let frame: WindowFrame
+    private let view: UIView
+    private let petition: PetitionWindow
+
+    init(theme: InterfaceTheme, petition: PetitionWindow) {
+        view = UIView(script: loadCityScript(named: "meet"), theme: theme)
+        frame = WindowFrame(view: view, title: "Petitions")
+        frame.showsMinimizeButton = true
+        self.petition = petition
+        petition.onAnswer = { [unowned self] in showWaiting() }
+        showWaiting()
+    }
+
+    func open(in windows: WindowManager, at start: Vector2? = nil) {
+        windows.open(frame, at: start) { [unowned self, unowned windows] event in
+            switch event {
+            // A quick second click on a row is a double-click, which means the same here.
+            case .view(.selected(control: "waiting", index: _, item: _)), .view(.submitted(control: "waiting", text: _)):
+                openPicked(in: windows)
+            default:
+                handleCloseAndMinimize(event, of: frame, in: windows)
+            }
+        }
+    }
+
+    // Nothing stays selected, so the same row can be clicked again.
+    private func openPicked(in windows: WindowManager) {
+        guard let list = view.list(named: "waiting"), let row = list.selectedIndex else {
+            return
+        }
+        list.selectedIndex = nil
+        petition.open(row: row, in: windows)
+    }
+
+    private func showWaiting() {
+        let summaries = petition.summaries
+        view.list(named: "waiting")?.items = summaries
+        view.setHidden(summaries.isEmpty, named: "heading")
+        view.setHidden(summaries.isEmpty, named: "waiting")
+        view.setHidden(!summaries.isEmpty, named: "nobody")
         view.setWindowSize(Vector2(x: view.windowSize.x, y: view.fittingHeight(margin: 12)))
     }
 }
@@ -729,7 +800,8 @@ final class CityDemo {
     private let demand: DemandWindow
     private let help: HelpWindow
     private let cityPanel: CityPanelWindow
-    private let petitions: PetitionWindow
+    private let petition: PetitionWindow
+    private let meet: MeetWindow
 
     private var tool = Tool.residential
     private var speed = 1
@@ -773,7 +845,8 @@ final class CityDemo {
         demand = DemandWindow(theme: theme)
         help = HelpWindow(theme: theme)
         cityPanel = CityPanelWindow(theme: theme, city: city)
-        petitions = PetitionWindow(theme: theme)
+        petition = PetitionWindow(theme: theme)
+        meet = MeetWindow(theme: theme, petition: petition)
         choose(.residential)
         setSpeed(1)
     }
@@ -783,7 +856,7 @@ final class CityDemo {
     func run(scene: String?, screenshot: String?) -> CityDemoEnding {
         SetWindowTitle("Hudini Demo - CityLimits Style")
         setUp(scene: scene)
-        defer { petitions.unload() }
+        defer { petition.unload() }
         var frameCount = 0
         while !WindowShouldClose() {
             update()
@@ -817,8 +890,9 @@ final class CityDemo {
             cityPanel.showOrdinances(passing: ["curfew", "clinics"])
         case "citypetition":
             windows.minimize(help.frame)
-            petitions.open(in: windows, at: Vector2(x: 300, y: 250))
-            petitions.ask("planner", in: windows)
+            meet.open(in: windows, at: Vector2(x: 40, y: 500))
+            petition.open(row: 0, in: windows, at: Vector2(x: 380, y: 250))
+            petition.ask("planner", in: windows)
         default:
             windows.minimize(help.frame)
         }
@@ -952,7 +1026,7 @@ final class CityDemo {
             case "openCity": cityPanel.open(in: windows)
             case "openDemand": demand.open(in: windows)
             case "openHelp": help.open(in: windows)
-            case "openPetitions": petitions.open(in: windows)
+            case "openPetitions": meet.open(in: windows)
             default: break
             }
         }

@@ -265,6 +265,31 @@ public final class TextList {
         return lineItems[line]
     }
 
+    /// The items with a line showing at `bounds`, from the top, each with where its lines are. A click
+    /// anywhere in one lands on that item, so it leaves out the scroll bar.
+    func visibleItems(in bounds: Rectangle) -> [(index: Int, bounds: Rectangle)] {
+        prepareLines(for: bounds)
+        let width = bounds.width - (showsScrollBar ? scrollBar.width : 0)
+        let top = bounds.y + Float(Self.padding)
+        let bottom = bounds.y + bounds.height
+        let first = firstVisibleLine
+        var result: [(index: Int, bounds: Rectangle)] = []
+        for line in first..<max(first, min(lines.count, first + visibleLineCount)) {
+            let y = top + Float((line - first) * lineHeight)
+            // A list too short for a line still counts one, which may be cut off or out of sight.
+            let height = min(Float(lineHeight), bottom - y)
+            guard height > 0, width > 0 else {
+                break
+            }
+            if let last = result.last, last.index == lineItems[line] {
+                result[result.count - 1].bounds.height += height
+            } else {
+                result.append((lineItems[line], Rectangle(x: bounds.x, y: y, width: width, height: height)))
+            }
+        }
+        return result
+    }
+
     /// Selects the item at `point` for a click at `time`, in seconds. Reports a change to the
     /// selection, or a double-click when the last click landed on the same item close enough before.
     func select(at point: Vector2, in bounds: Rectangle, time: Double) -> Event? {

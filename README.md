@@ -30,7 +30,7 @@ form layout.
 - Panels that swap by mode, sit inside each other, or open in their own window
 - Confirmation and notice panels
 - Button rows with hit testing and enabled states
-- Snapshots of what windows and views show: each control's name, kind, place on the screen, text, and state, for a script or an agent checking a game without reading pixels
+- Snapshots of what windows and views show: each control's name, kind, place on the screen, text, and state, and where a list's rows are, for a script or an agent checking a game without reading pixels
 - A 2D camera with pointer-centered zoom and coordinate conversion
 - Declarative, vertically stacked form layout
 - Per-interface themes with colors, a font, text sizes, rounded corners, and glossy title bars
@@ -362,7 +362,7 @@ root, run it with `swift run --package-path Demo hudini-demo`, or skip the menu 
 - **CityLimits style:** a city map under a tool palette, an overview, and a status
   bar, with windows run by a `WindowManager`. The budget is a modal window that pauses
   the city, a confirm window stacks over it, an advisor's opinion opens as a sheet over
-  a petition while the city goes on, and the city, demand, and help windows
+  a petition picked from a list while the city goes on, and the city, demand, and help windows
   stay open and minimize to icons. The city window's City, Ordinances, and Neighbours
   tabs switch from its toolbar by themselves. Each window is a small class with its
   own handler.

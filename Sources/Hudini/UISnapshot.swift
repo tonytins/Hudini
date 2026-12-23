@@ -48,6 +48,28 @@ public struct ControlSnapshot: Equatable, Sendable {
         case menu
     }
 
+    /// A row of a list that's in view.
+    public struct Row: Equatable, Sendable {
+        /// Its place in the list, from 0.
+        public let index: Int
+        /// The row's whole text, even when some of its lines are scrolled out of view.
+        public let text: String
+        /// Where its lines in view are on the screen. A click in the middle lands on the row.
+        public let bounds: Rectangle
+
+        /// Creates a row. Each parameter sets the property of the same name.
+        ///
+        /// - Parameters:
+        ///   - index: Its place in the list.
+        ///   - text: Its text.
+        ///   - bounds: Where it is on the screen.
+        public init(index: Int, text: String, bounds: Rectangle) {
+            self.index = index
+            self.text = text
+            self.bounds = bounds
+        }
+    }
+
     /// The most rows a list's snapshot carries. ``rowCount`` says how many it has.
     public static let maximumRows = 100
 
@@ -64,6 +86,9 @@ public struct ControlSnapshot: Equatable, Sendable {
     public let value: Float?
     /// A list's first ``maximumRows`` rows, or none for any other control.
     public let rows: [String]
+    /// The rows of a list that are in view, from the top, with where each is, or none for any other
+    /// control or a list that isn't shown. They may be past the ones ``rows`` has room for.
+    public let visibleRows: [Row]
     /// How many rows a list has, or `nil` for any other control.
     public let rowCount: Int?
     /// The chosen row of a selectable list, from 0, or `nil` for none.
@@ -89,6 +114,7 @@ public struct ControlSnapshot: Equatable, Sendable {
     ///   - text: The text it shows or holds.
     ///   - value: A slider's or progress bar's value.
     ///   - rows: A list's rows, of which only the first ``maximumRows`` are kept.
+    ///   - visibleRows: The rows of a list that are in view.
     ///   - rowCount: How many rows a list has.
     ///   - selectedRow: The chosen row of a selectable list.
     ///   - isShown: Whether it draws and takes input.
@@ -102,6 +128,7 @@ public struct ControlSnapshot: Equatable, Sendable {
         text: String? = nil,
         value: Float? = nil,
         rows: [String] = [],
+        visibleRows: [Row] = [],
         rowCount: Int? = nil,
         selectedRow: Int? = nil,
         isShown: Bool = true,
@@ -115,6 +142,7 @@ public struct ControlSnapshot: Equatable, Sendable {
         self.text = text
         self.value = value
         self.rows = Array(rows.prefix(Self.maximumRows))
+        self.visibleRows = visibleRows
         self.rowCount = rowCount
         self.selectedRow = selectedRow
         self.isShown = isShown
@@ -193,15 +221,20 @@ extension UIView {
         let list = list(named: name)
         let field = textField(named: name)
         let isSecret = field?.isSecure == true
+        let place = bounds(named: name, at: origin) ?? Rectangle(x: origin.x, y: origin.y, width: 0, height: 0)
+        let visibleRows = isShown(name) ? list?.visibleItems(in: place) ?? [] : []
         let isFocused = field?.isFocused == true || textArea(named: name)?.isFocused == true
             || focusedSlider == name || focusedCheckbox == name
         return ControlSnapshot(
             name: name,
             kind: ControlSnapshot.Kind(control.type),
-            bounds: bounds(named: name, at: origin) ?? Rectangle(x: origin.x, y: origin.y, width: 0, height: 0),
+            bounds: place,
             text: isSecret || list != nil ? nil : text(named: name),
             value: value(named: name),
             rows: list?.items ?? [],
+            visibleRows: visibleRows.map { row in
+                ControlSnapshot.Row(index: row.index, text: list?.items[row.index] ?? "", bounds: row.bounds)
+            },
             rowCount: list?.items.count,
             selectedRow: list?.selectedIndex,
             isShown: isShown(name),

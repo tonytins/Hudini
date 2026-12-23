@@ -690,6 +690,8 @@ PearOS opens a window for Inbox's message.
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2026-12-22:** `ControlSnapshot.visibleRows` says which of a list's rows are in view,
+  and where, so a tool can click one.
 - **2026-12-22, breaking:** `<VStack>` and `<HStack>`, read into `UIScript.stacks`, and
   `UIView.fittingHeight(margin:)`. `Container` answers `layout(_:width:height:)` for
   everything it holds at once, in place of `placement(ofContentAt:in:)`. `UIScriptError` gains `placedStackContent`, `missingStackWidth`, and `stacksTooDeep`.

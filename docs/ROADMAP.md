@@ -328,8 +328,9 @@ are.
 - [x] Lay controls out in rows and columns with `<HStack>` and `<VStack>`, sized by
   their words. The petition and its opinions use them, and checked them on Linux with
   long and short words.
-- [ ] Say where a list's rows are in a snapshot.
-- [ ] Show them all in the CityLimits demo as a petition.
+- [x] Say where a list's rows are in a snapshot. Checked by tests that click where it says.
+- [x] Show them in the CityLimits demo: a list of who's waiting opens a petition, and an
+  advisor's opinion opens over it. Checked with clicks on Linux.
 
 ## Later
 
