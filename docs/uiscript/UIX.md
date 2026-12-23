@@ -55,11 +55,11 @@ Hudini's demo documents, in `Demo/Sources/hudini-demo/Resources`, are complete e
   `&lt;`, work as usual.
 - Every element is a direct child of `<UIScript>`, in any order, and holds no children, except where its section
   says it may hold others, as a [`<Menu>`](#menus), a [`<Pane>`](#panes), a [`<Tab>`](#tabs), a
-  [`<Form>`](#forms), and a [`<Grid>`](#grid) do. An element anywhere else refuses the document.
+  [`<Form>`](#forms), a [`<Grid>`](#grid), and a [stack](#stacks) do. An element anywhere else refuses the document.
 - No element holds text. Text goes in attributes.
 - Controls draw in document order, with later controls on top, whether they sit in `<UIScript>`, in a pane, in a tab,
-  in a form, or in a grid. Visuals draw before all controls.
-- Names are unique among controls, visuals, title bar elements, menus and their items, panes, tabs, and forms, and within
+  in a form, in a grid, or in a stack. Visuals draw before all controls.
+- Names are unique among controls, visuals, title bar elements, menus and their items, panes, tabs, forms, and stacks, and within
   each kind of resource. A control and an image may share a name.
 
 ## Root
@@ -288,7 +288,8 @@ from the document's window size until the host gives the view another size, and 
 A button or visual with an image may leave out `width`, `height`, or both to take them from one slice of the image.
 Any other control needs both, a checkbox with images included, since they show only its box. If the host cannot supply the image, it draws a 24-pixel stand-in with a red outline.
 
-A control in a [grid](#grid) takes none of these: the grid places it.
+A control in a [grid](#grid) takes none of these: the grid places it. What's in a [stack](#stacks) takes no position,
+and may leave out its size.
 
 ## Visuals
 
@@ -456,6 +457,59 @@ A reader without grids refuses the document, as it does any unknown element, by 
 `<Item>`s instead; a reader from before refuses a grid of controls, and a reader since refuses `<Item>` as an unknown
 element.
 
+## Stacks
+
+A **stack** places what it holds one after another: `<VStack>` in a column, and `<HStack>` in a row. It's for a window
+whose words the document can't know the length of.
+
+```xml
+<VStack name="page" x="12" y="12" width="356" spacing="10">
+  <HStack name="plea" spacing="12">
+    <Visual name="portrait" width="80" height="100"/>
+    <Text name="words" overflow="wrap"/>
+  </HStack>
+  <HStack name="answers">
+    <Button name="agree" width="100" height="24" text="Agree"/>
+    <HStack name="gap"/>
+    <Button name="ask" width="130" height="24" text="Ask An Advisor"/>
+  </HStack>
+</VStack>
+```
+
+| Attribute | Required | Value |
+| --- | --- | --- |
+| `name` | Yes | What a host shows, hides, and places it by. |
+| `spacing` | No | The room between its contents, 0 or more, which defaults to `8`. |
+| `align` | No | Only on an `<HStack>`: `top`, `center`, or `bottom`, which defaults to `top`. How its shorter contents sit beside its tallest. |
+| `x`, `y` | Outermost only | Its position. |
+| `width` | See below | How wide it is. |
+| `edgeOffsetLeft`, `edgeOffsetRight`, `edgeOffsetTop`, `edgeOffsetBottom` | No | Outermost only, as for [any control](#position-and-size). |
+
+Widths go from the outside in, and heights from the inside out:
+
+- **Width:** the outermost stack needs a `width`, or both `edgeOffsetLeft` and `edgeOffsetRight`. In a `<VStack>`,
+  anything without a `width` is as wide as the stack. In an `<HStack>`, everything without one shares the room the rest
+  leave, equally.
+- **Height:** a `<Text>` or `<FormattedText>` without a `height` is as tall as its lines, wrapped ones included, a
+  `<Grid>` as tall as the row of its last shown control, and a stack as tall as its contents. Everything else needs a
+  `height`.
+- A button or visual with an `<Image>` still takes a missing `width` or `height` from the image.
+- A stack takes no `height`, which a reader ignores and lists. With `edgeOffsetBottom` alone it grows upward from there,
+  and with `edgeOffsetTop` too it keeps to the top.
+
+Rules:
+
+- A stack holds controls, visuals, and other stacks, up to 16 deep. It sits in `<UIScript>`, a tab, a pane, or a form. A
+  form in a stack, a stack in a grid, or anything else in a stack refuses the document.
+- What's in a stack takes no `x`, `y`, or edge offset, and stacks only nest, so neither takes a `tab` or `pane`. Any of
+  them refuses the document.
+- Something hidden gives up its room and the spacing beside it, and so does a stack or grid with everything in it hidden.
+  A stack that holds nothing keeps its room: in an `<HStack>` it's a spacer, which pushes what's after it to the far end.
+- A stack draws nothing of its own, and doesn't scroll. What doesn't fit runs past its edge, so a text that could be
+  longer than the screen belongs in a `<TextArea>`.
+
+A reader from before refuses a stack as an unknown element. That's deliberate: it couldn't know where anything goes.
+
 ## Forms
 
 A **form** is a set of controls submitted together: the player fills them in, and Enter or the form's button sends
@@ -478,9 +532,9 @@ them all at once.
 
 Rules:
 
-- A form holds controls and visuals, grids included, and sits in `<UIScript>`, a tab, or a pane. A form in a form or a
-  grid, or one that holds anything else, refuses the document.
-- `submit` names a button in the form, or in one of its grids. Anything else refuses the document.
+- A form holds controls, visuals, and stacks, and sits in `<UIScript>`, a tab, or a pane. A form in a form, a grid, or a
+  stack, or one that holds anything else, refuses the document.
+- `submit` names a button in the form, or in one of its grids or stacks. Anything else refuses the document.
 - Forms only nest. A form takes no `tab` or `pane`, and a control in one takes no `pane`: any of them refuses the
   document.
 - Positions in a form are the window's content's, as for any control: a form is a set of controls, not a box. It draws
@@ -889,6 +943,8 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
+- **2026-12-22:** `<VStack>` and `<HStack>`, which place what they hold in a column or row, sized by its words. A
+  reader from before refuses them as unknown elements; `version` stays `1`.
 - **2026-12-22:** `image` is optional on `<Visual>`, for a picture the host supplies. A reader from before refuses a
   visual without one; `version` stays `1`.
 - **2026-12-22:** `overflow` on `<Text>`, `<FormattedText>`, and `<Button>`, which wraps or shortens text wider than

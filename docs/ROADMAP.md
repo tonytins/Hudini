@@ -325,8 +325,9 @@ are.
   petition window shows portraits, checked on Linux.
 - [x] Open a window over another, which waits for it while the game goes on. The petition
   window opens opinions this way, and checked dragging, minimizing, and closing on Linux.
-- [ ] Lay controls out in rows and columns with `<HStack>` and `<VStack>`, sized by
-  their words.
+- [x] Lay controls out in rows and columns with `<HStack>` and `<VStack>`, sized by
+  their words. The petition and its opinions use them, and checked them on Linux with
+  long and short words.
 - [ ] Say where a list's rows are in a snapshot.
 - [ ] Show them all in the CityLimits demo as a petition.
 

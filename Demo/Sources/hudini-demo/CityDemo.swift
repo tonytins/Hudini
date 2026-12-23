@@ -16,7 +16,7 @@
 //     One window answers every yes-or-no question: whoever asks passes what to do with the answer,
 //     which is how play and an editor could share a window without mode checks.
 //   - PetitionWindow (city/petition.uix) shows portraits the demo makes, through UIView.setImage,
-//     with words of any length. An advisor's opinion (city/opinion.uix) opens as a sheet over it:
+//     with words of any length, which its stacks lay out and its window is sized to. An advisor's opinion (city/opinion.uix) opens as a sheet over it:
 //     the petition waits for it, while the city and the other windows go on.
 //   - DemandWindow, HelpWindow, and CityPanelWindow stay open beside the map and minimize to a row
 //     of icons the host draws above the status bar. The help window resizes by its grip. The city
@@ -428,6 +428,7 @@ final class PetitionWindow {
         opinionFrame.title = advisor.name
         opinion.setImage(advisor.portrait, named: "advisor")
         opinion.setText(petitions[shown].opinions[index], named: "words")
+        fitHeight(of: opinion)
         windows.open(opinionFrame, over: frame) { [unowned self, unowned windows] event in
             switch event {
             case .view(.pressed(control: "ok")), .closeRequested:
@@ -457,6 +458,12 @@ final class PetitionWindow {
         view.setText(petition.plea, named: "plea")
         view.setText(petition.effects, named: "effects")
         view.setImage(petition.portrait, named: "petitioner")
+        fitHeight(of: view)
+    }
+
+    // The stacks place everything, and the window is as tall as they come to.
+    private func fitHeight(of view: UIView) {
+        view.setWindowSize(Vector2(x: view.windowSize.x, y: view.fittingHeight(margin: 12)))
     }
 }
 

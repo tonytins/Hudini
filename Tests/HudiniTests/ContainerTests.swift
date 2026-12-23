@@ -33,19 +33,41 @@ nonisolated private let body = """
 
 @Test func tabsAndPanesLeaveTheirContentsWhereTheyAre() throws {
     let loaded = try script(body)
-    let size = UIScript.Size(width: 200, height: 100)
+    let item = ContainerItem { _ in 10 }
 
-    #expect(loaded.containers["a"]?.placement(ofContentAt: 0, in: size) == .own)
-    #expect(loaded.containers["p"]?.placement(ofContentAt: 0, in: size) == .own)
+    #expect(loaded.containers["a"]?.layout([item, item], width: 200, height: 100).placements == [.own, .own])
+    #expect(loaded.containers["p"]?.layout([item], width: 200, height: 100).placements == [.own])
 }
 
 @Test func aGridPlacesItsControlsInCellsOrHidesThem() {
     let grid = UIScript.Grid(cellSize: .init(width: 28, height: 24), spacing: 8, contents: ["a", "b", "c"])
 
-    #expect(grid.placement(ofContentAt: 1, in: .init(width: 100, height: 24))
-        == .at(Rectangle(x: 36, y: 0, width: 28, height: 24)))
+    let items = Array(repeating: ContainerItem { _ in 0 }, count: 3)
+
+    #expect(grid.layout(items, width: 100, height: 24).placements[1] == .at(Rectangle(x: 36, y: 0, width: 28, height: 24)))
     // Two cells fit across 70, so the third has no room.
-    #expect(grid.placement(ofContentAt: 2, in: .init(width: 70, height: 24)) == .hidden)
+    #expect(grid.layout(items, width: 70, height: 24).placements[2] == .hidden)
+}
+
+@Test func aGridWithNoHeightEndsAtItsLastShownRow() {
+    let grid = UIScript.Grid(cellSize: .init(width: 28, height: 24.25), spacing: 8, contents: ["a", "b", "c", "d", "e"])
+    func height(shown: [Bool], width: Float = 70) -> Float {
+        grid.layout(shown.map { ContainerItem(isShown: $0) { _ in 0 } }, width: width, height: nil).size.height
+    }
+    let three = grid.layout(Array(repeating: ContainerItem { _ in 0 }, count: 5), width: 70, height: nil)
+
+    #expect(three.placements.allSatisfy { $0 != .hidden })
+    // Sizes that don't divide evenly never lose the last row to rounding.
+    for tenth in 1...50 {
+        let grid = UIScript.Grid(cellSize: .init(width: 28, height: 20 + Float(tenth) / 10), spacing: 0.7, contents: [])
+        let layout = grid.layout(Array(repeating: ContainerItem { _ in 0 }, count: 9), width: 28, height: nil)
+        #expect(layout.placements.last != .hidden)
+    }
+    #expect(height(shown: [true, true, true, false, false]) == 56.5)
+    // A hidden control keeps its cell, so the last one stays where it was.
+    #expect(height(shown: [false, false, true, false, false]) == 56.5)
+    #expect(height(shown: [false, false, false, false, false]) == 0)
+    #expect(height(shown: [true], width: 5) == 0)
 }
 
 @Test func aViewPlacesContentsThroughTheirContainers() throws {

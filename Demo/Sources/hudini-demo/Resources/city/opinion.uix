@@ -1,10 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- What one advisor thinks of a petition, opened as a sheet over it. The host gives it the
-     advisor's portrait and words, and puts their name on the title bar. -->
+     advisor's portrait and words, puts their name on the title bar, and sizes it to the words. The
+     empty stack beside OK pushes it to the right. -->
 <UIScript version="1">
   <Window width="300" height="132"/>
 
-  <Visual name="advisor" x="12" y="12" width="64" height="80"/>
-  <Text name="words" x="88" y="12" width="200" height="80" overflow="wrap"/>
-  <Button name="ok" x="208" y="98" width="80" height="24" text="OK"/>
+  <VStack name="page" x="12" y="12" width="276">
+    <HStack name="opinion" spacing="12">
+      <Visual name="advisor" width="64" height="80"/>
+      <Text name="words" overflow="wrap"/>
+    </HStack>
+    <HStack name="answers">
+      <HStack name="gap"/>
+      <Button name="ok" width="80" height="24" text="OK"/>
+    </HStack>
+  </VStack>
 </UIScript>

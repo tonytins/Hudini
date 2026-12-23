@@ -208,6 +208,33 @@ case let .submittedForm(form: "joinForm", texts: texts):
   checkbox with `isSelected(named:)`.
 - A secure field's text is the real text, so keep `texts` out of a log.
 
+### Stacks
+
+`<VStack>` and `<HStack>` place what they hold in a column or row, so a window whose
+words have no known length lays itself out. The format's rules are in
+[UIScript Extended](uiscript/UIX.md#stacks). In Swift:
+
+- `setText(_:named:)`, `setHidden(_:named:)`, and a new theme or window size move what
+  they need to, from the next draw or press. The view works the layout out again only
+  when one of them really changed something, so setting the same text every frame costs
+  nothing.
+- Size the window to its words with `fittingHeight(margin:)`, and keep it on the screen
+  with a limit of your own:
+
+  ```swift
+  view.setText(plea, named: "words")
+  view.setWindowSize(Vector2(x: view.windowSize.x, y: min(view.fittingHeight(margin: 12), 500)))
+  ```
+
+- `bounds(named:at:)` and `setHidden(_:named:)` take a stack's name too. A snapshot
+  lists what's in a stack, but not the stack.
+- `setBounds(_:named:)` on something in a stack takes it out: it goes where you put it,
+  and the rest close up. On a stack, it sets the position and width.
+
+The CityLimits demo's petition,
+[`city/petition.uix`](../Demo/Sources/hudini-demo/Resources/city/petition.uix), is built
+this way.
+
 ### Grids
 
 A `<Grid>` lays out the controls inside it in cells of one size, `cellWidth` by
@@ -663,6 +690,9 @@ PearOS opens a window for Inbox's message.
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2026-12-22, breaking:** `<VStack>` and `<HStack>`, read into `UIScript.stacks`, and
+  `UIView.fittingHeight(margin:)`. `Container` answers `layout(_:width:height:)` for
+  everything it holds at once, in place of `placement(ofContentAt:in:)`. `UIScriptError` gains `placedStackContent`, `missingStackWidth`, and `stacksTooDeep`.
 - **2026-12-22:** `WindowManager.open(_:over:handler:)` opens a sheet over another
   window. `WindowSnapshot` gains `parentIndex`, and `minimizedWindows` leaves sheets out.
 - **2026-12-22, breaking:** `UIView.setImage(_:named:)` shows a picture the host

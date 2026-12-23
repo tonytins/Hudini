@@ -37,6 +37,7 @@ public final class UIView {
     public var theme: InterfaceTheme {
         didSet {
             shownTexts = [:]
+            layouts = nil
             resolvedStyles = Self.resolve(script.styles, in: theme)
             for control in script.controls {
                 let style = resolvedStyle(for: control)
@@ -81,6 +82,9 @@ public final class UIView {
     // container and its place in it.
     private let containers: [String: any Container]
     private let containedIn: [String: (container: String, index: Int)]
+    // Where every grid and stack puts what it holds, by name, worked out when it's next needed
+    // after something that could move them changes.
+    private var layouts: [String: ContainerLayout]?
     // The form each control in one belongs to, by the control's name.
     private let formsByControl: [String: UIScript.Form]
     private let textFields: [String: TextField]
@@ -316,7 +320,8 @@ public final class UIView {
                 imageWidth = Float(texture.width) / Float(resource.stateCount)
                 imageHeight = Float(texture.height)
             }
-            return Vector2(x: frame.width ?? imageWidth, y: frame.height ?? imageHeight)
+            // Only something in a stack has neither, and the stack gives it a size.
+            return Vector2(x: frame.width ?? (image == nil ? 0 : imageWidth), y: frame.height ?? (image == nil ? 0 : imageHeight))
         }
 
         var sizes: [String: Vector2] = [:]
@@ -417,16 +422,17 @@ public final class UIView {
         }
     }
 
-    /// Returns where a control or visual is on the screen, including any size taken from an image.
+    /// Returns where a control, visual, or stack is on the screen, including any size taken from an image.
     ///
     /// A host can use it to handle input in a region.
     ///
     /// - Parameters:
-    ///   - name: The control's or visual's name.
+    ///   - name: The control's, visual's, or stack's name.
     ///   - origin: The view's top-left corner.
     /// - Returns: Its screen bounds, or `nil` when nothing has this name.
     public func bounds(named name: String, at origin: Vector2) -> Rectangle? {
-        guard let frame = script.control(named: name)?.frame ?? script.visual(named: name)?.frame else {
+        guard let frame = script.control(named: name)?.frame ?? script.visual(named: name)?.frame
+            ?? script.stack(named: name)?.frame else {
             return nil
         }
         return screenRectangle(for: frame, named: name, at: origin)
@@ -437,17 +443,33 @@ public final class UIView {
         named name: String,
         at origin: Vector2
     ) -> Rectangle {
+        // A stack in no other, or placed by the host, is as tall as its contents need.
+        let isStack = containers[name] is UIScript.Stack
         if let override = boundsOverrides[name] {
             return Rectangle(
                 x: origin.x + override.x,
                 y: origin.y + override.y,
                 width: override.width,
-                height: override.height
+                height: isStack ? layout(of: name)?.size.height ?? 0 : override.height
             )
         }
         if let (containerName, placement) = placement(of: name), case let .at(place) = placement,
            let container = bounds(named: containerName, at: origin) {
             return Rectangle(x: container.x + place.x, y: container.y + place.y, width: place.width, height: place.height)
+        }
+        if isStack {
+            let (x, width) = across(frame)
+            let height = layout(of: name)?.size.height ?? 0
+            let offsets = frame.edgeOffsets
+            // It can't stretch between the top and bottom, so with both it keeps to the top.
+            let (y, _) = Self.placement(
+                position: frame.y,
+                size: height,
+                leading: offsets?.top,
+                trailing: offsets?.top == nil ? offsets?.bottom : nil,
+                available: windowSize.y
+            )
+            return Rectangle(x: origin.x + x, y: origin.y + y, width: width, height: height)
         }
         let size = sizes[name] ?? .zero
         let (x, width) = Self.placement(
@@ -465,6 +487,18 @@ public final class UIView {
             available: windowSize.y
         )
         return Rectangle(x: origin.x + x, y: origin.y + y, width: width, height: height)
+    }
+
+    // Where a stack in no other starts across the window, and how wide it is.
+    private func across(_ frame: UIScript.Frame) -> (x: Float, width: Float) {
+        let (x, width) = Self.placement(
+            position: frame.x,
+            size: frame.width ?? 0,
+            leading: frame.edgeOffsets?.left,
+            trailing: frame.edgeOffsets?.right,
+            available: windowSize.x
+        )
+        return (x, width)
     }
 
     private static func placement(
@@ -493,11 +527,42 @@ public final class UIView {
     /// uses the minimum, so anchored controls don't run into each other. Size the window around
     /// the view from `windowSize` afterward.
     public func setWindowSize(_ size: Vector2) {
-        guard let minimum = script.window.minSize else {
-            windowSize = size
-            return
+        let minimum = script.window.minSize
+        let newSize = Vector2(x: max(size.x, minimum?.width ?? size.x), y: max(size.y, minimum?.height ?? size.y))
+        if newSize != windowSize {
+            windowSize = newSize
+            layouts = nil
         }
-        windowSize = Vector2(x: max(size.x, minimum.width), y: max(size.y, minimum.height))
+    }
+
+    /// Returns how tall the window has to be to show everything in it that's shown now, for a
+    /// document whose stacks or words the game fills.
+    ///
+    /// It's the lowest edge of what's shown, and `margin` under it. What's anchored to the window's
+    /// bottom doesn't count, since it moves with the window. Pass it to ``setWindowSize(_:)`` after
+    /// changing the text or what's hidden, with a limit of the game's own, such as the screen's
+    /// height.
+    ///
+    /// - Parameter margin: The room to leave at the bottom, in pixels.
+    public func fittingHeight(margin: Float = 0) -> Float {
+        let names = script.controls.map(\.name) + script.visuals.map(\.name)
+        let bottoms = names.filter { isShown($0) && !isAnchoredToBottom($0) }
+            .compactMap { bounds(named: $0, at: .zero) }
+            .map { $0.y + $0.height }
+        return max(0, bottoms.max() ?? 0) + margin
+    }
+
+    // Whether the window's bottom edge decides where something is, itself or through a grid or stack
+    // around it.
+    private func isAnchoredToBottom(_ name: String) -> Bool {
+        guard boundsOverrides[name] == nil else {
+            return false
+        }
+        let frame = script.control(named: name)?.frame ?? script.visual(named: name)?.frame ?? script.stack(named: name)?.frame
+        if frame?.edgeOffsets?.bottom != nil {
+            return true
+        }
+        return containedIn[name].map { isAnchoredToBottom($0.container) } ?? false
     }
 
     /// Returns where to draw a panel against the edge its document names.
@@ -526,11 +591,17 @@ public final class UIView {
     /// Some `.uis` controls leave these for game code to set, and ``UIScript/setting(named:)``
     /// may hold the values to use.
     ///
+    /// Something in a stack leaves it, and what's after it moves up. A stack takes the position and
+    /// width, and stays as tall as its contents need.
+    ///
     /// - Parameters:
     ///   - bounds: The new bounds, relative to the view's corner.
     ///   - name: The control's or visual's name.
     public func setBounds(_ bounds: Rectangle, named name: String) {
-        boundsOverrides[name] = bounds
+        if boundsOverrides[name] != bounds {
+            boundsOverrides[name] = bounds
+            layouts = nil
+        }
     }
 
     /// Shows a picture the game supplies in a button or visual, in place of the image its document
@@ -632,7 +703,13 @@ public final class UIView {
             return
         }
         switch script.control(named: name)?.type {
-        case .text, .formattedText, .button, .checkbox:
+        case .text, .formattedText:
+            if labels[name] != text {
+                labels[name] = text
+                // In a stack, its height may follow its words.
+                layouts = nil
+            }
+        case .button, .checkbox:
             labels[name] = text
         default:
             break
@@ -715,13 +792,19 @@ public final class UIView {
 
     /// Shows or hides a control or visual. A hidden one takes no input and draws nothing.
     ///
-    /// Hiding a container, a grid, tab, pane, or form, hides everything it holds, though
+    /// Hiding something in a stack closes up the room it had. Hiding a container, a grid, stack,
+    /// tab, pane, or form, hides everything it holds, though
     /// ``isHidden(named:)`` reports only what the host hid itself.
     ///
     /// - Parameters:
     ///   - isHidden: Whether to hide it.
-    ///   - name: The name of a control, visual, tab, pane, or form.
+    ///   - name: The name of a control, visual, stack, tab, pane, or form.
     public func setHidden(_ isHidden: Bool, named name: String) {
+        guard isHidden != hiddenNames.contains(name) else {
+            return
+        }
+        // In a stack, what's after it moves.
+        layouts = nil
         if isHidden {
             hiddenNames.insert(name)
             unfocusUnshownFields()
@@ -752,15 +835,136 @@ public final class UIView {
         return placement != .hidden && isShown(containerName)
     }
 
-    // Where a control's or visual's container puts it, sized by the container's bounds, or by the
-    // window for a tab or pane, which has none. `nil` for one in no container.
+    // Where something's container puts it, or `nil` for something in no container.
     private func placement(of name: String) -> (container: String, placement: ContentPlacement)? {
-        guard let (containerName, index) = containedIn[name], let container = containers[containerName] else {
+        guard let (containerName, index) = containedIn[name] else {
             return nil
         }
-        let size = bounds(named: containerName, at: .zero).map { UIScript.Size(width: $0.width, height: $0.height) }
-            ?? UIScript.Size(width: windowSize.x, height: windowSize.y)
-        return (containerName, container.placement(ofContentAt: index, in: size))
+        return (containerName, layout(of: containerName)?.placements[index] ?? .own)
+    }
+
+    // How a grid or stack is laid out, or `nil` for a tab, pane, or form, whose contents keep their
+    // own places.
+    private func layout(of name: String) -> ContainerLayout? {
+        guard isPlacing(name) else {
+            return nil
+        }
+        if layouts == nil {
+            layouts = workOutLayouts()
+        }
+        return layouts?[name]
+    }
+
+    private func isPlacing(_ name: String) -> Bool {
+        containers[name] is UIScript.Stack || containers[name] is UIScript.Grid
+    }
+
+    // Lays out every grid and stack that isn't inside a stack, and each of those lays out what's in
+    // it as it asks for heights, so everything is laid out once.
+    private func workOutLayouts() -> [String: ContainerLayout] {
+        var result: [String: ContainerLayout] = [:]
+        for stack in script.stacks where !isInStack(stack.name) {
+            let width = boundsOverrides[stack.name]?.width ?? across(stack.frame).width
+            lay(out: stack, named: stack.name, width: width, height: nil, into: &result)
+        }
+        for control in script.controls where !isInStack(control.name) {
+            if let grid = control.grid {
+                let size = screenRectangle(for: control.frame, named: control.name, at: .zero)
+                lay(out: grid, named: control.name, width: size.width, height: size.height, into: &result)
+            }
+        }
+        return result
+    }
+
+    // Whether a stack places something. The host may have placed it since.
+    private func isInStack(_ name: String) -> Bool {
+        guard boundsOverrides[name] == nil, let container = containedIn[name]?.container else {
+            return false
+        }
+        return containers[container] is UIScript.Stack
+    }
+
+    @discardableResult
+    private func lay(
+        out container: any Container,
+        named name: String,
+        width: Float,
+        height: Float?,
+        into result: inout [String: ContainerLayout]
+    ) -> Float {
+        // What's inside is laid out as its height is asked for, and kept here until this is done.
+        var inner: [String: ContainerLayout] = [:]
+        let items = container.contents.map { content in
+            ContainerItem(width: ownWidth(of: content), isShown: takesRoom(content, in: container)) {
+                self.height(of: content, width: $0, into: &inner)
+            }
+        }
+        let layout = container.layout(items, width: width, height: height)
+        result.merge(inner) { $1 }
+        // The host placed these itself, so they're shown, where it said.
+        let placements = zip(container.contents, layout.placements).map { content, placement in
+            container is UIScript.Stack && boundsOverrides[content] != nil ? .own : placement
+        }
+        result[name] = ContainerLayout(size: layout.size, placements: placements)
+        return layout.size.height
+    }
+
+    // The width the document gives something in a stack, or that its image does.
+    private func ownWidth(of name: String) -> Float? {
+        if let stack = script.stack(named: name) {
+            return stack.frame.width
+        }
+        let control = script.control(named: name)
+        let visual = script.visual(named: name)
+        let hasImage = control?.image != nil && control?.type == .button || visual?.image != nil
+        return control?.frame.width ?? visual?.frame.width ?? (hasImage ? sizes[name]?.x : nil)
+    }
+
+    // Whether something needs room in its container. A grid or stack with everything in it hidden
+    // doesn't, but one that holds nothing does: an empty stack is a spacer.
+    private func takesRoom(_ name: String, in container: any Container) -> Bool {
+        guard !hiddenNames.contains(name) else {
+            return false
+        }
+        guard container is UIScript.Stack else {
+            return true
+        }
+        guard boundsOverrides[name] == nil else {
+            return false
+        }
+        guard isPlacing(name), let inner = containers[name], !inner.contents.isEmpty else {
+            return true
+        }
+        return inner.contents.contains { takesRoom($0, in: inner) }
+    }
+
+    // How tall something in a stack is at `width`, laying it out if it holds others.
+    private func height(of name: String, width: Float, into result: inout [String: ContainerLayout]) -> Float {
+        if let stack = script.stack(named: name) {
+            return lay(out: stack, named: name, width: width, height: nil, into: &result)
+        }
+        guard let control = script.control(named: name) else {
+            return sizes[name]?.y ?? 0
+        }
+        if let grid = control.grid {
+            return lay(out: grid, named: name, width: width, height: control.frame.height, into: &result)
+        }
+        guard control.frame.height == nil, control.type == .text || control.type == .formattedText else {
+            return sizes[name]?.y ?? 0
+        }
+        return textHeight(of: control, width: width)
+    }
+
+    // How tall a text is with every line it draws at `width`.
+    private func textHeight(of control: UIScript.Control, width: Float) -> Float {
+        let theme = self.theme(for: control.name)
+        let fontSize = resolvedStyle(for: control)?.fontSize ?? theme.textSizes.body
+        let inset = control.type == .formattedText ? Self.textInset : 0
+        let room = Int(clamping: width) - (inset * 2)
+        let lines = shownLines(of: control, label: labels[control.name] ?? "", in: room, fontSize: fontSize) {
+            theme.textWidth(of: $0, size: fontSize)
+        }
+        return Float((lines.count * (fontSize + Self.textLineGap)) - Self.textLineGap + (inset * 2))
     }
 
     private func selectTab(_ tab: String) {

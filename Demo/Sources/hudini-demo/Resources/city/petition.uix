@@ -1,24 +1,36 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- A petition: who's asking, their plea, what it would do, and the advisors to ask about it. The
      host fills in every word and every portrait, so none of them have a known length or an image
-     here. The plea scrolls, since it may be longer than any window. An advisor's view of it opens
-     over this window (opinion.uix). -->
+     here. The stacks place everything by its words, and the host sizes the window to them. The plea
+     scrolls, since it may be longer than any window. An advisor's view of it opens over this window
+     (opinion.uix). -->
 <UIScript version="1">
   <Window width="380" height="304"/>
 
   <Style name="name" textColor="accent" fontSize="title"/>
   <Style name="quiet" textColor="secondaryText"/>
-  <Style name="plea" textColor="text"/>
 
-  <Visual name="petitioner" x="12" y="12" width="80" height="100"/>
-  <Text name="name" x="104" y="12" width="264" height="16" style="name" overflow="shorten"/>
-  <TextArea name="plea" x="104" y="36" width="264" height="96" readOnly="true" style="plea"/>
-  <Text name="effects" x="12" y="142" width="356" height="50" style="quiet" overflow="wrap"/>
-  <Grid name="advisors" x="12" y="202" width="166" height="50" cellWidth="50" cellHeight="50">
-    <Button name="treasurer"/>
-    <Button name="planner"/>
-    <Button name="sheriff"/>
-  </Grid>
-  <Button name="agree" x="12" y="268" width="100" height="24" text="Agree"/>
-  <Button name="turnDown" x="120" y="268" width="100" height="24" text="Turn Down"/>
+  <VStack name="page" x="12" y="12" width="356" spacing="12">
+    <HStack name="petition" spacing="12">
+      <Visual name="petitioner" width="80" height="100"/>
+      <VStack name="said">
+        <Text name="name" style="name" overflow="shorten"/>
+        <TextArea name="plea" height="76" readOnly="true"/>
+      </VStack>
+    </HStack>
+    <Text name="effects" style="quiet" overflow="wrap"/>
+    <HStack name="asking" align="center">
+      <Text name="askLabel" width="110" text="Ask an advisor"/>
+      <Grid name="advisors" cellWidth="50" cellHeight="50">
+        <Button name="treasurer"/>
+        <Button name="planner"/>
+        <Button name="sheriff"/>
+      </Grid>
+    </HStack>
+    <HStack name="answers">
+      <Button name="agree" width="100" height="24" text="Agree"/>
+      <HStack name="gap"/>
+      <Button name="turnDown" width="100" height="24" text="Turn Down"/>
+    </HStack>
+  </VStack>
 </UIScript>

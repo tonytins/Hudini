@@ -56,7 +56,10 @@ The format's details, and which parts of the UIScript spec Hudini reads, are in
 ### Layout
 
 - ``Container``
+- ``ContainerItem``
+- ``ContainerLayout``
 - ``ContentPlacement``
+- ``UIScript/Stack``
 - ``UIScript/Grid``
 - ``UIScript/Tab``
 - ``UIScript/Pane``

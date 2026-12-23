@@ -214,6 +214,7 @@ enum UIScriptParser {
         var titleField: UIScript.TitleField?
         var tabs: [UIScript.Tab] = []
         var forms: [UIScript.Form] = []
+        var stacks: [UIScript.Stack] = []
         var sidebarElement: Element?
         var sidebarName = ""
         var sidebarWidth: Float = 0
@@ -230,14 +231,45 @@ enum UIScriptParser {
         var firstContentElement: Element?
         var ignoredAttributes = rootReader.unusedAttributes()
 
-        // Reads a visual, control, or form, directly under the root or inside `container`, a tab,
-        // pane, form, or grid, and returns its name. A form holds what a tab does, except another
-        // form. A grid holds the controls in its cells, which follow it in `controls` and take
-        // `cellSize` for their size.
-        func readContent(_ element: Element, in container: Element?, cellSize: UIScript.Size? = nil) throws -> String {
+        // Reads a visual, control, stack, or form, directly under the root or inside `container`, a
+        // tab, pane, form, stack, or grid, and returns its name. A form holds what a tab does, except
+        // another form, and so does a stack. A grid holds the controls in its cells, which follow it
+        // in `controls` and take `cellSize` for their size. `stackDepth` counts the stacks around it.
+        func readContent(
+            _ element: Element,
+            in container: Element?,
+            cellSize: UIScript.Size? = nil,
+            stackDepth: Int = 0
+        ) throws -> String {
             let reader = AttributeReader(element)
             defer { ignoredAttributes += reader.unusedAttributes() }
             let isInGrid = cellSize != nil
+            let isInStack = stackDepth > 0 && !isInGrid
+            if isInStack {
+                for attribute in Self.positionAttributes where reader.string(attribute) != nil {
+                    throw UIScriptError.placedStackContent(
+                        owner: try reader.requiredString("name"), attribute: attribute, line: element.line
+                    )
+                }
+            }
+            if let axis = Self.stackAxes[element.name], !isInGrid {
+                let name = try reader.requiredString("name")
+                if reader.string("tab") != nil {
+                    throw UIScriptError.tabAttributeOnControl(owner: name, line: element.line)
+                }
+                if reader.string("pane") != nil {
+                    throw UIScriptError.paneAttributeOnForm(form: name, line: element.line)
+                }
+                guard stackDepth < UIScript.Stack.maximumDepth else {
+                    throw UIScriptError.stacksTooDeep(name: name, line: element.line)
+                }
+                // A stack comes before the stacks inside it.
+                let index = stacks.count
+                let stack = try makeStack(name: name, axis: axis, reader, isStacked: isInStack)
+                let contents = try element.children.map { try readContent($0, in: element, stackDepth: stackDepth + 1) }
+                stacks.insert(stack(contents), at: index)
+                return name
+            }
             if element.name == "Visual" {
                 if isInGrid {
                     throw UIScriptError.invalidChild(element.name, parent: "Grid", line: element.line)
@@ -245,7 +277,7 @@ enum UIScriptParser {
                 let visual = UIScript.Visual(
                     name: try reader.requiredString("name"),
                     image: reader.string("image"),
-                    frame: try makeFrame(reader),
+                    frame: try makeFrame(reader, isStacked: isInStack),
                     isInitiallyHidden: false
                 )
                 if let child = element.children.first {
@@ -254,7 +286,7 @@ enum UIScriptParser {
                 visuals.append(visual)
                 return visual.name
             }
-            if element.name == "Form", !isInGrid, container?.name != "Form" {
+            if element.name == "Form", !isInGrid, !isInStack, container?.name != "Form" {
                 let name = try reader.requiredString("name")
                 // Refused rather than ignored: the form would show on every tab or pane.
                 if reader.string("tab") != nil {
@@ -297,6 +329,7 @@ enum UIScriptParser {
                 type: type,
                 reader,
                 cellSize: cellSize,
+                isStacked: isInStack,
                 grid: gridLayout.map { UIScript.Grid(cellSize: $0.cellSize, spacing: $0.spacing, contents: contents) }
             )
             if type != .grid, let child = element.children.first {
@@ -472,6 +505,7 @@ enum UIScriptParser {
             titleField: titleField,
             tabs: tabs,
             forms: forms,
+            stacks: stacks,
             sidebar: sidebar,
             menus: withStringTitles(menus.map(\.menu), from: strings),
             statusItem: statusItem,
@@ -717,28 +751,74 @@ enum UIScriptParser {
         )
     }
 
-    private static func makeFrame(_ reader: AttributeReader) throws -> UIScript.Frame {
-        let left = try reader.number("edgeOffsetLeft")
-        let right = try reader.number("edgeOffsetRight")
-        let top = try reader.number("edgeOffsetTop")
-        let bottom = try reader.number("edgeOffsetBottom")
-        let hasEdgeOffsets = left != nil || right != nil || top != nil || bottom != nil
+    /// Reads a position and size. Something in a stack has only a size, and the stack places it.
+    private static func makeFrame(_ reader: AttributeReader, isStacked: Bool = false) throws -> UIScript.Frame {
+        if isStacked {
+            return UIScript.Frame(
+                x: 0, y: 0, width: try reader.number("width"), height: try reader.number("height"), edgeOffsets: nil
+            )
+        }
         return UIScript.Frame(
             x: try reader.requiredNumber("x"),
             y: try reader.requiredNumber("y"),
             width: try reader.number("width"),
             height: try reader.number("height"),
-            edgeOffsets: hasEdgeOffsets
-                ? UIScript.EdgeOffsets(left: left, right: right, top: top, bottom: bottom)
-                : nil
+            edgeOffsets: try makeEdgeOffsets(reader)
         )
     }
 
-    // A control in a grid takes none of these: the grid places it in a cell.
-    private static let placementAttributes = [
-        "x", "y", "width", "height",
-        "edgeOffsetLeft", "edgeOffsetRight", "edgeOffsetTop", "edgeOffsetBottom"
+    // What's in a stack takes none of these: the stack places it.
+    private static let positionAttributes = [
+        "x", "y", "edgeOffsetLeft", "edgeOffsetRight", "edgeOffsetTop", "edgeOffsetBottom"
     ]
+
+    // A control in a grid takes none of these: the grid places it in a cell.
+    private static let placementAttributes = positionAttributes + ["width", "height"]
+
+    private static let stackAxes: [String: UIScript.Stack.Axis] = ["VStack": .vertical, "HStack": .horizontal]
+
+    /// Reads a stack's attributes, and returns what makes it once its contents are read. A `height`
+    /// is left unread and listed, since a stack is as tall as its contents.
+    private static func makeStack(
+        name: String,
+        axis: UIScript.Stack.Axis,
+        _ reader: AttributeReader,
+        isStacked: Bool
+    ) throws -> (_ contents: [String]) -> UIScript.Stack {
+        let spacing = try reader.number("spacing") ?? UIScript.Stack.defaultSpacing
+        guard spacing >= 0 else {
+            throw reader.invalid("spacing", reader.string("spacing") ?? "")
+        }
+        var alignment = UIScript.Stack.Alignment.top
+        if axis == .horizontal, let value = reader.string("align") {
+            guard let known = UIScript.Stack.Alignment(rawValue: value) else {
+                throw reader.invalid("align", value)
+            }
+            alignment = known
+        }
+        let offsets = isStacked ? nil : try makeEdgeOffsets(reader)
+        let frame = UIScript.Frame(
+            x: isStacked ? 0 : try reader.requiredNumber("x"),
+            y: isStacked ? 0 : try reader.requiredNumber("y"),
+            width: try reader.number("width"),
+            height: nil,
+            edgeOffsets: offsets
+        )
+        return { contents in
+            UIScript.Stack(name: name, axis: axis, spacing: spacing, alignment: alignment, frame: frame, contents: contents)
+        }
+    }
+
+    private static func makeEdgeOffsets(_ reader: AttributeReader) throws -> UIScript.EdgeOffsets? {
+        let left = try reader.number("edgeOffsetLeft")
+        let right = try reader.number("edgeOffsetRight")
+        let top = try reader.number("edgeOffsetTop")
+        let bottom = try reader.number("edgeOffsetBottom")
+        guard left != nil || right != nil || top != nil || bottom != nil else {
+            return nil
+        }
+        return UIScript.EdgeOffsets(left: left, right: right, top: top, bottom: bottom)
+    }
 
     /// Reads what a grid takes beyond the rules for controls: its cell size, which also sizes the
     /// controls in it, and its spacing.
@@ -764,6 +844,7 @@ enum UIScriptParser {
         type: UIScript.ControlType,
         _ reader: AttributeReader,
         cellSize: UIScript.Size? = nil,
+        isStacked: Bool = false,
         grid: UIScript.Grid? = nil
     ) throws -> UIScript.Control {
         let name = try reader.requiredString("name")
@@ -776,7 +857,7 @@ enum UIScriptParser {
             type: type,
             legacyID: try reader.integer("legacyID"),
             frame: try cellSize.map { UIScript.Frame(x: 0, y: 0, width: $0.width, height: $0.height, edgeOffsets: nil) }
-                ?? makeFrame(reader),
+                ?? makeFrame(reader, isStacked: isStacked),
             style: reader.string("style"),
             text: try reader.text(literal: "text", reference: "string"),
             placeholder: try reader.text(literal: "placeholder", reference: "placeholderString"),

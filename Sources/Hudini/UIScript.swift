@@ -70,6 +70,10 @@ public struct UIScript: Sendable {
     /// The document's forms, in document order, each a set of controls submitted together.
     public let forms: [Form]
 
+    /// The document's stacks, in document order, each a row or column that places what it holds. A
+    /// stack comes before the stacks inside it.
+    public let stacks: [Stack]
+
     /// The sidebar the document gives its window, or `nil` when it has none. A view alone doesn't
     /// draw it.
     public let sidebar: Sidebar?
@@ -168,6 +172,7 @@ public struct UIScript: Sendable {
         titleField: TitleField? = nil,
         tabs: [Tab] = [],
         forms: [Form] = [],
+        stacks: [Stack] = [],
         sidebar: Sidebar? = nil,
         menus: [Menu] = [],
         statusItem: StatusItem? = nil,
@@ -188,6 +193,7 @@ public struct UIScript: Sendable {
         self.titleField = titleField
         self.tabs = tabs
         self.forms = forms
+        self.stacks = stacks
         self.sidebar = sidebar
         self.menus = menus
         self.statusItem = statusItem
@@ -236,6 +242,7 @@ public struct UIScript: Sendable {
             titleField: titleField,
             tabs: tabs,
             forms: forms,
+            stacks: stacks,
             sidebar: sidebar,
             menus: menus,
             statusItem: statusItem,
@@ -259,6 +266,11 @@ public struct UIScript: Sendable {
     /// Returns the visual with this name, or `nil` when there is none.
     public func visual(named name: String) -> Visual? {
         visuals.first { $0.name == name }
+    }
+
+    /// Returns the stack with this name, or `nil` when there is none.
+    public func stack(named name: String) -> Stack? {
+        stacks.first { $0.name == name }
     }
 
     /// Returns the `.uis` setting with this name, ignoring case, or `nil` when there is none.
@@ -287,17 +299,22 @@ public struct UIScript: Sendable {
         try validateUniqueNames(
             visuals.map(\.name) + controls.map(\.name) + toolbarItems.map(\.name)
                 + [titleField?.name, sidebar?.name].compactMap { $0 }
-                + tabs.map(\.name) + forms.map(\.name) + (sidebar?.panes.map(\.name) ?? [])
+                + tabs.map(\.name) + forms.map(\.name) + stacks.map(\.name) + (sidebar?.panes.map(\.name) ?? [])
                 + menus.flatMap { [$0.name] + $0.items.map(\.name) }
         )
         try validateTabs()
         try validateForms()
         try validateMenus()
+        // What a stack holds may leave out sizes the stack works out.
+        let stacked = Set(stacks.flatMap(\.contents))
+        for stack in stacks {
+            try validate(stack: stack, isStacked: stacked.contains(stack.name))
+        }
 
         for visual in visuals {
             if let image = visual.image {
                 try validateReference(image, in: resources.images, owner: visual.name, property: "image")
-            } else if visual.frame.width == nil || visual.frame.height == nil {
+            } else if visual.frame.height == nil || (visual.frame.width == nil && !stacked.contains(visual.name)) {
                 throw UIScriptError.missingSize(owner: visual.name)
             }
             try validate(frame: visual.frame, owner: visual.name)
@@ -341,7 +358,7 @@ public struct UIScript: Sendable {
                     reference: style
                 )
             }
-            try validateImages(of: control)
+            try validateImages(of: control, isStacked: stacked.contains(control.name))
             if let overflow = control.overflow, !control.type.allows(overflow) {
                 throw UIScriptError.invalidOverflow(owner: control.name, value: overflow.rawValue)
             }
@@ -378,7 +395,7 @@ public struct UIScript: Sendable {
 
     /// Checks the images a control names, and that it has a size, which only a button's image can
     /// give it: a checkbox's image is its box, without the label.
-    private func validateImages(of control: Control) throws {
+    private func validateImages(of control: Control, isStacked: Bool) throws {
         if control.image != nil, control.type != .button, control.type != .checkbox {
             throw UIScriptError.invalidImage(owner: control.name)
         }
@@ -394,14 +411,21 @@ public struct UIScript: Sendable {
             }
         }
         let takesImageSize = control.type == .button && control.image != nil
-        if !takesImageSize, control.frame.width == nil || control.frame.height == nil {
+        let hasOwnHeight = [.text, .formattedText, .grid].contains(control.type)
+        let needsWidth = !isStacked && control.frame.width == nil
+        let needsHeight = !(isStacked && hasOwnHeight) && control.frame.height == nil
+        if !takesImageSize, needsWidth || needsHeight {
             throw UIScriptError.missingSize(owner: control.name)
         }
     }
 
     /// Checks that a grid's controls all fit in it, since a grid doesn't scroll.
     private func validate(grid: Grid, owner: String, frame: Frame) throws {
-        let fits = grid.capacity(width: frame.width ?? 0, height: frame.height ?? 0)
+        // A grid in a stack may get its width and height there, where it makes room for them all.
+        guard let width = frame.width, let height = frame.height else {
+            return
+        }
+        let fits = grid.capacity(width: width, height: height)
         guard grid.contents.count <= fits else {
             throw UIScriptError.gridOverflow(grid: owner, holds: grid.contents.count, fits: fits)
         }
@@ -441,7 +465,17 @@ public struct UIScript: Sendable {
         }
     }
 
-    // A form's `submit` names a button it holds, itself or in one of its grids.
+    // The outermost stack's width comes from the document, since it's what the rest divide up.
+    private func validate(stack: Stack, isStacked: Bool) throws {
+        let offsets = stack.frame.edgeOffsets
+        let hasWidth = stack.frame.width != nil || (offsets?.left != nil && offsets?.right != nil)
+        guard hasWidth || isStacked else {
+            throw UIScriptError.missingStackWidth(owner: stack.name)
+        }
+        try validate(frame: stack.frame, owner: stack.name)
+    }
+
+    // A form's `submit` names a button it holds, itself or in one of its grids or stacks.
     private func validateForms() throws {
         for form in forms {
             guard let submit = form.submit else {
@@ -1049,19 +1083,20 @@ public struct UIScript: Sendable {
 
     /// A rectangle placed in the window's pixel coordinate space.
     ///
-    /// A button or visual with an image may leave out its size to use the image's.
+    /// A button or visual with an image may leave out its size to use the image's, and something in a
+    /// ``Stack`` may leave it to the stack.
     /// ``UIView/bounds(named:at:)`` reports the final bounds.
-    public struct Frame: Sendable {
+    public struct Frame: Sendable, Equatable {
         /// The horizontal position.
         public let x: Float
 
         /// The vertical position.
         public let y: Float
 
-        /// The width, or `nil` to use the image's.
+        /// The width, or `nil` to use the image's or the stack's.
         public let width: Float?
 
-        /// The height, or `nil` to use the image's.
+        /// The height, or `nil` to use the image's or what its contents need.
         public let height: Float?
 
         /// Optional offsets from the window edges used during resizing.
@@ -1074,7 +1109,7 @@ public struct UIScript: Sendable {
     /// anchors the frame to the right edge, and left and right together stretch it
     /// between them. Top and bottom work the same way. ``UIView`` applies these
     /// using the size from ``UIView/setWindowSize(_:)``.
-    public struct EdgeOffsets: Sendable {
+    public struct EdgeOffsets: Sendable, Equatable {
         /// The distance from the left edge.
         public let left: Float?
 
@@ -1213,13 +1248,72 @@ public struct UIScript: Sendable {
         public let clears: Bool
 
         /// The names of the controls and visuals the form holds, in document order. A grid's own
-        /// controls are in its ``Grid/contents``.
+        /// controls are in its ``Grid/contents``, and a stack's in its ``Stack/contents``.
         public let contents: [String]
 
-        /// The names of what the form holds, with the controls in its grids after each grid.
+        /// The names of what the form holds, with what its grids and stacks hold after each of them.
         func controlNames(in script: UIScript) -> [String] {
-            contents.flatMap { [$0] + (script.control(named: $0)?.grid?.contents ?? []) }
+            func names(in contents: [String]) -> [String] {
+                contents.flatMap { name in
+                    [name] + names(in: script.control(named: name)?.grid?.contents ?? script.stack(named: name)?.contents ?? [])
+                }
+            }
+            return names(in: contents)
         }
+    }
+
+    /// A row or column of controls, visuals, and other stacks, one after another. It draws nothing
+    /// of its own.
+    ///
+    /// Widths go from the outside in: what's in a column is as wide as the column unless it has a
+    /// `width`, and what's in a row without one shares the room left over. Heights go from the
+    /// inside out: a text is as tall as its lines, a grid as its rows, and a stack as its contents.
+    public struct Stack: Sendable, Equatable {
+        /// Which way a stack's contents run.
+        public enum Axis: Sendable {
+            /// Top to bottom, from a `<VStack>`.
+            case vertical
+
+            /// Left to right, from an `<HStack>`.
+            case horizontal
+        }
+
+        /// How the shorter contents of a row sit beside its tallest.
+        public enum Alignment: String, Sendable {
+            /// Against the row's top.
+            case top
+
+            /// Centered down the row.
+            case center
+
+            /// Against the row's bottom.
+            case bottom
+        }
+
+        /// The stable document-local name.
+        public let name: String
+
+        /// Which way its contents run.
+        public let axis: Axis
+
+        /// The room between its contents, in pixels.
+        public let spacing: Float
+
+        /// How a row's contents line up. A column has nothing to line up, and leaves it at the top.
+        public let alignment: Alignment
+
+        /// Its position, width, and resize offsets. The height is always `nil`, since it comes from
+        /// the contents. In another stack, only the width is the document's.
+        public let frame: Frame
+
+        /// The names of the controls, visuals, and stacks it holds, in document order.
+        public let contents: [String]
+
+        /// The room between a stack's contents when a document leaves out `spacing`.
+        public static let defaultSpacing: Float = 8
+
+        /// How many stacks may sit inside one another.
+        public static let maximumDepth = 16
     }
 
     /// A list down the side of a window, beside its content.
@@ -1299,7 +1393,8 @@ public struct UIScript: Sendable {
         /// How many cells fit in a grid of this size: as many columns as fit across, in as many
         /// rows as fit down.
         public func capacity(width: Float, height: Float) -> Int {
-            let rows = height >= cellSize.height ? Int((height + spacing) / (cellSize.height + spacing)) : 0
+            // A little over, so a grid made exactly as tall as its rows never loses one to rounding.
+            let rows = height >= cellSize.height ? Int((height + spacing) / (cellSize.height + spacing) + 0.001) : 0
             return columns(across: width) * rows
         }
 
@@ -1454,16 +1549,25 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
     /// A sidebar holds anything, or has no panes. A sidebar's rows are the document's panes.
     case unsupportedSidebar(line: Int)
 
+    /// Something in a stack has a position or edge offset. The stack places it.
+    case placedStackContent(owner: String, attribute: String, line: Int)
+
+    /// A stack in no other has no width, from `width` or from left and right edge offsets.
+    case missingStackWidth(owner: String)
+
+    /// A stack sits inside more stacks than ``UIScript/Stack/maximumDepth`` allows.
+    case stacksTooDeep(name: String, line: Int)
+
     /// A document has panes but no sidebar to switch them.
     case panesWithoutSidebar(line: Int)
 
     /// A pane holds controls and is also named by a control's `pane`. A pane uses one form.
     case paneUsesBothForms(pane: String)
 
-    /// A control inside a tab, pane, or form names a pane, which would put it in two of them.
+    /// A control inside a tab, pane, form, or stack names a pane, which would put it in two of them.
     case containedControlNamesPane(owner: String, line: Int)
 
-    /// A form has `pane`. A form in a pane goes inside the `Pane`.
+    /// A form or stack has `pane`. One in a pane goes inside the `Pane`.
     case paneAttributeOnForm(form: String, line: Int)
 
     /// A form's `submit` doesn't name a button in the form.
@@ -1640,9 +1744,17 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
         case let .invalidChild(name, "Grid", line):
             "UIScript line \(line): a 'Grid' holds controls other than grids, not '\(name)'."
         case let .invalidChild(name, "Form", line):
-            "UIScript line \(line): a 'Form' holds controls and visuals, not '\(name)'."
+            "UIScript line \(line): a 'Form' holds controls, visuals, and stacks, not '\(name)'."
+        case let .invalidChild(name, "VStack", line), let .invalidChild(name, "HStack", line):
+            "UIScript line \(line): a stack holds controls, visuals, and other stacks, not '\(name)'."
+        case let .placedStackContent(owner, attribute, line):
+            "UIScript line \(line): '\(owner)' is in a stack, which places it, so it can't have '\(attribute)'."
+        case let .missingStackWidth(owner):
+            "UIScript stack '\(owner)' needs a width, or both edgeOffsetLeft and edgeOffsetRight."
+        case let .stacksTooDeep(name, line):
+            "UIScript line \(line): stack '\(name)' is inside too many others. Stacks go up to \(UIScript.Stack.maximumDepth) deep."
         case let .invalidChild(name, parent, line):
-            "UIScript line \(line): a '\(parent)' holds controls, visuals, and forms, not '\(name)'."
+            "UIScript line \(line): a '\(parent)' holds controls, visuals, stacks, and forms, not '\(name)'."
         case let .placedGridControl(owner, attribute, line):
             "UIScript line \(line): '\(owner)' is in a grid, which places it in a cell, so it can't have '\(attribute)'."
         case let .gridOverflow(grid, holds, fits):
@@ -1654,9 +1766,9 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
         case let .paneUsesBothForms(pane):
             "Pane '\(pane)' holds controls and is also named by a control's 'pane'. A pane uses one form or the other."
         case let .containedControlNamesPane(owner, line):
-            "UIScript line \(line): '\(owner)' is inside a tab, pane, or form, so it can't also name a 'pane'."
+            "UIScript line \(line): '\(owner)' is inside a tab, pane, form, or stack, so it can't also name a 'pane'."
         case let .paneAttributeOnForm(form, line):
-            "UIScript line \(line): form '\(form)' has 'pane'. Put the form inside the 'Pane' instead."
+            "UIScript line \(line): '\(form)' has 'pane'. Put it inside the 'Pane' instead."
         case let .invalidFormSubmit(form, submit):
             "Form '\(form)' submits with '\(submit)', which isn't a button in the form."
         case let .tabAttributeOnControl(owner, line):
