@@ -897,6 +897,9 @@ final class CityDemo {
         let isPressed = IsMouseButtonPressed(.left)
         let wasTyping = cityPanel.isTyping
         let isOverWindow = windows.contains(pointer)
+        // Looked up before the windows change, since a restored window's icon is gone by the time the
+        // map asks whether the press was on one.
+        let pressedIcon = isPressed ? minimizedIcon(at: pointer) : nil
 
         // Windows sit above the HUD, so they take the pointer first. Their handlers do the work.
         windows.update()
@@ -905,11 +908,11 @@ final class CityDemo {
         let hudTakesInput = !windows.hasModal && !isOverWindow
         if hudTakesInput {
             updateHUD()
-            if isPressed, let icon = minimizedIcon(at: pointer) {
-                windows.restore(icon)
+            if let pressedIcon {
+                windows.restore(pressedIcon)
             }
         }
-        if isPressed, hudTakesInput, !isOverHUD(pointer), tile(at: pointer) != nil {
+        if isPressed, hudTakesInput, pressedIcon == nil, !isOverHUD(pointer), tile(at: pointer) != nil {
             isPainting = true
         }
         if !IsMouseButtonDown(.left) {
