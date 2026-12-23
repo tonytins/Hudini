@@ -321,7 +321,8 @@ are.
 
 - [x] Wrap or shorten text wider than its control with `overflow`. The CityLimits demo's
   confirm window and status bar use it, and checked it on Linux.
-- [ ] Show pictures the game supplies in buttons and visuals.
+- [x] Show pictures the game supplies in buttons and visuals. The CityLimits demo's
+  petition window shows portraits, checked on Linux.
 - [ ] Open a window over another, which waits for it while the game goes on.
 - [ ] Lay controls out in rows and columns with `<HStack>` and `<VStack>`, sized by
   their words.

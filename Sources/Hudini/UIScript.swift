@@ -209,7 +209,7 @@ public struct UIScript: Sendable {
         let scrolls = controls.contains { $0.type == .list || $0.type == .textArea }
         let scrollBar = scrolls ? appearance.scrollBar : nil
         var images = resources.images
-        let usedImages = visuals.map(\.image) + controls.compactMap(\.image) + controls.compactMap(\.checkedImage)
+        let usedImages = visuals.compactMap(\.image) + controls.compactMap(\.image) + controls.compactMap(\.checkedImage)
             + [statusItem?.image].compactMap { $0 }
             + (scrollBar?.imageNames ?? [])
         for name in usedImages where images[name] == nil {
@@ -295,12 +295,11 @@ public struct UIScript: Sendable {
         try validateMenus()
 
         for visual in visuals {
-            try validateReference(
-                visual.image,
-                in: resources.images,
-                owner: visual.name,
-                property: "image"
-            )
+            if let image = visual.image {
+                try validateReference(image, in: resources.images, owner: visual.name, property: "image")
+            } else if visual.frame.width == nil || visual.frame.height == nil {
+                throw UIScriptError.missingSize(owner: visual.name)
+            }
             try validate(frame: visual.frame, owner: visual.name)
         }
 
@@ -1094,8 +1093,9 @@ public struct UIScript: Sendable {
         /// The stable document-local name.
         public let name: String
 
-        /// The name of an image in `resources.images`.
-        public let image: String
+        /// The name of an image in `resources.images`, or `nil` for a picture the host supplies with
+        /// ``UIView/setImage(_:named:)``.
+        public let image: String?
 
         /// The visual's position and optional size and resize offsets.
         public let frame: Frame
@@ -1535,7 +1535,8 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
     /// the same when it's checked.
     case unpairedCheckboxImage(owner: String)
 
-    /// A control other than a button with an image leaves out its width or height.
+    /// A control other than a button with an image, or a visual without one, leaves out its width
+    /// or height.
     case missingSize(owner: String)
 
     /// A visual or control has a negative frame size.
@@ -1703,7 +1704,7 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
         case let .unpairedCheckboxImage(owner):
             "UIScript checkbox '\(owner)' needs both image and checkedImage, or neither."
         case let .missingSize(owner):
-            "UIScript control '\(owner)' needs a width and height. Only a button with an image can take them from it."
+            "UIScript control '\(owner)' needs a width and height. Only a button or visual with an image can take them from it."
         case let .invalidFrame(owner):
             "UIScript frame for '\(owner)' cannot have a negative size."
         case let .unknownReference(owner, property, reference):

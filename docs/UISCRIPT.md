@@ -83,6 +83,9 @@ view.drawTooltip(at: origin) // After every view, so nothing covers it.
   wrap or shorten it. `text(named:)` still returns the whole text. The view measures
   again only when the text, the control's width, or the theme changes. For text you
   draw yourself, the theme's `wrappedLines` and `fitted` do the same.
+- Show a picture from the game's data, such as a portrait, in a `<Button>` or `<Visual>`
+  with `setImage(_:named:)`. It keeps its shape, and a selected button gets a border in
+  the accent. The game owns the texture: pass `nil` before unloading it.
 - Draw a button yourself, such as a swatch of a color the game picks, with
   `drawButton`. Return `true` for the buttons it drew and `false` for the rest,
   which the view draws as usual. It gets the state the button's image would
@@ -660,6 +663,9 @@ PearOS opens a window for Inbox's message.
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2026-12-22, breaking:** `UIView.setImage(_:named:)` shows a picture the host
+  supplies in a button or visual. `UIScript.Visual.image` is now optional, for a visual
+  with no image of its own.
 - **2026-12-22:** `overflow`, which wraps or shortens a control's text, and
   `InterfaceTheme.fitted(_:size:in:)` for text a host draws itself. `UIScriptError`
   gains `invalidOverflow(owner:value:)`.

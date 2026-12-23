@@ -21,6 +21,7 @@ public final class UIView {
     private static let textInset = 6
     private static let textLineGap = 4
     private static let buttonLabelInset = 4
+    private static let selectedPictureBorder = 3
     private static let missingImageSize: Float = 24
     private static let sliderThumbLength: Float = 10
     private static let checkboxGap: Float = 8
@@ -89,6 +90,8 @@ public final class UIView {
     // The appearance font each control's style names, for those whose font loaded.
     private let namedFonts: [String: Font]
     private let textures: [String: Texture2D]
+    // The pictures the host supplies, which draw in place of the document's images.
+    private var pictures: [String: Texture2D] = [:]
     private let sizes: [String: Vector2]
     private let tooltips: [String: String]
     private var values: [String: Float]
@@ -528,6 +531,34 @@ public final class UIView {
     ///   - name: The control's or visual's name.
     public func setBounds(_ bounds: Rectangle, named name: String) {
         boundsOverrides[name] = bounds
+    }
+
+    /// Shows a picture the game supplies in a button or visual, in place of the image its document
+    /// names, or with `nil`, goes back to the document's.
+    ///
+    /// Use it for a picture that comes from the game's data, such as a portrait. It's scaled to fit
+    /// and centered, keeping its shape. A button draws it over its style's background and border,
+    /// with the border in the theme's accent while it's selected, and fades it while it's disabled.
+    /// It takes the place of the button's text, which ``text(named:)`` and a snapshot still give, so
+    /// a tool reading the screen knows whose picture it is.
+    ///
+    /// The view keeps the texture, but the host owns it: pass `nil` or another before unloading it.
+    /// A texture that didn't load draws a red outline, as a missing image does. Other controls and
+    /// unknown names are left alone.
+    ///
+    /// - Parameters:
+    ///   - texture: The picture, or `nil` for what the document says.
+    ///   - name: The button's or visual's name.
+    public func setImage(_ texture: Texture2D?, named name: String) {
+        guard script.control(named: name)?.type == .button || script.visual(named: name) != nil else {
+            return
+        }
+        pictures[name] = texture
+    }
+
+    /// The picture the host gave a button or visual, or `nil` for none.
+    func picture(named name: String) -> Texture2D? {
+        pictures[name]
     }
 
     /// Draws a button in its bounds in place of the view's own drawing, or `nil` to let the view
@@ -1245,11 +1276,12 @@ public final class UIView {
         drawRegion: (_ name: String, _ bounds: Rectangle) -> Void = { _, _ in }
     ) {
         for visual in script.visuals where isShown(visual.name) {
-            drawImage(
-                named: visual.image,
-                state: .normal,
-                in: screenRectangle(for: visual.frame, named: visual.name, at: origin)
-            )
+            let bounds = screenRectangle(for: visual.frame, named: visual.name, at: origin)
+            if let picture = pictures[visual.name] {
+                drawPicture(picture, in: bounds)
+            } else if let image = visual.image {
+                drawImage(named: image, state: .normal, in: bounds)
+            }
         }
         for control in script.controls where isShown(control.name) {
             let bounds = screenRectangle(for: control.frame, named: control.name, at: origin)
@@ -1337,6 +1369,38 @@ public final class UIView {
             .zero,
             0,
             .white
+        )
+    }
+
+    /// Where a picture of `size` goes in `bounds`: as large as fits with its shape kept, and
+    /// centered. It's empty when either has no size.
+    static func pictureBounds(size: Vector2, in bounds: Rectangle) -> Rectangle {
+        guard size.x > 0, size.y > 0, bounds.width > 0, bounds.height > 0 else {
+            return Rectangle(x: bounds.x, y: bounds.y, width: 0, height: 0)
+        }
+        let scale = min(bounds.width / size.x, bounds.height / size.y)
+        let (width, height) = (size.x * scale, size.y * scale)
+        return Rectangle(
+            x: bounds.x + ((bounds.width - width) / 2),
+            y: bounds.y + ((bounds.height - height) / 2),
+            width: width,
+            height: height
+        )
+    }
+
+    private func drawPicture(_ picture: Texture2D, in bounds: Rectangle, tint: Color = .white) {
+        guard picture.id != 0, picture.width > 0, picture.height > 0 else {
+            DrawRectangleLinesEx(bounds, 1, theme.error)
+            return
+        }
+        let size = Vector2(x: Float(picture.width), y: Float(picture.height))
+        DrawTexturePro(
+            picture,
+            Rectangle(x: 0, y: 0, width: size.x, height: size.y),
+            Self.pictureBounds(size: size, in: bounds),
+            .zero,
+            0,
+            tint
         )
     }
 
@@ -1475,6 +1539,20 @@ public final class UIView {
             return
         }
         let style = resolvedStyle(for: control)
+        if let picture = pictures[control.name] {
+            let isSelected = selectedNames.contains(control.name)
+            let border = Float(isSelected ? Self.selectedPictureBorder : 1)
+            theme.fillRectangle(bounds, style?.backgroundColor ?? theme.panel)
+            let inner = Rectangle(
+                x: bounds.x + border,
+                y: bounds.y + border,
+                width: max(0, bounds.width - (border * 2)),
+                height: max(0, bounds.height - (border * 2))
+            )
+            drawPicture(picture, in: inner, tint: state == .disabled ? Fade(.white, 0.5) : .white)
+            theme.outlineRectangle(bounds, isSelected ? theme.accent : (style?.borderColor ?? theme.border), thickness: border)
+            return
+        }
         if let image = control.image {
             drawImage(named: image, state: state, in: bounds)
         } else {

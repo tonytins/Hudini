@@ -15,6 +15,8 @@
 //   - ConfirmWindow (city/confirm.uix) is modal, dims what's behind it, and stacks over the budget.
 //     One window answers every yes-or-no question: whoever asks passes what to do with the answer,
 //     which is how play and an editor could share a window without mode checks.
+//   - PetitionWindow (city/petition.uix) shows portraits the demo makes, through UIView.setImage,
+//     with words of any length.
 //   - DemandWindow, HelpWindow, and CityPanelWindow stay open beside the map and minimize to a row
 //     of icons the host draws above the status bar. The help window resizes by its grip. The city
 //     panel's title is the city's name, edited in place, and its toolbar items switch its tabs
@@ -22,8 +24,8 @@
 //     frame's drawRegion.
 //
 // Scenes for screenshots: city (windows open, help minimized), citybudget (the budget open),
-// cityconfirm (a confirm stacked over the budget), and cityordinances (the city panel on its
-// Ordinances tab, with two passed).
+// cityconfirm (a confirm stacked over the budget), cityordinances (the city panel on its
+// Ordinances tab, with two passed), and citypetition (a petition, with an advisor asked).
 
 import Foundation
 import Hudini
@@ -307,6 +309,141 @@ final class ConfirmWindow {
     }
 }
 
+/// Someone's portrait: a head and shoulders the demo paints itself. A real game would load it from
+/// its data or a mod. It's taller than wide, so a square button shows it keeping its shape.
+private func portrait(skin: Color, coat: Color, background: Color) -> Texture2D {
+    var image = GenImageColor(80, 100, background)
+    ImageDrawCircle(&image, 40, 104, 38, coat)
+    ImageDrawCircle(&image, 40, 42, 20, skin)
+    defer { UnloadImage(image) }
+    return LoadTextureFromImage(image)
+}
+
+/// The petitions: who's asking, what they want, and what each advisor thinks of it. The portraits
+/// are textures of the demo's own, which the view shows by name.
+final class PetitionWindow {
+    private struct Petition {
+        let petitioner: String
+        let plea: String
+        let effects: String
+        let portrait: Texture2D
+        // What each advisor thinks, in the order of their buttons.
+        let opinions: [String]
+    }
+
+    private struct Advisor {
+        let button: String
+        let name: String
+        let portrait: Texture2D
+    }
+
+    let frame: WindowFrame
+    private let view: UIView
+    private let advisors: [Advisor]
+    private let petitions: [Petition]
+    private var shown = 0
+
+    init(theme: InterfaceTheme) {
+        view = UIView(script: loadCityScript(named: "petition"), theme: theme)
+        frame = WindowFrame(view: view, title: "Petitions")
+        frame.showsMinimizeButton = true
+        let slate = Color(r: 58, g: 70, b: 92, a: 255)
+        advisors = [
+            Advisor(button: "treasurer", name: "Odette Crane, Treasurer", portrait: portrait(skin: Color(r: 226, g: 180, b: 148, a: 255), coat: Color(r: 40, g: 120, b: 90, a: 255), background: slate)),
+            Advisor(button: "planner", name: "Bram Okafor, Planner", portrait: portrait(skin: Color(r: 120, g: 80, b: 58, a: 255), coat: Color(r: 200, g: 150, b: 50, a: 255), background: slate)),
+            Advisor(button: "sheriff", name: "June Halloway, Sheriff", portrait: portrait(skin: Color(r: 196, g: 146, b: 110, a: 255), coat: Color(r: 60, g: 80, b: 170, a: 255), background: slate)),
+        ]
+        petitions = [
+            Petition(
+                petitioner: "Wilhelmina Featherstonehaugh-Lindqvist",
+                plea: """
+                    Mayor, my bakery opens at five, and the street outside is as dark as my rye. I've walked into \
+                    the same mailbox four times this month. The mailbox is winning.
+
+                    My neighbors feel the same. The florist carries a lantern. The butcher sings so that nobody \
+                    bumps into him, and he only knows the one song.
+
+                    Please, put up some street lamps. We'd pay our share, and I'd bring rolls to the opening.
+                    """,
+                effects: "Lights every road tile, which makes homes along them more popular. Costs $120 a month from next month.",
+                portrait: portrait(skin: Color(r: 238, g: 200, b: 172, a: 255), coat: Color(r: 180, g: 70, b: 90, a: 255), background: Color(r: 90, g: 76, b: 60, a: 255)),
+                opinions: [
+                    "We can afford it, Mayor, but only just. Ask me again after tax day and I'll smile when I say so.",
+                    "Lit streets get walked. Walked streets get shops. I'd have done it years ago.",
+                    "Half my calls are people bumping into that mailbox. Please.",
+                ]
+            ),
+            Petition(
+                petitioner: "Theo Marsh",
+                plea: "Can we have a duck pond?",
+                effects: "Turns one park tile into a pond.",
+                portrait: portrait(skin: Color(r: 150, g: 104, b: 76, a: 255), coat: Color(r: 90, g: 160, b: 200, a: 255), background: Color(r: 60, g: 90, b: 70, a: 255)),
+                opinions: ["Ducks pay no taxes.", "Yes.", "I have no quarrel with ducks."]
+            ),
+        ]
+        for advisor in advisors {
+            // The picture takes the text's place on the screen, but a snapshot still gives the name.
+            view.setText(advisor.name, named: advisor.button)
+            view.setImage(advisor.portrait, named: advisor.button)
+        }
+        showPetition()
+    }
+
+    /// Unloads the portraits. The view shows none of them afterward.
+    func unload() {
+        view.setImage(nil, named: "petitioner")
+        for advisor in advisors {
+            view.setImage(nil, named: advisor.button)
+        }
+        for texture in advisors.map(\.portrait) + petitions.map(\.portrait) {
+            UnloadTexture(texture)
+        }
+    }
+
+    func open(in windows: WindowManager, at start: Vector2? = nil) {
+        windows.open(frame, at: start) { [unowned self, unowned windows] event in
+            if case let .view(.pressed(control: name)) = event {
+                press(name)
+            }
+            handleCloseAndMinimize(event, of: frame, in: windows)
+        }
+    }
+
+    /// Shows what an advisor thinks of the petition.
+    func ask(_ button: String) {
+        guard let index = advisors.firstIndex(where: { $0.button == button }) else {
+            return
+        }
+        for advisor in advisors {
+            view.setSelected(advisor.button == button, named: advisor.button)
+        }
+        view.setText(petitions[shown].opinions[index], named: "opinion")
+    }
+
+    private func press(_ name: String) {
+        switch name {
+        case "agree", "turnDown":
+            // Either answer brings the next petition in, around and around.
+            shown = (shown + 1) % petitions.count
+            showPetition()
+        default:
+            ask(name)
+        }
+    }
+
+    private func showPetition() {
+        let petition = petitions[shown]
+        view.setText(petition.petitioner, named: "name")
+        view.setText(petition.plea, named: "plea")
+        view.setText(petition.effects, named: "effects")
+        view.setText("", named: "opinion")
+        view.setImage(petition.portrait, named: "petitioner")
+        for advisor in advisors {
+            view.setSelected(false, named: advisor.button)
+        }
+    }
+}
+
 /// The budget: taxes and funding, in a modal window that pauses the city.
 final class BudgetWindow {
     let frame: WindowFrame
@@ -569,6 +706,7 @@ final class CityDemo {
     private let demand: DemandWindow
     private let help: HelpWindow
     private let cityPanel: CityPanelWindow
+    private let petitions: PetitionWindow
 
     private var tool = Tool.residential
     private var speed = 1
@@ -612,15 +750,17 @@ final class CityDemo {
         demand = DemandWindow(theme: theme)
         help = HelpWindow(theme: theme)
         cityPanel = CityPanelWindow(theme: theme, city: city)
+        petitions = PetitionWindow(theme: theme)
         choose(.residential)
         setSpeed(1)
     }
 
     /// Runs the demo until the player leaves or the window closes. A `scene` sets up what a
-    /// screenshot shows: city, citybudget, cityconfirm, or cityordinances.
+    /// screenshot shows: city, citybudget, cityconfirm, cityordinances, or citypetition.
     func run(scene: String?, screenshot: String?) -> CityDemoEnding {
         SetWindowTitle("Hudini Demo - CityLimits Style")
         setUp(scene: scene)
+        defer { petitions.unload() }
         var frameCount = 0
         while !WindowShouldClose() {
             update()
@@ -641,7 +781,7 @@ final class CityDemo {
         keepWindowsAboveStatusBar()
         let width = Float(GetScreenWidth())
         cityPanel.open(in: windows, at: Vector2(x: 130, y: 70))
-        demand.open(in: windows, at: Vector2(x: width - 216, y: 200))
+        demand.open(in: windows, at: Vector2(x: width - 216, y: 226))
         help.open(in: windows, at: Vector2(x: width - 336, y: 340))
         switch scene {
         case "citybudget":
@@ -652,6 +792,10 @@ final class CityDemo {
         case "cityordinances":
             windows.minimize(help.frame)
             cityPanel.showOrdinances(passing: ["curfew", "clinics"])
+        case "citypetition":
+            windows.minimize(help.frame)
+            petitions.open(in: windows, at: Vector2(x: 300, y: 250))
+            petitions.ask("planner")
         default:
             windows.minimize(help.frame)
         }
@@ -782,6 +926,7 @@ final class CityDemo {
             case "openCity": cityPanel.open(in: windows)
             case "openDemand": demand.open(in: windows)
             case "openHelp": help.open(in: windows)
+            case "openPetitions": petitions.open(in: windows)
             default: break
             }
         }

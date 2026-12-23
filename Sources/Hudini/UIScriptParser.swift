@@ -244,7 +244,7 @@ enum UIScriptParser {
                 }
                 let visual = UIScript.Visual(
                     name: try reader.requiredString("name"),
-                    image: try reader.requiredString("image"),
+                    image: reader.string("image"),
                     frame: try makeFrame(reader),
                     isInitiallyHidden: false
                 )

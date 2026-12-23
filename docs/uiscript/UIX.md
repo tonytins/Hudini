@@ -293,7 +293,13 @@ A control in a [grid](#grid) takes none of these: the grid places it.
 ## Visuals
 
 `<Visual>` is a decorative image. It takes `name` and `image`, which names an `<Image>`, plus the position and size
-attributes.
+attributes. Without `image`, it's a place for a picture the host supplies, such as a portrait. It then needs a `width`
+and `height`, and draws nothing until the host gives it one.
+
+A host may give any visual or button a picture of its own by name, in place of the document's image. It's scaled to
+fit, keeping its shape. A button's text doesn't draw while it has one.
+
+A reader from before pictures refuses a visual without `image`, saying the attribute is missing.
 
 ## Controls
 
@@ -883,6 +889,8 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
+- **2026-12-22:** `image` is optional on `<Visual>`, for a picture the host supplies. A reader from before refuses a
+  visual without one; `version` stays `1`.
 - **2026-12-22:** `overflow` on `<Text>`, `<FormattedText>`, and `<Button>`, which wraps or shortens text wider than
   its control. A reader from before ignores it and lists it, and the text runs past the edge; `version` stays `1`.
 - **2026-12-22:** `<Form>`, a set of controls submitted together by Enter, a button it names with `submit`, or a

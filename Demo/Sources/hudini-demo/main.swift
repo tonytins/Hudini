@@ -25,7 +25,7 @@
 // - menu: the opening menu.
 // - The Sims demo: live, stats, options, stand, standwindow, movelot, and accent, which shows the
 //   options panel after its Accent Color button is pressed.
-// - The city demo: city, citybudget, cityconfirm, and cityordinances. See CityDemo.swift.
+// - The city demo: city, citybudget, cityconfirm, cityordinances, and citypetition. See CityDemo.swift.
 // - PearOS: pearos, pearosmenu, pearoshelp, pearoswindow, and pearosdark. See PearOS.swift.
 // - Opal 3.1: opal, opalmenu, and opalstep. See Opal.swift.
 // --pointer holds the pointer in place, and a screenshot then waits long enough to show a tooltip.
@@ -415,7 +415,7 @@ while let argument = arguments.popFirst() {
     }
 }
 let simsScenes = ["live", "stats", "options", "stand", "standwindow", "movelot", "accent"]
-let cityScenes = ["city", "citybudget", "cityconfirm", "cityordinances"]
+let cityScenes = ["city", "citybudget", "cityconfirm", "cityordinances", "citypetition"]
 let pearScenes = ["pearos", "pearosmenu", "pearoshelp", "pearoswindow", "pearosdark"]
 let opalScenes = ["opal", "opalmenu", "opalstep"]
 if let sceneArgument {
