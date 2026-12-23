@@ -663,6 +663,8 @@ PearOS opens a window for Inbox's message.
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2026-12-22:** `WindowManager.open(_:over:handler:)` opens a sheet over another
+  window. `WindowSnapshot` gains `parentIndex`, and `minimizedWindows` leaves sheets out.
 - **2026-12-22, breaking:** `UIView.setImage(_:named:)` shows a picture the host
   supplies in a button or visual. `UIScript.Visual.image` is now optional, for a visual
   with no image of its own.

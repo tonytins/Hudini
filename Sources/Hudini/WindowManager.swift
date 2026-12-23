@@ -10,6 +10,8 @@ import Raylib
 ///   so overlapping windows never both react to one click.
 /// - Modal windows stay above every other window, the newest on top, and the top one takes all
 ///   input while any is open. `hasModal` tells the host to pause the game and leave the map alone.
+/// - A sheet is a window over another, its parent, which waits for it while every other window and
+///   the game go on. See ``WindowManager/open(_:over:handler:)``.
 /// - Minimized windows stay open, but aren't drawn and take no input. The host shows them however it
 ///   likes, such as a dock or a row of icons, from `minimizedWindows`.
 ///
@@ -54,8 +56,10 @@ public final class WindowManager {
         let start: Vector2
         let isModal: Bool
         let dimsBehind: Bool
+        // The window a sheet is over, whose entry is just before the sheet's, or `nil`.
+        var parent: WindowFrame?
         var isMinimized: Bool
-        let handler: Handler?
+        var handler: Handler?
     }
 
     // How far each new window sits from the last, so they don't open exactly on top of each other.
@@ -102,9 +106,10 @@ public final class WindowManager {
         entries.map(\.frame)
     }
 
-    /// The minimized windows, in the order they were opened.
+    /// The minimized windows, in the order they were opened. A sheet minimized with its parent isn't
+    /// listed, since restoring the parent brings it back.
     public var minimizedWindows: [WindowFrame] {
-        entries.filter(\.isMinimized).map(\.frame)
+        entries.filter { $0.isMinimized && $0.parent == nil }.map(\.frame)
     }
 
     /// The window in front, which takes the input, or `nil` when none is showing.
@@ -170,56 +175,196 @@ public final class WindowManager {
         unfocusIfBehind(oldFront)
     }
 
-    /// Closes a window, dropping its title edit and keyboard focus.
+    /// Opens a window as a sheet over another, its parent, such as an adviser's opinion over the
+    /// petition it's about.
+    ///
+    /// - The parent waits while its sheet is open: only its title bar works, to drag, minimize, or
+    ///   close it. Every other window still takes input, and so does the game, since ``hasModal``
+    ///   stays `false`. Over a modal parent, the sheet is modal with it, and `hasModal` stays `true`.
+    /// - It stays directly above its parent, centered over it, under its title bar, and inside
+    ///   ``workArea``. Dragging either one moves both, and pressing either brings both to the front.
+    /// - Minimizing the parent hides both, and restoring it brings both back. A sheet can't be
+    ///   minimized itself, so leave its minimize button off.
+    /// - Closing the parent closes the sheet first. The sheet's handler then hears
+    ///   ``WindowFrame/Event/closeRequested``, as when its close button is clicked, though it's
+    ///   already closed. ``update()`` doesn't return that event.
+    /// - A parent has one sheet at a time. Opening another closes the first, whose handler hears of
+    ///   it the same way.
+    ///
+    /// Opening the sheet its parent already has gives it the new handler. The parent comes to the
+    /// front, restored if it was minimized.
+    ///
+    /// - Parameters:
+    ///   - window: A frame made with `WindowFrame(view:)`.
+    ///   - parent: The open window it goes over.
+    ///   - handler: Receives the sheet's events during ``update()``.
+    /// - Returns: Whether it opened. It doesn't, and nothing changes, when `parent` isn't open or is
+    ///   a sheet itself, when `window` is already open anywhere else, or when it has no view.
+    @discardableResult
+    public func open(_ window: WindowFrame, over parent: WindowFrame, handler: Handler? = nil) -> Bool {
+        guard window.view != nil, let parentIndex = index(of: parent), entries[parentIndex].parent == nil else {
+            return false
+        }
+        if let index = index(of: window) {
+            guard entries[index].parent === parent else {
+                return false
+            }
+            entries[index].handler = handler
+            restore(parent)
+            return true
+        }
+        closeSheet(of: parent)
+        // The old sheet's handler may have closed the parent, or opened something over it.
+        guard let parentIndex = index(of: parent), sheet(of: parent) == nil, index(of: window) == nil else {
+            return false
+        }
+        window.workArea = workArea
+        window.showsMenuBar = showsMenusInWindows
+        window.isSheet = true
+        let oldFront = frontWindow
+        entries.insert(
+            Entry(
+                frame: window,
+                start: .zero,
+                isModal: entries[parentIndex].isModal,
+                dimsBehind: false,
+                parent: parent,
+                isMinimized: entries[parentIndex].isMinimized,
+                handler: handler
+            ),
+            at: parentIndex + 1
+        )
+        restore(parent)
+        unfocusIfBehind(oldFront)
+        return true
+    }
+
+    /// Returns the sheet open over `window`, or `nil`.
+    public func sheet(of window: WindowFrame) -> WindowFrame? {
+        entries.first { $0.parent === window }?.frame
+    }
+
+    /// Returns the window a sheet is over, or `nil` when `window` isn't an open sheet.
+    public func parent(of window: WindowFrame) -> WindowFrame? {
+        index(of: window).flatMap { entries[$0].parent }
+    }
+
+    /// Closes a window, dropping its title edit and keyboard focus. Its sheet, if any, closes first.
     ///
     /// - Returns: Whether it was open.
     @discardableResult
     public func close(_ window: WindowFrame) -> Bool {
-        guard let index = index(of: window) else {
+        guard index(of: window) != nil else {
             return false
         }
-        Self.unfocus(window)
-        entries.remove(at: index)
+        closeSheet(of: window)
+        // A sheet its handler opened in answer goes without a word, so this always ends.
+        if let late = sheet(of: window) {
+            remove(late)
+        }
+        remove(window)
         return true
     }
 
-    /// Minimizes a window, which stays open but isn't drawn and takes no input.
-    ///
-    /// - Returns: Whether it was open, showing, and not modal.
-    @discardableResult
-    public func minimize(_ window: WindowFrame) -> Bool {
-        guard let index = index(of: window), !entries[index].isMinimized, !entries[index].isModal else {
-            return false
+    // Closes a window's sheet and tells its handler, which finds the sheet already closed, so one
+    // that closes it, or its parent, in answer does no harm.
+    private func closeSheet(of window: WindowFrame) {
+        guard let sheet = sheet(of: window), let index = index(of: sheet) else {
+            return
         }
-        Self.unfocus(window)
-        entries[index].isMinimized = true
-        return true
+        let handler = entries[index].handler
+        remove(sheet)
+        handler?(.closeRequested)
     }
 
-    /// Shows a minimized window again, and brings it to the front.
-    public func restore(_ window: WindowFrame) {
+    private func remove(_ window: WindowFrame) {
         guard let index = index(of: window) else {
             return
         }
-        entries[index].isMinimized = false
+        Self.unfocus(window)
+        window.isSheet = false
+        entries.remove(at: index)
+    }
+
+    /// Minimizes a window, which stays open but isn't drawn and takes no input. Its sheet, if any,
+    /// goes with it.
+    ///
+    /// - Returns: Whether it was open, showing, and neither modal nor a sheet.
+    @discardableResult
+    public func minimize(_ window: WindowFrame) -> Bool {
+        guard let index = index(of: window), !entries[index].isMinimized, !entries[index].isModal,
+              entries[index].parent == nil else {
+            return false
+        }
+        setMinimized(true, window)
+        return true
+    }
+
+    /// Shows a minimized window again, and brings it to the front, with its sheet, if any.
+    public func restore(_ window: WindowFrame) {
+        let window = parent(of: window) ?? window
+        setMinimized(false, window)
         bringToFront(window)
     }
 
-    /// Brings an open window to the front of its group. A window that isn't modal stays below any
-    /// modal one.
+    private func setMinimized(_ isMinimized: Bool, _ window: WindowFrame) {
+        for index in group(of: window) {
+            if isMinimized {
+                Self.unfocus(entries[index].frame)
+            }
+            entries[index].isMinimized = isMinimized
+        }
+    }
+
+    /// Brings an open window to the front, with its sheet or its parent, if any. A window that isn't
+    /// modal stays below any modal one.
     public func bringToFront(_ window: WindowFrame) {
-        guard let index = index(of: window), frontWindow !== window else {
+        let group = group(of: window)
+        guard let last = group.last, frontWindow !== entries[last].frame else {
             return
         }
         let oldFront = frontWindow
-        let entry = entries.remove(at: index)
-        entries.insert(entry, at: entry.isModal ? entries.endIndex : entries.firstIndex { $0.isModal } ?? entries.endIndex)
+        let moved = Array(entries[group])
+        entries.removeSubrange(group)
+        let isModal = moved.contains { $0.isModal }
+        entries.insert(contentsOf: moved, at: isModal ? entries.endIndex : entries.firstIndex { $0.isModal } ?? entries.endIndex)
         unfocusIfBehind(oldFront)
+    }
+
+    // Where a window and its sheet are, or a sheet and its parent, which are always side by side.
+    private func group(of window: WindowFrame) -> Range<Int> {
+        guard let index = index(of: parent(of: window) ?? window) else {
+            return 0..<0
+        }
+        let next = index + 1
+        let hasSheet = next < entries.count && entries[next].parent === entries[index].frame
+        return index..<(hasSheet ? next + 1 : next)
     }
 
     /// Returns where a window is on the screen, or `nil` when it isn't open.
     public func bounds(of window: WindowFrame) -> Rectangle? {
-        index(of: window).map { window.place(at: entries[$0].start) }
+        index(of: window).map { bounds(of: entries[$0]) }
+    }
+
+    private func bounds(of entry: Entry) -> Rectangle {
+        let own = entry.frame.place(at: entry.start)
+        guard let parent = entry.parent, let over = bounds(of: parent) else {
+            return own
+        }
+        return Self.sheetBounds(size: Vector2(x: own.width, y: own.height), over: over, in: entry.frame.currentWorkArea)
+    }
+
+    /// Where a sheet goes: centered over its parent, no higher than under the parent's title bar, so
+    /// that stays in reach, and then inside the area, against its top left if it's too big.
+    static func sheetBounds(size: Vector2, over parent: Rectangle, in area: Rectangle) -> Rectangle {
+        let x = parent.x + ((parent.width - size.x) / 2)
+        let y = parent.y + max(Float(WindowFrame.titleHeight), (parent.height - size.y) / 2)
+        return Rectangle(
+            x: max(area.x, min(x, area.x + area.width - size.x)).rounded(.down),
+            y: max(area.y, min(y, area.y + area.height - size.y)).rounded(.down),
+            width: size.x,
+            height: size.y
+        )
     }
 
     /// Returns a snapshot of every open window, minimized ones included, from back to front, in
@@ -227,7 +372,7 @@ public final class WindowManager {
     public func snapshot() -> [WindowSnapshot] {
         let front = frontWindow
         return entries.map { entry in
-            let bounds = entry.frame.place(at: entry.start)
+            let bounds = bounds(of: entry)
             let window = entry.frame.snapshot(in: bounds)
             return WindowSnapshot(
                 title: window.title,
@@ -235,6 +380,7 @@ public final class WindowManager {
                 isFront: entry.frame === front,
                 isMinimized: entry.isMinimized,
                 isModal: entry.isModal,
+                parentIndex: entry.parent.flatMap { index(of: $0) },
                 controls: entry.isMinimized ? [] : window.controls
             )
         }
@@ -243,7 +389,7 @@ public final class WindowManager {
     /// Returns the frontmost showing window under `point`, or `nil`.
     public func window(at point: Vector2) -> WindowFrame? {
         entries.last { entry in
-            !entry.isMinimized && CheckCollisionPointRec(point, entry.frame.place(at: entry.start))
+            !entry.isMinimized && CheckCollisionPointRec(point, bounds(of: entry))
         }?.frame
     }
 
@@ -254,17 +400,62 @@ public final class WindowManager {
     }
 
     /// Handles this frame's input: brings a pressed window to the front, unless a modal window is
-    /// open, then updates the window in front. Each event goes to its window's handler, and all of
-    /// them are returned in order.
+    /// open, then updates the window in front. While that's a sheet, its parent's title bar still
+    /// drags, minimizes, and closes. Each event goes to its window's handler, and all of them are
+    /// returned in order.
     @discardableResult
     public func update() -> [Event] {
-        if IsMouseButtonPressed(MouseButton.left) {
-            focusWindow(at: GetMousePosition())
+        let pointer = GetMousePosition()
+        let isPressed = IsMouseButtonPressed(MouseButton.left)
+        if isPressed {
+            focusWindow(at: pointer)
         }
-        guard let front = frontWindow, let bounds = bounds(of: front) else {
+        guard let front = frontWindow else {
             return []
         }
-        return deliver(front.updateWindow(in: bounds), from: front)
+        var events: [Event] = []
+        if let parent = parent(of: front) {
+            if isPressed {
+                events += pressBar(over: parent, sheet: front, at: pointer)
+            }
+            dragParent(parent, to: pointer, isHeld: IsMouseButtonDown(MouseButton.left))
+        }
+        // The parent's handler may have closed or minimized them both.
+        guard frontWindow === front, let bounds = bounds(of: front) else {
+            return events
+        }
+        return events + deliver(front.updateWindow(in: bounds), from: front)
+    }
+
+    /// Applies a press at `point` to what works on a window while its sheet is open: either one's
+    /// title bar, which drags both, and the window's own close and minimize buttons. The rest of
+    /// its bar, such as its toolbar items, waits with its contents.
+    func pressBar(over parent: WindowFrame, sheet: WindowFrame, at point: Vector2) -> [Event] {
+        guard !sheet.hasOpenMenu, let parentBounds = bounds(of: parent), let sheetBounds = bounds(of: sheet) else {
+            return []
+        }
+        if CheckCollisionPointRec(point, sheetBounds) {
+            if sheet.isDragHandle(at: point, in: sheetBounds) {
+                parent.startDragging(from: point, within: parentBounds)
+            }
+            return []
+        }
+        if parent.isMinimizeButton(at: point, in: parentBounds) {
+            return deliver([.minimizeRequested], from: parent)
+        }
+        if parent.isCloseButton(at: point, in: parentBounds) {
+            return deliver([.closeRequested], from: parent)
+        }
+        _ = parent.beginDragging(at: point, within: parentBounds)
+        return []
+    }
+
+    /// Moves a window being dragged while its sheet is open. The sheet follows it.
+    func dragParent(_ parent: WindowFrame, to point: Vector2, isHeld: Bool) {
+        guard let bounds = bounds(of: parent) else {
+            return
+        }
+        parent.drag(to: point, isHeld: isHeld, windowSize: Vector2(x: bounds.width, y: bounds.height))
     }
 
     /// Passes an item picked from the front window's menus to that window, as its view's
@@ -306,7 +497,7 @@ public final class WindowManager {
             if entry.dimsBehind {
                 DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), entry.frame.theme.overlay)
             }
-            entry.frame.draw(in: entry.frame.place(at: entry.start))
+            entry.frame.draw(in: bounds(of: entry))
         }
     }
 

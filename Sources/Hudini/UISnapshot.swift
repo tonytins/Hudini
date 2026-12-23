@@ -139,6 +139,9 @@ public struct WindowSnapshot: Equatable, Sendable {
     public let isMinimized: Bool
     /// Whether it's modal, holding all input while it's open.
     public let isModal: Bool
+    /// The place in the list of windows of the window this one is a sheet over, or `nil` when it's not
+    /// a sheet. That window's controls take no input until the sheet closes.
+    public let parentIndex: Int?
     /// The frame's parts, then the view's controls, in its document's order. A minimized window
     /// has none, since nothing of it can be clicked.
     public let controls: [ControlSnapshot]
@@ -151,6 +154,7 @@ public struct WindowSnapshot: Equatable, Sendable {
     ///   - isFront: Whether it's the window in front.
     ///   - isMinimized: Whether it's minimized.
     ///   - isModal: Whether it's modal.
+    ///   - parentIndex: The place in the list of the window it's a sheet over.
     ///   - controls: The frame's parts and the view's controls.
     public init(
         title: String,
@@ -158,6 +162,7 @@ public struct WindowSnapshot: Equatable, Sendable {
         isFront: Bool = false,
         isMinimized: Bool = false,
         isModal: Bool = false,
+        parentIndex: Int? = nil,
         controls: [ControlSnapshot] = []
     ) {
         self.title = title
@@ -165,6 +170,7 @@ public struct WindowSnapshot: Equatable, Sendable {
         self.isFront = isFront
         self.isMinimized = isMinimized
         self.isModal = isModal
+        self.parentIndex = parentIndex
         self.controls = controls
     }
 }

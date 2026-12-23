@@ -16,7 +16,8 @@
 //     One window answers every yes-or-no question: whoever asks passes what to do with the answer,
 //     which is how play and an editor could share a window without mode checks.
 //   - PetitionWindow (city/petition.uix) shows portraits the demo makes, through UIView.setImage,
-//     with words of any length.
+//     with words of any length. An advisor's opinion (city/opinion.uix) opens as a sheet over it:
+//     the petition waits for it, while the city and the other windows go on.
 //   - DemandWindow, HelpWindow, and CityPanelWindow stay open beside the map and minimize to a row
 //     of icons the host draws above the status bar. The help window resizes by its grip. The city
 //     panel's title is the city's name, edited in place, and its toolbar items switch its tabs
@@ -339,6 +340,9 @@ final class PetitionWindow {
 
     let frame: WindowFrame
     private let view: UIView
+    // An advisor's view, a sheet over the petition: the petition waits, and the city doesn't.
+    private let opinion: UIView
+    private let opinionFrame: WindowFrame
     private let advisors: [Advisor]
     private let petitions: [Petition]
     private var shown = 0
@@ -346,6 +350,8 @@ final class PetitionWindow {
     init(theme: InterfaceTheme) {
         view = UIView(script: loadCityScript(named: "petition"), theme: theme)
         frame = WindowFrame(view: view, title: "Petitions")
+        opinion = UIView(script: loadCityScript(named: "opinion"), theme: theme)
+        opinionFrame = WindowFrame(view: opinion)
         frame.showsMinimizeButton = true
         let slate = Color(r: 58, g: 70, b: 92, a: 255)
         advisors = [
@@ -392,6 +398,7 @@ final class PetitionWindow {
     /// Unloads the portraits. The view shows none of them afterward.
     func unload() {
         view.setImage(nil, named: "petitioner")
+        opinion.setImage(nil, named: "advisor")
         for advisor in advisors {
             view.setImage(nil, named: advisor.button)
         }
@@ -403,31 +410,44 @@ final class PetitionWindow {
     func open(in windows: WindowManager, at start: Vector2? = nil) {
         windows.open(frame, at: start) { [unowned self, unowned windows] event in
             if case let .view(.pressed(control: name)) = event {
-                press(name)
+                press(name, in: windows)
             }
             handleCloseAndMinimize(event, of: frame, in: windows)
         }
     }
 
-    /// Shows what an advisor thinks of the petition.
-    func ask(_ button: String) {
+    /// Shows what an advisor thinks of the petition, over it.
+    func ask(_ button: String, in windows: WindowManager) {
         guard let index = advisors.firstIndex(where: { $0.button == button }) else {
             return
         }
         for advisor in advisors {
             view.setSelected(advisor.button == button, named: advisor.button)
         }
-        view.setText(petitions[shown].opinions[index], named: "opinion")
+        let advisor = advisors[index]
+        opinionFrame.title = advisor.name
+        opinion.setImage(advisor.portrait, named: "advisor")
+        opinion.setText(petitions[shown].opinions[index], named: "words")
+        windows.open(opinionFrame, over: frame) { [unowned self, unowned windows] event in
+            switch event {
+            case .view(.pressed(control: "ok")), .closeRequested:
+                windows.close(opinionFrame)
+                // This also runs when the petition closes and takes the opinion with it.
+                view.setSelected(false, named: button)
+            default:
+                break
+            }
+        }
     }
 
-    private func press(_ name: String) {
+    private func press(_ name: String, in windows: WindowManager) {
         switch name {
         case "agree", "turnDown":
             // Either answer brings the next petition in, around and around.
             shown = (shown + 1) % petitions.count
             showPetition()
         default:
-            ask(name)
+            ask(name, in: windows)
         }
     }
 
@@ -436,11 +456,7 @@ final class PetitionWindow {
         view.setText(petition.petitioner, named: "name")
         view.setText(petition.plea, named: "plea")
         view.setText(petition.effects, named: "effects")
-        view.setText("", named: "opinion")
         view.setImage(petition.portrait, named: "petitioner")
-        for advisor in advisors {
-            view.setSelected(false, named: advisor.button)
-        }
     }
 }
 
@@ -795,7 +811,7 @@ final class CityDemo {
         case "citypetition":
             windows.minimize(help.frame)
             petitions.open(in: windows, at: Vector2(x: 300, y: 250))
-            petitions.ask("planner")
+            petitions.ask("planner", in: windows)
         default:
             windows.minimize(help.frame)
         }

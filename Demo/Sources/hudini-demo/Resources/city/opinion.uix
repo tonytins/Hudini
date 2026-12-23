@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What one advisor thinks of a petition, opened as a sheet over it. The host gives it the
+     advisor's portrait and words, and puts their name on the title bar. -->
+<UIScript version="1">
+  <Window width="300" height="132"/>
+
+  <Visual name="advisor" x="12" y="12" width="64" height="80"/>
+  <Text name="words" x="88" y="12" width="200" height="80" overflow="wrap"/>
+  <Button name="ok" x="208" y="98" width="80" height="24" text="OK"/>
+</UIScript>

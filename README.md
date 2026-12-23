@@ -321,6 +321,10 @@ windows.drawTooltip()
 ```
 
 Modal windows stay above the rest, the newest on top, and can dim what's behind them.
+To ask something about one window and let the game go on, open a sheet over it with
+`open(_:over:)`. Its parent waits, apart from its title bar, and the two move, minimize,
+and come to the front together.
+
 Close and minimize are requests: the manager closes or minimizes a window only when
 the host calls `close(_:)` or `minimize(_:)`. Minimized windows stay open, and
 `minimizedWindows` lets the host show them however suits the game, such as a dock or
@@ -355,7 +359,8 @@ root, run it with `swift run --package-path Demo hudini-demo`, or skip the menu 
   file, waits at the top of the screen.
 - **CityLimits style:** a city map under a tool palette, an overview, and a status
   bar, with windows run by a `WindowManager`. The budget is a modal window that pauses
-  the city, a confirm window stacks over it, and the city, demand, and help windows
+  the city, a confirm window stacks over it, an advisor's opinion opens as a sheet over
+  a petition while the city goes on, and the city, demand, and help windows
   stay open and minimize to icons. The city window's City, Ordinances, and Neighbours
   tabs switch from its toolbar by themselves. Each window is a small class with its
   own handler.

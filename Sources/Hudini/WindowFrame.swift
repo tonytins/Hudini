@@ -216,6 +216,10 @@ public final class WindowFrame {
     /// own content. A frame around a view shows the items its view has selected.
     public var selectedToolbarIndex: Int?
 
+    /// Whether a ``WindowManager`` has the window open as a sheet, which it places and drags with the
+    /// sheet's parent rather than on its own.
+    var isSheet = false
+
     /// Whether the user is dragging the window.
     public var isDragging: Bool {
         placement.isDragging
@@ -475,6 +479,12 @@ public final class WindowFrame {
     ///   - bounds: Where the window is drawn.
     /// - Returns: Whether a drag started.
     public func beginDragging(at point: Vector2, within bounds: Rectangle) -> Bool {
+        isDragHandle(at: point, in: bounds) && placement.beginDragging(at: point, within: bounds)
+    }
+
+    /// Whether a press at `point` drags the window, rather than pressing something on the bar or
+    /// landing under it.
+    func isDragHandle(at point: Vector2, in bounds: Rectangle) -> Bool {
         let toolbarIndex = toolAt(point, bounds)
         if isCloseButton(at: point, in: bounds)
             || isMinimizeButton(at: point, in: bounds)
@@ -482,7 +492,17 @@ public final class WindowFrame {
             || (isTitleEditable && CheckCollisionPointRec(point, titleBounds(bounds))) {
             return false
         }
-        return placement.beginDragging(at: point, within: bounds)
+        return CheckCollisionPointRec(point, Self.barBounds(bounds))
+    }
+
+    /// The title bar of a window drawn at `bounds`.
+    static func barBounds(_ bounds: Rectangle) -> Rectangle {
+        Rectangle(x: bounds.x, y: bounds.y, width: bounds.width, height: min(Float(titleHeight), bounds.height))
+    }
+
+    /// Starts a drag from a point that may be off the window's own bar, as from its sheet's.
+    func startDragging(from point: Vector2, within bounds: Rectangle) {
+        placement.startDragging(from: point, within: bounds)
     }
 
     /// Moves the window with the pointer while the button is held, and lets it go when it isn't.
@@ -598,7 +618,9 @@ public final class WindowFrame {
                 return picked
             }
         }
-        _ = followPointer(in: bounds)
+        if !isSheet {
+            _ = followPointer(in: bounds)
+        }
         var events: [Event] = []
         let pointer = GetMousePosition()
         var gripHasPointer = false

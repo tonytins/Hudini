@@ -39,10 +39,15 @@ final class WindowPlacement {
         guard CheckCollisionPointRec(point, titleBounds) else {
             return false
         }
+        startDragging(from: point, within: bounds)
+        return true
+    }
+
+    /// Starts a drag from `point`, wherever it is.
+    func startDragging(from point: Vector2, within bounds: Rectangle) {
         position = Vector2(x: bounds.x, y: bounds.y)
         grab = point - Vector2(x: bounds.x, y: bounds.y)
         isDragging = true
-        return true
     }
 
     /// Moves the window while the pointer button is held.

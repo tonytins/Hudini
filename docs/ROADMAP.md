@@ -323,7 +323,8 @@ are.
   confirm window and status bar use it, and checked it on Linux.
 - [x] Show pictures the game supplies in buttons and visuals. The CityLimits demo's
   petition window shows portraits, checked on Linux.
-- [ ] Open a window over another, which waits for it while the game goes on.
+- [x] Open a window over another, which waits for it while the game goes on. The petition
+  window opens opinions this way, and checked dragging, minimizing, and closing on Linux.
 - [ ] Lay controls out in rows and columns with `<HStack>` and `<VStack>`, sized by
   their words.
 - [ ] Say where a list's rows are in a snapshot.
