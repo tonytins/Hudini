@@ -338,7 +338,7 @@ final class BudgetWindow {
             city.parkFunding = value.rounded()
         case .view(.pressed(control: "reset")):
             // A second modal window stacks on this one, and dims what's behind it.
-            confirm.ask("Reset the Budget", "Put taxes back to 7%, and fund\nroads and parks in full?", in: windows) { [unowned self] isYes in
+            confirm.ask("Reset the Budget", "Put taxes back to 7%, and fund roads and parks in full?", in: windows) { [unowned self] isYes in
                 if isYes {
                     city.resetBudget()
                     showBudget()
@@ -648,7 +648,7 @@ final class CityDemo {
             budget.open(in: windows)
         case "cityconfirm":
             budget.open(in: windows)
-            confirm.ask("Reset the Budget", "Put taxes back to 7%, and fund\nroads and parks in full?", in: windows) { _ in }
+            confirm.ask("Reset the Budget", "Put taxes back to 7%, and fund roads and parks in full?", in: windows) { _ in }
         case "cityordinances":
             windows.minimize(help.frame)
             cityPanel.showOrdinances(passing: ["curfew", "clinics"])
@@ -753,7 +753,7 @@ final class CityDemo {
         }
 
         if IsKeyPressed(.escape), !windows.hasModal, !wasTyping {
-            confirm.ask("Leave the City", "Go back to the demo menu?\nThe city isn't saved.", in: windows) { [unowned self] isYes in
+            confirm.ask("Leave the City", "Go back to the demo menu? The city isn't saved.", in: windows) { [unowned self] isYes in
                 isLeaving = isYes
             }
         }

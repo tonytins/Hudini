@@ -443,18 +443,18 @@ public struct InterfaceTheme: Sendable {
         TextWrapper.lines(for: text, maximumWidth: maximumWidth) { textWidth(of: $0, size: size) }
     }
 
-    /// `text`, cut and ended with an ellipsis when it's wider than `room` pixels.
+    /// Returns `text`, cut and ended with `...` when it's wider than `room` pixels, as a control
+    /// with `overflow="shorten"` shows it. It's the dots alone when nothing else fits.
+    ///
+    /// It measures the text, so keep the result rather than working it out every frame.
+    ///
+    /// - Parameters:
+    ///   - text: One line of text.
+    ///   - size: The text size, in pixels.
+    ///   - room: The widest the result may be, in pixels.
     @MainActor
-    func fitted(_ text: String, size: Int, in room: Float) -> String {
-        let ellipsis = "..."
-        guard Float(textWidth(of: text, size: size)) > room else {
-            return text
-        }
-        var length = text.count
-        while length > 0 && Float(textWidth(of: String(text.prefix(length)) + ellipsis, size: size)) > room {
-            length -= 1
-        }
-        return String(text.prefix(length)) + ellipsis
+    public func fitted(_ text: String, size: Int, in room: Float) -> String {
+        TextWrapper.shortened(text, maximumWidth: Int(clamping: room)) { textWidth(of: $0, size: size) }
     }
 
     /// Draws a tick as two lines, since a game's font may hold only ASCII.

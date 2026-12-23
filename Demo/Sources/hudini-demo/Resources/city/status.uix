@@ -13,7 +13,7 @@
   <Button name="normal" x="38" y="4" width="28" height="20" style="speed" text="&gt;"/>
   <Button name="fast" x="68" y="4" width="34" height="20" style="speed" text="&gt;&gt;"/>
   <Text name="date" x="112" y="7" width="80" height="14" style="status"/>
-  <Text name="cityName" x="196" y="7" width="200" height="14" style="status"/>
+  <Text name="cityName" x="196" y="7" width="200" height="14" style="status" overflow="shorten"/>
   <Button name="funds" x="400" y="4" width="120" height="20" style="funds"/>
   <Text name="population" x="530" y="7" width="160" height="14" style="status"/>
   <Text name="state" x="0" y="7" width="120" height="14" style="status" edgeOffsetRight="8"/>

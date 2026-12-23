@@ -79,6 +79,10 @@ view.drawTooltip(at: origin) // After every view, so nothing covers it.
   grid, tab, or pane hidden by name, disable buttons, checkboxes, and toolbar
   items with `setDisabled(_:named:)`, and mark toggles or choices with
   `setSelected(_:named:)`.
+- Set text of any length with `setText(_:named:)`, and let the control's `overflow`
+  wrap or shorten it. `text(named:)` still returns the whole text. The view measures
+  again only when the text, the control's width, or the theme changes. For text you
+  draw yourself, the theme's `wrappedLines` and `fitted` do the same.
 - Draw a button yourself, such as a swatch of a color the game picks, with
   `drawButton`. Return `true` for the buttons it drew and `false` for the rest,
   which the view draws as usual. It gets the state the button's image would
@@ -656,6 +660,9 @@ PearOS opens a window for Inbox's message.
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2026-12-22:** `overflow`, which wraps or shortens a control's text, and
+  `InterfaceTheme.fitted(_:size:in:)` for text a host draws itself. `UIScriptError`
+  gains `invalidOverflow(owner:value:)`.
 - **2026-12-22, breaking:** `<Form>`, read into `UIScript.forms`, and
   `Event.submittedForm(form:texts:)`, which a `switch` over every `UIView.Event`
   needs a case for. Controls in no form report as they did.

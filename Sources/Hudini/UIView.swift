@@ -20,6 +20,7 @@ public final class UIView {
     private static let defaultTextAreaMaximumLength = 65_536
     private static let textInset = 6
     private static let textLineGap = 4
+    private static let buttonLabelInset = 4
     private static let missingImageSize: Float = 24
     private static let sliderThumbLength: Float = 10
     private static let checkboxGap: Float = 8
@@ -34,6 +35,7 @@ public final class UIView {
     /// styles still win over it.
     public var theme: InterfaceTheme {
         didSet {
+            shownTexts = [:]
             resolvedStyles = Self.resolve(script.styles, in: theme)
             for control in script.controls {
                 let style = resolvedStyle(for: control)
@@ -63,6 +65,16 @@ public final class UIView {
         control.style.flatMap { resolvedStyles[$0] }
     }
     private var labels: [String: String]
+
+    // What a control with an `overflow` shows, kept until its text, room, or size changes. The
+    // theme's fonts aren't compared, so setting the theme empties it.
+    private struct ShownText {
+        let label: String
+        let room: Int
+        let fontSize: Int
+        let lines: [String]
+    }
+    private var shownTexts: [String: ShownText] = [:]
     private let lists: [String: TextList]
     // The document's containers by name, and each control or visual they hold, with its
     // container and its place in it.
@@ -1338,11 +1350,38 @@ public final class UIView {
         let left = Int(clamping: bounds.x) + inset
         let room = Int(clamping: bounds.width) - (inset * 2)
         var y = Int(clamping: bounds.y) + inset
-        for line in label.split(separator: "\n", omittingEmptySubsequences: false).map(String.init) {
+        let lines = shownLines(of: control, label: label, in: room, fontSize: fontSize) { theme.textWidth(of: $0, size: fontSize) }
+        for line in lines {
             let x = left + control.alignment.offset(ofWidth: theme.textWidth(of: line, size: fontSize), in: room)
             theme.drawText(line, x: x, y: y, size: fontSize, color: style?.textColor ?? theme.text)
             y += fontSize + Self.textLineGap
         }
+    }
+
+    /// The lines a control draws of its text: wrapped or shortened to `room` as its `overflow`
+    /// says, or as they are without one. It only measures again when something changed.
+    func shownLines(
+        of control: UIScript.Control,
+        label: String,
+        in room: Int,
+        fontSize: Int,
+        measuredBy width: (String) -> Int
+    ) -> [String] {
+        func split() -> [String] {
+            label.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        }
+        guard let overflow = control.overflow else {
+            return split()
+        }
+        if let shown = shownTexts[control.name], shown.label == label, shown.room == room, shown.fontSize == fontSize {
+            return shown.lines
+        }
+        let lines = switch overflow {
+        case .wrap: TextWrapper.linesKeepingBreaks(for: label, maximumWidth: room, measuredBy: width)
+        case .shorten: split().map { TextWrapper.shortened($0, maximumWidth: room, measuredBy: width) }
+        }
+        shownTexts[control.name] = ShownText(label: label, room: room, fontSize: fontSize, lines: lines)
+        return lines
     }
 
     private func buttonState(of control: UIScript.Control, in bounds: Rectangle) -> UIScript.ButtonState {
@@ -1442,11 +1481,16 @@ public final class UIView {
             theme.fillRectangle(bounds, style?.backgroundColor ?? theme.panel)
             theme.outlineRectangle(bounds, style?.borderColor ?? theme.border)
         }
-        guard let label = labels[control.name] else {
+        guard var label = labels[control.name] else {
             return
         }
         let theme = self.theme(for: control.name)
         let fontSize = style?.fontSize ?? theme.textSizes.body
+        if control.overflow != nil {
+            let room = Int(clamping: bounds.width) - (Self.buttonLabelInset * 2)
+            label = shownLines(of: control, label: label, in: room, fontSize: fontSize) { theme.textWidth(of: $0, size: fontSize) }
+                .joined(separator: "\n")
+        }
         theme.drawText(
             label,
             x: Int(clamping: bounds.x + ((bounds.width - Float(theme.textWidth(of: label, size: fontSize))) / 2)),

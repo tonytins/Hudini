@@ -788,6 +788,7 @@ enum UIScriptParser {
             isSecure: try reader.boolean("secure") ?? false,
             isSelectable: try reader.boolean("selectable") ?? false,
             alignment: try reader.alignment("alignment") ?? .left,
+            overflow: try reader.overflow("overflow"),
             valueRange: try makeValueRange(owner: name, reader),
             step: try reader.number("step"),
             follows: try reader.boolean("follows") ?? false,
@@ -1074,6 +1075,16 @@ private final class AttributeReader {
             throw invalid(attribute, value)
         }
         return alignment
+    }
+
+    func overflow(_ attribute: String) throws -> UIScript.TextOverflow? {
+        guard let value = string(attribute) else {
+            return nil
+        }
+        guard let overflow = UIScript.TextOverflow(rawValue: value) else {
+            throw invalid(attribute, value)
+        }
+        return overflow
     }
 
     func text(literal: String, reference: String) throws -> UIScript.Text? {

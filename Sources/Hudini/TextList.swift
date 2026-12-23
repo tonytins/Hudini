@@ -385,12 +385,9 @@ public final class TextList {
         lines = []
         lineItems = []
         for (index, item) in items.enumerated() {
-            let itemLines = item
-                .split(separator: "\n", omittingEmptySubsequences: false)
-                .flatMap { paragraph -> [String] in
-                    let wrapped = theme.wrappedLines(for: String(paragraph), size: fontSize, maximumWidth: width)
-                    return wrapped.isEmpty ? [""] : wrapped
-                }
+            let itemLines = TextWrapper.linesKeepingBreaks(for: item, maximumWidth: width) {
+                theme.textWidth(of: $0, size: fontSize)
+            }
             lines += itemLines
             lineItems += repeatElement(index, count: itemLines.count)
         }

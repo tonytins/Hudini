@@ -224,7 +224,7 @@ fits. Clicks still land on the whole rectangle, including just outside a corner.
 
 To draw your game's own shapes and text the way the controls do, such as a dock or
 a menu bar, use the theme's `fillRectangle`, `outlineRectangle`, `fillTitleBar`,
-`drawText`, `textWidth`, and `wrappedLines`.
+`drawText`, `textWidth`, `wrappedLines`, and `fitted`.
 
 ### Changing the theme
 

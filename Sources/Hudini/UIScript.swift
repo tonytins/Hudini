@@ -343,6 +343,9 @@ public struct UIScript: Sendable {
                 )
             }
             try validateImages(of: control)
+            if let overflow = control.overflow, !control.type.allows(overflow) {
+                throw UIScriptError.invalidOverflow(owner: control.name, value: overflow.rawValue)
+            }
             if case let .string(stringName)? = control.text,
                resources.strings[stringName] == nil {
                 throw UIScriptError.unknownReference(
@@ -598,6 +601,15 @@ public struct UIScript: Sendable {
 
         /// Against the right edge.
         case right
+    }
+
+    /// What a control does with text wider than it is.
+    public enum TextOverflow: String, Sendable {
+        /// Wraps it between words, keeping its own line breaks.
+        case wrap
+
+        /// Cuts each line short and ends it with `...`.
+        case shorten
     }
 
     /// Window-level size settings.
@@ -1128,6 +1140,16 @@ public struct UIScript: Sendable {
         /// Items of one size, pictures, colors, or plain tiles, in rows that wrap and scroll, one
         /// of them chosen. Its `grid` holds the rest.
         case grid
+
+        /// Whether a control of this type can do this with text wider than it is. A button has
+        /// one line, so it only shortens.
+        func allows(_ overflow: TextOverflow) -> Bool {
+            switch self {
+            case .text, .formattedText: true
+            case .button: overflow == .shorten
+            case .checkbox, .textField, .textArea, .list, .slider, .progressBar, .region, .grid: false
+            }
+        }
     }
 
     /// A button in a desktop's menu bar, which a document describes with a `<StatusItem>` root in
@@ -1352,6 +1374,10 @@ public struct UIScript: Sendable {
         /// How text sits within a text or formatted text control.
         public let alignment: TextAlignment
 
+        /// What a text, formatted text, or button does with text wider than it is, or `nil` to let
+        /// it run past the edge.
+        public let overflow: TextOverflow?
+
         /// The values a slider or progress bar covers, or `nil` for the default of 0 to 1.
         public let valueRange: ClosedRange<Float>?
 
@@ -1497,6 +1523,10 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
 
     /// An image is attached to a control other than a button or checkbox.
     case invalidImage(owner: String)
+
+    /// A control has an `overflow` it can't follow: any on a control other than a text, formatted
+    /// text, or button, or `wrap` on a button.
+    case invalidOverflow(owner: String, value: String)
 
     /// A `checkedImage` is attached to a control other than a checkbox.
     case invalidCheckedImage(owner: String)
@@ -1668,6 +1698,8 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
             "UIScript image for '\(owner)' requires a button or checkbox control."
         case let .invalidCheckedImage(owner):
             "UIScript checked image for '\(owner)' requires a checkbox control."
+        case let .invalidOverflow(owner, value):
+            "UIScript control '\(owner)' can't have overflow '\(value)'. Text and FormattedText wrap or shorten, and a Button only shortens."
         case let .unpairedCheckboxImage(owner):
             "UIScript checkbox '\(owner)' needs both image and checkedImage, or neither."
         case let .missingSize(owner):

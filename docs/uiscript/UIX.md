@@ -308,9 +308,9 @@ Every control takes `name` and the position and size attributes. All of these ar
 
 | Element | What it is | Extra attributes |
 | --- | --- | --- |
-| `<Text>` | Text at its position | `text` or `string`, `alignment` |
-| `<FormattedText>` | Text on a background, with an inset | `text` or `string`, `alignment` |
-| `<Button>` | A clickable button | `text` or `string`, `image` |
+| `<Text>` | Text at its position | `text` or `string`, `alignment`, `overflow` |
+| `<FormattedText>` | Text on a background, with an inset | `text` or `string`, `alignment`, `overflow` |
+| `<Button>` | A clickable button | `text` or `string`, `image`, `overflow` |
 | `<Checkbox>` | A box to check and uncheck, with a label | `text` or `string`, `image` with `checkedImage`. See [Checkboxes](#checkboxes). |
 | `<TextField>` | A one-line text entry | `text` or `string`, `placeholder` or `placeholderString`, `maximumLength`, `readOnly`, `secure`, `alignment` |
 | `<TextArea>` | A multi-line text entry | `text` or `string`, `placeholder` or `placeholderString`, `maximumLength`, `readOnly`, `follows`, `alignment` |
@@ -327,6 +327,11 @@ Every control takes `name` and the position and size attributes. All of these ar
 - **`alignment`:** `left`, `center`, or `right`, which defaults to `left`. A text area aligns each of its lines, and a
   text field its text while all of it fits; a field's text that doesn't fit fills it from the left and scrolls, as
   before. Either places its caret, selection, and placeholder with the text.
+- **`overflow`:** what happens to text wider than its control. `wrap` breaks it between words, and inside a word only
+  when the word is wider than a whole line, and keeps the text's own line breaks. Lines past the control's bottom still
+  draw. `shorten` cuts each line and ends it with `...`. A `<Text>` and a `<FormattedText>` take either, and a
+  `<Button>` only `shorten`; anything else refuses the document. Without it, text runs past the edge. The host still
+  reads the whole text. A reader that ignores it shows the same words, running past the edge.
 - **`maximumLength`:** the most characters a text field or text area accepts, which defaults to 256 for a field and
   65,536 for an area.
 - **`readOnly`:** `true` or `false`, which defaults to `false`. A read-only text field or text area never takes focus
@@ -878,6 +883,8 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
+- **2026-12-22:** `overflow` on `<Text>`, `<FormattedText>`, and `<Button>`, which wraps or shortens text wider than
+  its control. A reader from before ignores it and lists it, and the text runs past the edge; `version` stays `1`.
 - **2026-12-22:** `<Form>`, a set of controls submitted together by Enter, a button it names with `submit`, or a
   double-click in a list, with `clears` to empty its text afterward. A reader from before refuses it as an unknown
   element; `version` stays `1`.

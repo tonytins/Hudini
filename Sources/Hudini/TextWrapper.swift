@@ -58,6 +58,31 @@ public enum TextWrapper {
         return lines
     }
 
+    /// Wraps each line of `text` as ``lines(for:maximumWidth:measuredBy:)`` does, keeping its line
+    /// breaks and its empty lines.
+    static func linesKeepingBreaks(for text: String, maximumWidth: Int, measuredBy width: (String) -> Int) -> [String] {
+        text.split(separator: "\n", omittingEmptySubsequences: false).flatMap { paragraph -> [String] in
+            let wrapped = lines(for: String(paragraph), maximumWidth: maximumWidth, measuredBy: width)
+            return wrapped.isEmpty ? [""] : wrapped
+        }
+    }
+
+    /// `text`, cut and ended with three dots when it's wider than `maximumWidth`. It's the dots alone
+    /// when nothing else fits. They're periods, since a game's font may hold only ASCII.
+    static func shortened(_ text: String, maximumWidth: Int, measuredBy width: (String) -> Int) -> String {
+        guard width(text) > maximumWidth else {
+            return text
+        }
+        let characters = Array(text)[...]
+        func widthWithDots(_ kept: String) -> Int {
+            width(kept + "...")
+        }
+        let fitting = fittingPrefixLength(of: characters, maximumWidth: maximumWidth, widthWithDots)
+        let kept = String(characters.prefix(fitting))
+        // The length is at least one character, whether or not that fits.
+        return fitting == 1 && widthWithDots(kept) > maximumWidth ? "..." : kept + "..."
+    }
+
     // The most characters from the start of `text` that fit, and at least one. It measures pieces not
     // much longer than a line, so a long word, such as a pasted key, doesn't stall the game.
     private static func fittingPrefixLength(

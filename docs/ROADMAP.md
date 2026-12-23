@@ -313,12 +313,24 @@ Hudini's controls couldn't do yet.
   a list. PearOS's Notes, the chat window, and Move Lot use it, and checked it with
   clicks and keys on Linux.
 
+## Serval — Windows that fit their words
+
+CityLimits is splitting its Meet window into advisors, petitions, and opinions, whose
+words come from the game, its mods, and its players. No document knows how long they
+are.
+
+- [x] Wrap or shorten text wider than its control with `overflow`. The CityLimits demo's
+  confirm window and status bar use it, and checked it on Linux.
+- [ ] Show pictures the game supplies in buttons and visuals.
+- [ ] Open a window over another, which waits for it while the game goes on.
+- [ ] Lay controls out in rows and columns with `<HStack>` and `<VStack>`, sized by
+  their words.
+- [ ] Say where a list's rows are in a snapshot.
+- [ ] Show them all in the CityLimits demo as a petition.
+
 ## Later
 
 Pinned, not scheduled. What a game asks for goes first.
 
-- **Stacks.** `HStack` and `VStack` containers that lay out controls in a row or a
-  column, which the UIScript spec doesn't have yet. Each would conform to
-  `Container`, as grids do.
 - **Submenus.** The [spec](uiscript/UIX.md#menus) has them, a `<Menu>` inside another, and
   Hudini refuses them until `MenuBar` shows them.
