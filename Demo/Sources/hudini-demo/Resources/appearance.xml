@@ -9,8 +9,16 @@
 
      It draws their text in Comic Neue, standing in for the Comic Sans The Sims Online used. Comic
      Neue is under the SIL Open Font License, in fonts/OFL.txt. The monospace font is left to the
-     theme, so the demo's monospace font option still shows. -->
+     theme, so the demo's monospace font option still shows.
+
+     Its colors are the city demo's, from city/appearance.xml, without the accent, which the options
+     panel's Accent Color button changes. -->
 <Appearance version="1">
+  <Theme panel="#B7C5D8" border="#64799A" inputBackground="#EDF2F6"
+         text="#1B2C50" secondaryText="#34486B" titleBar="#CBD6E4" titleBarBottom="#ABBBD0"
+         selectedItem="#B5D3E6" overlay="#0A142880" error="#96101A"
+         buttonSize="14" inputSize="14" cornerRadius="6"/>
+
   <Image name="scrollUp" path="scroll/up.png" stateCount="4"/>
   <Image name="scrollDown" path="scroll/down.png" stateCount="4"/>
   <Image name="scrollSlider" path="scroll/slider.png"/>

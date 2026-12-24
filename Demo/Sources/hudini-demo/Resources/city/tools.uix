@@ -6,9 +6,7 @@
 <UIScript version="1">
   <Window width="104" height="170"/>
 
-  <Style name="heading" textColor="accent"/>
-  <Style name="note" textColor="secondaryText" fontSize="caption"/>
-  <Style name="tool" textColor="text" selectedTextColor="accent" fontSize="caption"/>
+  <Style name="tool" textColor="text" selectedTextColor="accent" highlightedTextColor="accent" backgroundColor="inputBackground" borderColor="border" fontSize="caption"/>
 
   <Text name="heading" x="8" y="6" width="88" height="16" style="heading" text="Tools"/>
   <Grid name="tools" x="8" y="26" width="88" height="98" cellWidth="42" cellHeight="30" spacing="4">
@@ -19,5 +17,5 @@
     <Button name="park" style="tool" text="Park"/>
     <Button name="bulldoze" style="tool" text="Doze"/>
   </Grid>
-  <Text name="toolName" x="8" y="136" width="88" height="28" style="note"/>
+  <Text name="toolName" x="8" y="136" width="88" height="28" style="small"/>
 </UIScript>

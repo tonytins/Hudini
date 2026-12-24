@@ -5,8 +5,8 @@
   <Window width="208" height="208"/>
 
   <Region name="minimap" x="8" y="8" width="192" height="135"/>
-  <Button name="openCity" x="8" y="152" width="60" height="22" text="City"/>
-  <Button name="openDemand" x="72" y="152" width="64" height="22" text="Demand"/>
-  <Button name="openHelp" x="140" y="152" width="60" height="22" text="Help"/>
-  <Button name="openPetitions" x="8" y="178" width="192" height="22" text="Petitions"/>
+  <Button name="openCity" x="8" y="152" width="60" height="22" style="button" text="City"/>
+  <Button name="openDemand" x="72" y="152" width="64" height="22" style="button" text="Demand"/>
+  <Button name="openHelp" x="140" y="152" width="60" height="22" style="button" text="Help"/>
+  <Button name="openPetitions" x="8" y="178" width="192" height="22" style="button" text="Petitions"/>
 </UIScript>

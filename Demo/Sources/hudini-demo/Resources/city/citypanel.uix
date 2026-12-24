@@ -11,19 +11,15 @@
   <ToolbarItem name="ordinancesTab" title="Ordinances" tab="ordinances"/>
   <ToolbarItem name="neighboursTab" title="Neighbours" tab="neighbours"/>
 
-  <Style name="label" textColor="accent"/>
-  <Style name="figure" textColor="text"/>
-  <Style name="quiet" textColor="secondaryText"/>
-
   <Tab name="city">
-    <Text name="foundedLabel" x="12" y="14" width="120" height="14" style="label" text="Founded"/>
-    <Text name="founded" x="140" y="14" width="268" height="14" style="figure"/>
-    <Text name="populationLabel" x="12" y="38" width="120" height="14" style="label" text="Population"/>
-    <Text name="population" x="140" y="38" width="268" height="14" style="figure"/>
-    <Text name="zonesLabel" x="12" y="62" width="120" height="14" style="label" text="Zoned tiles"/>
-    <Text name="zones" x="140" y="62" width="268" height="14" style="figure"/>
-    <Text name="roadsLabel" x="12" y="86" width="120" height="14" style="label" text="Road tiles"/>
-    <Text name="roads" x="140" y="86" width="268" height="14" style="figure"/>
+    <Text name="foundedLabel" x="12" y="14" width="120" height="14" style="dim" text="Founded"/>
+    <Text name="founded" x="140" y="14" width="268" height="14" style="value"/>
+    <Text name="populationLabel" x="12" y="38" width="120" height="14" style="dim" text="Population"/>
+    <Text name="population" x="140" y="38" width="268" height="14" style="value"/>
+    <Text name="zonesLabel" x="12" y="62" width="120" height="14" style="dim" text="Zoned tiles"/>
+    <Text name="zones" x="140" y="62" width="268" height="14" style="value"/>
+    <Text name="roadsLabel" x="12" y="86" width="120" height="14" style="dim" text="Road tiles"/>
+    <Text name="roads" x="140" y="86" width="268" height="14" style="value"/>
   </Tab>
 
   <Tab name="ordinances">
@@ -31,18 +27,18 @@
     <Checkbox name="rationing" x="218" y="12" width="190" height="26" text="Water rationing"/>
     <Checkbox name="clinics" x="12" y="46" width="190" height="26" text="Free clinics"/>
     <Checkbox name="carpools" x="218" y="46" width="190" height="26" text="Carpool lanes"/>
-    <Text name="ordinanceCost" x="12" y="88" width="396" height="14" style="figure"/>
-    <Text name="ordinanceNote" x="12" y="150" width="396" height="14" style="quiet" text="Click an ordinance to pass or repeal it."/>
+    <Text name="ordinanceCost" x="12" y="88" width="396" height="14" style="value"/>
+    <Text name="ordinanceNote" x="12" y="150" width="396" height="14" style="dim" text="Click an ordinance to pass or repeal it."/>
   </Tab>
 
   <Tab name="neighbours">
-    <Text name="northLabel" x="12" y="14" width="120" height="14" style="label" text="North"/>
-    <Text name="north" x="140" y="14" width="268" height="14" style="figure" text="Millbrook, 2,300"/>
-    <Text name="eastLabel" x="12" y="38" width="120" height="14" style="label" text="East"/>
-    <Text name="east" x="140" y="38" width="268" height="14" style="figure" text="Port Ash, 11,800"/>
-    <Text name="southLabel" x="12" y="62" width="120" height="14" style="label" text="South"/>
-    <Text name="south" x="140" y="62" width="268" height="14" style="figure" text="Cedar Falls, 640"/>
-    <Text name="westLabel" x="12" y="86" width="120" height="14" style="label" text="West"/>
-    <Text name="west" x="140" y="86" width="268" height="14" style="quiet" text="No neighbour yet"/>
+    <Text name="northLabel" x="12" y="14" width="120" height="14" style="dim" text="North"/>
+    <Text name="north" x="140" y="14" width="268" height="14" style="value" text="Millbrook, 2,300"/>
+    <Text name="eastLabel" x="12" y="38" width="120" height="14" style="dim" text="East"/>
+    <Text name="east" x="140" y="38" width="268" height="14" style="value" text="Port Ash, 11,800"/>
+    <Text name="southLabel" x="12" y="62" width="120" height="14" style="dim" text="South"/>
+    <Text name="south" x="140" y="62" width="268" height="14" style="value" text="Cedar Falls, 640"/>
+    <Text name="westLabel" x="12" y="86" width="120" height="14" style="dim" text="West"/>
+    <Text name="west" x="140" y="86" width="268" height="14" style="dim" text="No neighbour yet"/>
   </Tab>
 </UIScript>

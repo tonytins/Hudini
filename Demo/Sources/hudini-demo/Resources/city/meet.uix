@@ -4,11 +4,9 @@
 <UIScript version="1">
   <Window width="320" height="140"/>
 
-  <Style name="quiet" textColor="secondaryText"/>
-
   <VStack name="page" x="12" y="12" width="296">
-    <Text name="heading" style="quiet" overflow="wrap" text="Residents are waiting to see you."/>
-    <List name="waiting" height="72" selectable="true"/>
+    <Text name="heading" style="dim" overflow="wrap" text="Residents are waiting to see you."/>
+    <List name="waiting" height="72" style="list" selectable="true"/>
     <Text name="nobody" overflow="wrap" text="Nobody else for now."/>
   </VStack>
 </UIScript>

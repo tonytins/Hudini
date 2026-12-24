@@ -2521,10 +2521,12 @@ private func managedFrame(_ body: String = "<TextField name='entry' x='0' y='0' 
 }
 
 @Test(arguments: ["menu.uix"]
-    + ["tools", "overview", "status", "budget", "confirm", "demand", "help", "citypanel"].map { "city/\($0).uix" }
+    + ["tools", "overview", "status", "budget", "confirm", "demand", "help", "citypanel", "meet", "petition", "opinion"].map { "city/\($0).uix" }
     + ["notes", "lamp", "about", "help"].map { "pearos/\($0).uix" })
 func demoMenuCityAndPearOSDocumentsLoadCleanly(name: String) throws {
-    let loaded = try UIScript(contentsOf: demoResource(name))
+    // The menu and the city lean on the styles of the appearance they share.
+    let appearance = name.hasPrefix("pearos/") ? nil : try Appearance(contentsOf: demoResource("city/appearance.xml"))
+    let loaded = try UIScript(contentsOf: demoResource(name), appearance: appearance)
 
     #expect(loaded.ignoredAttributes.isEmpty)
 }

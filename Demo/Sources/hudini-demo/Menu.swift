@@ -24,8 +24,8 @@ enum DemoChoice: String, CaseIterable {
 /// With a `screenshot` path, it draws a few frames, saves the screen there, and returns `nil`.
 func showMenu(theme: InterfaceTheme, screenshot: String?) -> DemoChoice? {
     SetWindowTitle("Hudini Demos")
-    let script = loadUIScript(named: "menu")
-    let view = UIView(script: script, theme: theme)
+    let script = loadUIScript(named: "menu", appearance: cityAppearance)
+    let view = makeCityView(script, theme: theme)
     let size = Vector2(x: script.window.size.width, y: script.window.size.height)
     var frameCount = 0
     while !WindowShouldClose() {
@@ -54,7 +54,7 @@ func showMenu(theme: InterfaceTheme, screenshot: String?) -> DemoChoice? {
         }
 
         BeginDrawing()
-        ClearBackground(Color(r: 30, g: 42, b: 58, a: 255))
+        ClearBackground(theme.secondaryText)
         theme.fillRectangle(Rectangle(x: origin.x, y: origin.y, width: size.x, height: size.y), theme.panel)
         theme.outlineRectangle(Rectangle(x: origin.x, y: origin.y, width: size.x, height: size.y), theme.border)
         view.draw(at: origin)

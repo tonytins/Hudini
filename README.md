@@ -411,3 +411,6 @@ The [UIScript specs](docs/uiscript/README.md) are in the public domain under
 The demo includes [Comic Neue](https://github.com/crozynski/comicneue), by Craig
 Rozynski and Hrant Papazian, under the SIL Open Font License 1.1. Its license is in
 [`Demo/Sources/hudini-demo/Resources/fonts/OFL.txt`](Demo/Sources/hudini-demo/Resources/fonts/OFL.txt).
+It also includes [Figtree](https://github.com/erikdkennedy/figtree), by Erik Kennedy, with
+a few icons added for CityLimits, under the same license, in
+[`Demo/Sources/hudini-demo/Resources/fonts/Figtree-OFL.txt`](Demo/Sources/hudini-demo/Resources/fonts/Figtree-OFL.txt).

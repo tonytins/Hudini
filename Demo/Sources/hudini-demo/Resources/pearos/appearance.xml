@@ -2,7 +2,9 @@
 <!-- PearOS's look, after Distro Tycoon 2's: the Venture Design Language's neutral surfaces with a
      blue accent, glossy title bars, rounded corners, and menus highlighted in the accent with
      white text and a soft shadow. The first theme is shared, and the other two set the light and
-     dark surfaces. PearOS > Dark Mode switches between them. -->
+     dark surfaces. PearOS > Dark Mode switches between them.
+
+     The font is Figtree, as the city demo has. -->
 <Appearance version="1">
   <Theme accent="#3584E4"
          closeButton="#EC5F56" closeMark="#5A1410" minimizeButton="#F5B232" minimizeMark="#78520C"
@@ -10,6 +12,9 @@
          titleSize="16" labelSize="14" bodySize="14" buttonSize="14" inputSize="14"
          tooltipSize="12" problemSize="12" largeTitleSize="22"
          cornerRadius="10" fontSpacing="0"/>
+
+  <Font name="medium" path="fonts/Figtree-Medium.ttf" size="28"/>
+  <Fonts default="medium"/>
 
   <Theme mode="light"
          panel="#FAFAFB" inputBackground="#FFFFFF" text="#333338" secondaryText="#8F8F92"

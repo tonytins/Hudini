@@ -7,20 +7,17 @@
 <UIScript version="1">
   <Window width="380" height="304"/>
 
-  <Style name="name" textColor="accent" fontSize="title"/>
-  <Style name="quiet" textColor="secondaryText"/>
-
   <VStack name="page" x="12" y="12" width="356" spacing="12">
     <HStack name="petition" spacing="12">
       <Visual name="petitioner" width="80" height="100"/>
       <VStack name="said">
-        <Text name="name" style="name" overflow="shorten"/>
+        <Text name="name" style="heading" overflow="shorten"/>
         <TextArea name="plea" height="76" readOnly="true"/>
       </VStack>
     </HStack>
-    <Text name="effects" style="quiet" overflow="wrap"/>
+    <Text name="effects" style="dim" overflow="wrap"/>
     <HStack name="asking" align="center">
-      <Text name="askLabel" width="110" text="Ask an advisor"/>
+      <Text name="askLabel" width="110" style="dim" text="Ask an advisor"/>
       <Grid name="advisors" cellWidth="50" cellHeight="50">
         <Button name="treasurer"/>
         <Button name="planner"/>
@@ -28,9 +25,9 @@
       </Grid>
     </HStack>
     <HStack name="answers">
-      <Button name="agree" width="100" height="24" text="Agree"/>
+      <Button name="agree" width="100" height="24" style="primary" text="Agree"/>
       <HStack name="gap"/>
-      <Button name="turnDown" width="100" height="24" text="Turn Down"/>
+      <Button name="turnDown" width="100" height="24" style="button" text="Turn Down"/>
     </HStack>
   </VStack>
 </UIScript>

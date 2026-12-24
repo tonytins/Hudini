@@ -12,7 +12,7 @@
     </HStack>
     <HStack name="answers">
       <HStack name="gap"/>
-      <Button name="ok" width="80" height="24" text="OK"/>
+      <Button name="ok" width="80" height="24" style="primary" text="OK"/>
     </HStack>
   </VStack>
 </UIScript>

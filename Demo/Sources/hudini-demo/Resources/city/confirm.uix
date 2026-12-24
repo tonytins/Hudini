@@ -5,6 +5,6 @@
   <Window width="300" height="112"/>
 
   <Text name="message" x="14" y="14" width="272" height="40" overflow="wrap"/>
-  <Button name="no" x="96" y="74" width="90" height="26" text="No"/>
-  <Button name="yes" x="196" y="74" width="90" height="26" text="Yes"/>
+  <Button name="no" x="96" y="74" width="90" height="26" style="button" text="No"/>
+  <Button name="yes" x="196" y="74" width="90" height="26" style="primary" text="Yes"/>
 </UIScript>

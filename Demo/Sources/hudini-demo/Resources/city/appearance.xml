@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The look of the demo's menu and its city, taken from CityLimits: the theme, the fonts, and the
+     text styles their documents share. A window that needs a style to differ defines its own of
+     the same name. The colors of the map and the portraits are in CityDemo.swift.
+
+     The fonts are Figtree, under the SIL Open Font License in fonts/Figtree-OFL.txt, with
+     CityLimits' icons for players and agents added. -->
+<Appearance version="1">
+  <Theme accent="#0A527A" panel="#B7C5D8" border="#64799A" inputBackground="#EDF2F6"
+         text="#1B2C50" secondaryText="#34486B" titleBar="#CBD6E4" titleBarBottom="#ABBBD0"
+         selectedItem="#B5D3E6" overlay="#0A142880" error="#96101A"
+         titleSize="16" bodySize="14" labelSize="14" buttonSize="14" inputSize="14"
+         tooltipSize="12" problemSize="12" largeTitleSize="20"
+         cornerRadius="6" fontSpacing="0"/>
+
+  <Font name="medium" path="fonts/Figtree-Medium.ttf" size="28"/>
+  <Font name="bold" path="fonts/Figtree-Bold.ttf" size="28"/>
+  <Fonts default="medium"/>
+
+  <!-- What a window says, by how much it matters. Headings and values are bold, and what's beside
+       them isn't. The accent is only for what can be clicked or is chosen. -->
+  <Style name="largeHeading" textColor="text" font="bold" fontSize="largeTitle"/>
+  <Style name="heading" textColor="text" font="bold" fontSize="body"/>
+  <Style name="value" textColor="text" font="bold" fontSize="body"/>
+  <Style name="figure" textColor="text" fontSize="body"/>
+  <Style name="dim" textColor="secondaryText" fontSize="body"/>
+  <Style name="small" textColor="secondaryText" fontSize="caption"/>
+
+  <!-- A list, paler than the window it's in. -->
+  <Style name="list" backgroundColor="inputBackground"/>
+
+  <!-- The zones' letters, in their colors. -->
+  <Style name="residential" textColor="#14501A" font="bold" fontSize="body"/>
+  <Style name="commercial" textColor="#123A80" font="bold" fontSize="body"/>
+  <Style name="industrial" textColor="#5A3A00" font="bold" fontSize="body"/>
+
+  <!-- Buttons. primary is a window's way on. -->
+  <Style name="button" textColor="text" highlightedTextColor="accent" selectedTextColor="accent" disabledTextColor="#6B7A93" backgroundColor="inputBackground" borderColor="border" fontSize="body"/>
+  <Style name="primary" textColor="#FFFFFF" highlightedTextColor="#C6DDEC" disabledTextColor="#9FB6C8" backgroundColor="accent" borderColor="accent" fontSize="body"/>
+
+  <!-- The status bar's funds, a button that's only its words. -->
+  <Style name="barFunds" textColor="text" highlightedTextColor="accent" backgroundColor="#00000000" borderColor="#00000000" font="bold" fontSize="body"/>
+</Appearance>

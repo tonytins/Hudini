@@ -25,6 +25,9 @@
 //     with no code of the demo's. The demand window draws its chart into a region, through its
 //     frame's drawRegion.
 //
+// Its look is CityLimits', from city/appearance.xml: pale blue windows in Figtree, bold for what
+// matters, and the accent only for what can be clicked.
+//
 // Scenes for screenshots: city (windows open, help minimized), citybudget (the budget open),
 // cityconfirm (a confirm stacked over the budget), cityordinances (the city panel on its
 // Ordinances tab, with two passed), and citypetition (a petition, with an advisor asked).
@@ -33,18 +36,39 @@ import Foundation
 import Hudini
 import Raylib
 
+/// The look the menu and the city share, from CityLimits.
+let cityAppearance: Appearance = {
+    do {
+        guard let url = Bundle.module.url(forResource: "appearance", withExtension: "xml", subdirectory: "city") else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let appearance = try Appearance(contentsOf: url)
+        for ignored in appearance.ignoredAttributes {
+            log("city/appearance.xml line \(ignored.line): \(ignored.element) ignores '\(ignored.attribute)'")
+        }
+        return appearance
+    } catch {
+        fail("Unable to load city/appearance.xml: \(error.localizedDescription)")
+    }
+}()
+
 /// Loads one of the city demo's documents from `Resources/city`.
 func loadCityScript(named name: String) -> UIScript {
     do {
         guard let url = Bundle.module.url(forResource: name, withExtension: "uix", subdirectory: "city") else {
             throw CocoaError(.fileNoSuchFile)
         }
-        let script = try UIScript(contentsOf: url)
+        let script = try UIScript(contentsOf: url, appearance: cityAppearance)
         logProblems(in: script, file: "city/\(name).uix")
         return script
     } catch {
         fail("Unable to load city/\(name).uix: \(error.localizedDescription)")
     }
+}
+
+/// Makes a view of a document in the city's look, with the fonts its styles name.
+func makeCityView(_ script: UIScript, theme: InterfaceTheme) -> UIView {
+    UIView(script: script, theme: theme, loadFont: loadAppearanceFont)
 }
 
 /// Writes a whole number with thousands separators, such as 20,000.
@@ -281,7 +305,7 @@ final class ConfirmWindow {
     private var answer: ((Bool) -> Void)?
 
     init(theme: InterfaceTheme) {
-        view = UIView(script: loadCityScript(named: "confirm"), theme: theme)
+        view = makeCityView(loadCityScript(named: "confirm"), theme: theme)
         frame = WindowFrame(view: view)
         // A question needs an answer, so the window closes only through Yes or No.
         frame.showsCloseButton = false
@@ -359,9 +383,9 @@ final class PetitionWindow {
     }
 
     init(theme: InterfaceTheme) {
-        view = UIView(script: loadCityScript(named: "petition"), theme: theme)
+        view = makeCityView(loadCityScript(named: "petition"), theme: theme)
         frame = WindowFrame(view: view, title: "Petition")
-        opinion = UIView(script: loadCityScript(named: "opinion"), theme: theme)
+        opinion = makeCityView(loadCityScript(named: "opinion"), theme: theme)
         opinionFrame = WindowFrame(view: opinion)
         frame.showsMinimizeButton = true
         let slate = Color(r: 58, g: 70, b: 92, a: 255)
@@ -499,7 +523,7 @@ final class MeetWindow {
     private let petition: PetitionWindow
 
     init(theme: InterfaceTheme, petition: PetitionWindow) {
-        view = UIView(script: loadCityScript(named: "meet"), theme: theme)
+        view = makeCityView(loadCityScript(named: "meet"), theme: theme)
         frame = WindowFrame(view: view, title: "Petitions")
         frame.showsMinimizeButton = true
         self.petition = petition
@@ -546,7 +570,7 @@ final class BudgetWindow {
     private let confirm: ConfirmWindow
 
     init(theme: InterfaceTheme, city: City, confirm: ConfirmWindow) {
-        view = UIView(script: loadCityScript(named: "budget"), theme: theme)
+        view = makeCityView(loadCityScript(named: "budget"), theme: theme)
         frame = WindowFrame(view: view, title: "Budget")
         self.city = city
         self.confirm = confirm
@@ -610,7 +634,7 @@ final class DemandWindow {
 
     init(theme: InterfaceTheme) {
         script = loadCityScript(named: "demand")
-        view = UIView(script: script, theme: theme)
+        view = makeCityView(script, theme: theme)
         frame = WindowFrame(view: view, title: "Demand")
         frame.showsMinimizeButton = true
         // The chart is a region in the document, which the window draws itself wherever it's drawn.
@@ -640,9 +664,9 @@ final class DemandWindow {
         let middle = bounds.y + (bounds.height / 2)
         DrawLine(Int(bounds.x), Int(middle), Int(bounds.x + bounds.width), Int(middle), theme.border)
         let bars: [(style: String, value: Float)] = [
-            ("residential", demand.residential),
-            ("commercial", demand.commercial),
-            ("industrial", demand.industrial),
+            ("residentialBar", demand.residential),
+            ("commercialBar", demand.commercial),
+            ("industrialBar", demand.industrial),
         ]
         let slot = bounds.width / Float(bars.count)
         let barWidth: Float = 28
@@ -664,7 +688,7 @@ final class HelpWindow {
     let frame: WindowFrame
 
     init(theme: InterfaceTheme) {
-        let view = UIView(script: loadCityScript(named: "help"), theme: theme)
+        let view = makeCityView(loadCityScript(named: "help"), theme: theme)
         view.setText(
             """
             Pick a tool on the left, then click or drag on the map to build. Zones need roads before \
@@ -710,7 +734,7 @@ final class CityPanelWindow {
     private let city: City
 
     init(theme: InterfaceTheme, city: City) {
-        view = UIView(script: loadCityScript(named: "citypanel"), theme: theme)
+        view = makeCityView(loadCityScript(named: "citypanel"), theme: theme)
         frame = WindowFrame(view: view)
         frame.showsMinimizeButton = true
         self.city = city
@@ -810,21 +834,9 @@ final class CityDemo {
     private var isLeaving = false
     private var tickerOffset: Float = 0
 
-    init(theme demoTheme: InterfaceTheme) {
-        // Opaque panels, so windows that overlap don't show through each other.
-        let theme = InterfaceTheme(
-            accent: demoTheme.accent,
-            panel: Color(r: 26, g: 30, b: 38, a: 255),
-            titleBar: demoTheme.titleBar,
-            titleBarBottom: demoTheme.titleBarBottom,
-            font: demoTheme.font,
-            monospaceFont: demoTheme.monospaceFont,
-            fontSpacing: demoTheme.fontSpacing,
-            textSizes: demoTheme.textSizes,
-            cornerRadius: demoTheme.cornerRadius
-        )
+    init(theme: InterfaceTheme) {
         self.theme = theme
-        tools = UIView(script: loadCityScript(named: "tools"), theme: theme)
+        tools = makeCityView(loadCityScript(named: "tools"), theme: theme)
         // The zones' buttons are circles in the colors the map draws them, which come from the
         // game's tiles rather than the document. The other tools draw as plain buttons.
         tools.drawButton = { name, bounds, state in
@@ -838,8 +850,8 @@ final class CityDemo {
             }
             return true
         }
-        overview = UIView(script: loadCityScript(named: "overview"), theme: theme)
-        status = UIView(script: loadCityScript(named: "status"), theme: theme)
+        overview = makeCityView(loadCityScript(named: "overview"), theme: theme)
+        status = makeCityView(loadCityScript(named: "status"), theme: theme)
         confirm = ConfirmWindow(theme: theme)
         budget = BudgetWindow(theme: theme, city: city, confirm: confirm)
         demand = DemandWindow(theme: theme)

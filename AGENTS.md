@@ -27,7 +27,8 @@ This file holds the rules every change follows. Read the guide for the work at h
 The demo (`Demo/Sources/hudini-demo`) opens on a menu (`Menu.swift`) with four demos:
 
 - **The Sims Online**-style one, the rest of `main.swift`, with its documents in `Resources`.
-- **CityLimits**-style, `CityDemo.swift`, with its documents in `Resources/city`: HUD panels outside a
+- **CityLimits**-style, `CityDemo.swift`, with its documents in `Resources/city`, and CityLimits' look in
+  its `appearance.xml`, which the menu shares: HUD panels outside a
   `WindowManager`, a tool palette that's a `<Grid>`, windows as small classes with their own handlers, and a city panel
   whose tabs switch with no code of the demo's.
 - **PearOS**, `PearOS.swift`, with its documents in `Resources/pearos`: a pretend desktop whose `MenuBar` shows its

@@ -32,10 +32,10 @@
   <String name="statusBarTimerTooltip" table="DemoText:1" index="10"/>
 
   <Style name="markedButton" textColor="#FFFFFF" fontSize="14"/>
-  <Style name="panelText" textColor="#FFF99D" fontSize="12"/>
-  <Style name="timerEntry" textColor="#FFF99D" backgroundColor="#000000" borderColor="#F7D025" fontSize="10"/>
-  <Style name="messageWindow" textColor="#FFF99D" backgroundColor="#17212A" fontSize="12"/>
-  <Style name="statusBarMessage" textColor="#FFF99D" backgroundColor="#17212A" fontSize="10"/>
+  <Style name="panelText" textColor="text" fontSize="12"/>
+  <Style name="timerEntry" textColor="text" backgroundColor="inputBackground" borderColor="accent" fontSize="10"/>
+  <Style name="messageWindow" textColor="text" backgroundColor="inputBackground" fontSize="12"/>
+  <Style name="statusBarMessage" textColor="text" backgroundColor="inputBackground" fontSize="10"/>
 
   <Visual name="moodPositiveImage" image="moodPositive" x="69" y="11"/>
   <Visual name="moodNegativeImage" image="moodNegative" x="31" y="11"/>

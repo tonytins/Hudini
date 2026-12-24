@@ -257,10 +257,11 @@ final class PearOS {
         This item comes from Notes' own Help menu, which joins PearOS's.
         """
 
-    /// Creates the desktop in its light look, from `baseTheme`, which gives the fonts.
+    /// Creates the desktop in its light look, from `baseTheme`, which gives the fonts its
+    /// appearance leaves out.
     init(baseTheme: InterfaceTheme) {
         self.baseTheme = baseTheme
-        let theme = baseTheme.withAppearance(appearance, mode: .light) { _ in nil }
+        let theme = baseTheme.withAppearance(appearance, mode: .light, loadFont: loadAppearanceFont)
         self.theme = theme
         menuBar = MenuBar(theme: theme)
         menuBar.emphasizesFirstMenu = true
@@ -433,7 +434,7 @@ final class PearOS {
     // of which passes it on to its view.
     private func setDarkMode(_ isDark: Bool) {
         isDarkMode = isDark
-        theme = baseTheme.withAppearance(appearance, mode: isDark ? .dark : .light) { _ in nil }
+        theme = baseTheme.withAppearance(appearance, mode: isDark ? .dark : .light, loadFont: loadAppearanceFont)
         menuBar.theme = theme
         for frame in allFrames + [aboutFrame] {
             frame.theme = theme

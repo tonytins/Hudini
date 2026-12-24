@@ -18,7 +18,7 @@
 // it can't.
 //
 // Usage: hudini-demo [--demo sims|city|pearos|opal] [--screenshot <file.png>] [--scene <name>] [--pointer <x> <y>]
-//                    [--font <file>] [--monospace-font <file>] [--glossy]
+//                    [--font <file>] [--monospace-font <file>]
 //
 // --demo skips the menu. A scene also picks its demo, and a screenshot with neither shows the Sims
 // demo's live scene. Scenes are for checking the interface without input:
@@ -29,12 +29,10 @@
 // - PearOS: pearos, pearosmenu, pearoshelp, pearoswindow, and pearosdark. See PearOS.swift.
 // - Opal 3.1: opal, opalmenu, and opalstep. See Opal.swift.
 // --pointer holds the pointer in place, and a screenshot then waits long enough to show a tooltip.
-// --font draws the interface in a font file, such as a .ttf. The demo's own lot art keeps raylib's
-// default font, since the theme only reaches Hudini's controls. The Sims demo's appearance gives it
-// Comic Neue, which wins over --font there, so --font shows in the menu and the city demo.
+// --font draws the interface in a font file, such as a .ttf. The menu, the
+// city, the Sims demo, and PearOS take their fonts from their appearances, which win over --font, so it shows on Opal.
 // --monospace-font draws text whose style asks for `font="monospace"`, such as the options panel's
 // notes, in a fixed-width font file.
-// --glossy gives the theme rounded corners and a title bar that fades, and asks for smoother curves.
 
 import Foundation
 import Hudini
@@ -119,13 +117,13 @@ func drawPropertyLot(groundBottom height: Int) {
     DrawRectangle(460, height - 105, 10, 34, Color(r: 112, g: 78, b: 53, a: 255))
     DrawCircle(530, height - 108, 8, Color(r: 236, g: 197, b: 160, a: 255))
     DrawRectangle(525, height - 100, 10, 29, Color(r: 70, g: 100, b: 176, a: 255))
-    DrawText("Maya is visiting", 543, height - 123, 14, Color(r: 28, g: 38, b: 48, a: 255))
-    DrawText("EXAMPLE HOST", 20, 36, 16, Color(r: 255, g: 255, b: 255, a: 255))
+    theme.drawText("Maya is visiting", x: 543, y: height - 123, size: 14, color: Color(r: 28, g: 38, b: 48, a: 255))
+    theme.drawText("EXAMPLE HOST", x: 20, y: 36, size: 16, color: Color(r: 255, g: 255, b: 255, a: 255))
     let stand = standLotBounds(groundBottom: height)
     DrawRectangleRec(stand, Color(r: 240, g: 214, b: 90, a: 255))
     DrawRectangle(Int(stand.x) - 4, Int(stand.y) - 8, Int(stand.width) + 8, 8, Color(r: 196, g: 74, b: 66, a: 255))
-    DrawText("Lemonade", Int(stand.x) + 4, Int(stand.y) + 8, 12, Color(r: 28, g: 38, b: 48, a: 255))
-    DrawText("Click the stand to use it", Int(stand.x) - 30, Int(stand.y) - 26, 12, Color(r: 28, g: 38, b: 48, a: 255))
+    theme.drawText("Lemonade", x: Int(stand.x) + 4, y: Int(stand.y) + 8, size: 12, color: Color(r: 28, g: 38, b: 48, a: 255))
+    theme.drawText("Click the stand to use it", x: Int(stand.x) - 30, y: Int(stand.y) - 26, size: 12, color: Color(r: 28, g: 38, b: 48, a: 255))
 }
 
 func standLotBounds(groundBottom height: Int) -> Rectangle {
@@ -189,7 +187,7 @@ func makeScrollBarPlaceholder(path: String, stateCount: Int) -> Texture2D {
     let (width, height) = (13, 96)
     var image = GenImageColor(width, height, clear)
     defer { UnloadImage(image) }
-    let channel = Color(r: 16, g: 24, b: 32, a: 255)
+    let channel = Color(r: 203, g: 214, b: 228, a: 255)
     ImageDrawRectangle(&image, 0, 4, width, 64, channel)
     ImageDrawRectangle(&image, 0, 4, 1, 64, edge)
     ImageDrawRectangle(&image, width - 1, 4, 1, 64, edge)
@@ -337,12 +335,12 @@ func drawNeeds(in bounds: Rectangle) {
     for (index, name) in needNames.enumerated() {
         let x = bounds.x + (Float(index % 2) * columnWidth)
         let y = bounds.y + (Float(index / 2) * rowHeight)
-        DrawText(name, Int(x), Int(y), 10, Color(r: 255, g: 249, b: 157, a: 255))
+        theme.drawText(name, x: Int(x), y: Int(y) - 1, size: 11, color: theme.text)
         let bar = Rectangle(x: x, y: y + 11, width: columnWidth - 10, height: 7)
-        DrawRectangleRec(bar, Color(r: 23, g: 33, b: 42, a: 255))
+        DrawRectangleRec(bar, theme.inputBackground)
         var level = bar
         level.width *= needLevels[index]
-        DrawRectangleRec(level, needLevels[index] < 0.4 ? theme.error : Color(r: 76, g: 175, b: 96, a: 255))
+        DrawRectangleRec(level, needLevels[index] < 0.4 ? theme.error : Color(r: 63, g: 154, b: 75, a: 255))
     }
 }
 
@@ -358,12 +356,12 @@ func drawPeople(in bounds: Rectangle) {
             10,
             ColorFromHSV(hue, 0.45, 0.85)
         )
-        DrawText(
+        theme.drawText(
             String(resident.prefix(1)),
-            Int(bounds.x + peopleMarginX + (Float(offset) * spacing)) - 3,
-            Int(bounds.y + peopleMarginY) - 5,
-            10,
-            Color(r: 23, g: 33, b: 42, a: 255)
+            x: Int(bounds.x + peopleMarginX + (Float(offset) * spacing)) - 3,
+            y: Int(bounds.y + peopleMarginY) - 5,
+            size: 10,
+            color: Color(r: 23, g: 33, b: 42, a: 255)
         )
     }
 }
@@ -374,7 +372,6 @@ var sceneArgument: String?
 var heldPointer: Vector2?
 var fontPath: String?
 var monospaceFontPath: String?
-var isGlossy = false
 var arguments = CommandLine.arguments.dropFirst()
 while let argument = arguments.popFirst() {
     switch argument {
@@ -408,10 +405,8 @@ while let argument = arguments.popFirst() {
             fail("--monospace-font needs a file")
         }
         monospaceFontPath = path
-    case "--glossy":
-        isGlossy = true
     default:
-        fail("usage: hudini-demo [--demo sims|city|pearos|opal] [--screenshot <file.png>] [--scene <name>] [--pointer <x> <y>] [--font <file>] [--monospace-font <file>] [--glossy]")
+        fail("usage: hudini-demo [--demo sims|city|pearos|opal] [--screenshot <file.png>] [--scene <name>] [--pointer <x> <y>] [--font <file>] [--monospace-font <file>]")
     }
 }
 let simsScenes = ["live", "stats", "options", "stand", "standwindow", "movelot", "accent"]
@@ -475,11 +470,8 @@ let barScript = loadUIS(named: "debugbar")
 let standScript = loadUIS(named: "lemonadestand")
 
 SetTraceLogLevel(.warning)
-var windowFlags: ConfigFlags = screenshot == nil ? [.windowResizable, .vsyncHint] : [.windowHidden]
-if isGlossy {
-    windowFlags.insert(.msaa4xHint)
-}
-SetConfigFlags(windowFlags)
+// Rounded corners are jagged without the last flag.
+SetConfigFlags(screenshot == nil ? [.windowResizable, .vsyncHint, .msaa4xHint] : [.windowHidden, .msaa4xHint])
 InitWindow(1024, 768, "Hudini Demos")
 // The host owns the fonts: they load after InitWindow and unload before CloseWindow.
 func loadFont(at path: String) -> Font {
@@ -492,65 +484,7 @@ func loadFont(at path: String) -> Font {
 }
 let font: Font? = fontPath.map(loadFont(at:))
 let monospaceFont: Font? = monospaceFontPath.map(loadFont(at:))
-// The accents the options panel's Accent Color button steps through, starting with Hudini's own.
-let accents = [
-    InterfaceTheme.standard.accent,
-    Color(r: 110, g: 180, b: 240, a: 255),
-    Color(r: 130, g: 205, b: 120, a: 255),
-    Color(r: 235, g: 115, b: 165, a: 255),
-]
-var accentIndex = 0
-
-func makeTheme(accent: Color) -> InterfaceTheme {
-    InterfaceTheme(
-        accent: accent,
-        titleBar: isGlossy ? Color(r: 92, g: 112, b: 142, a: 245) : InterfaceTheme.standard.titleBar,
-        titleBarBottom: isGlossy ? Color(r: 30, g: 40, b: 58, a: 245) : nil,
-        font: font,
-        monospaceFont: monospaceFont,
-        cornerRadius: isGlossy ? 8 : 0
-    )
-}
-
-var theme = makeTheme(accent: accents[accentIndex])
-SetExitKey(.null)
-SetTargetFPS(60)
-
-/// Unloads the fonts and closes the window, for a run that ends before the Sims demo starts.
-func finishWithoutSimsDemo() -> Never {
-    for font in [font, monospaceFont].compactMap({ $0 }) {
-        UnloadFont(font)
-    }
-    CloseWindow()
-    exit(screenshotFailed ? 1 : 0)
-}
-
-// The menu picks a demo, unless --demo or --scene already did. The city demo and the desktops run
-// here and can come back to the menu. The Sims demo is the rest of this file, so it runs last.
-var demo = requestedDemo ?? showMenu(theme: theme, screenshot: sceneArgument == "menu" ? screenshot : nil)
-var demoScene = sceneArgument
-while let current = demo, current != .sims {
-    let backToMenu = switch current {
-    case .city:
-        CityDemo(theme: theme).run(scene: demoScene, screenshot: screenshot) == .menu
-    // The desktops take their looks from their appearance documents, over a theme that gives only
-    // the fonts, so the other demos' accent and --glossy don't reach them.
-    case .pearos:
-        PearOS(baseTheme: InterfaceTheme(font: font, monospaceFont: monospaceFont))
-            .run(scene: demoScene, screenshot: screenshot) == .menu
-    case .opal, .sims:
-        Opal(theme: makeOpalTheme(baseTheme: InterfaceTheme(font: font, monospaceFont: monospaceFont)))
-            .run(scene: demoScene, screenshot: screenshot) == .menu
-    }
-    demoScene = nil
-    demo = backToMenu ? showMenu(theme: theme, screenshot: nil) : nil
-}
-guard demo == .sims else {
-    finishWithoutSimsDemo()
-}
-SetWindowTitle("Hudini Demo - The Sims Online Style")
-
-// The fonts appearance.xml names, by the file and size it gives, so each loads once however many
+// The fonts the appearances name, by the file and size they give, so each loads once however many
 // windows and themes use it. Paths are relative to the demo's resources.
 var appearanceFonts: [UIScript.FontResource: Font] = [:]
 func loadAppearanceFont(_ resource: UIScript.FontResource) -> Font? {
@@ -559,7 +493,7 @@ func loadAppearanceFont(_ resource: UIScript.FontResource) -> Font? {
     }
     guard let url = Bundle.module.resourceURL?.appendingPathComponent(resource.path),
           FileManager.default.fileExists(atPath: url.path) else {
-        log("appearance.xml names the font '\(resource.path)', which the demo doesn't have")
+        log("An appearance names the font '\(resource.path)', which the demo doesn't have")
         return nil
     }
     var font = LoadFontEx(url.path, resource.size, nil, 0)
@@ -575,9 +509,61 @@ func loadAppearanceFont(_ resource: UIScript.FontResource) -> Font? {
     return font
 }
 
-/// The demo's theme with the Sims appearance's fonts: Comic Neue in place of the default font.
+// The accents the options panel's Accent Color button steps through, starting with the city's. Each
+// is dark enough to read on the pale windows.
+let accents = [
+    Color(r: 10, g: 82, b: 122, a: 255),
+    Color(r: 20, g: 80, b: 26, a: 255),
+    Color(r: 122, g: 58, b: 10, a: 255),
+    Color(r: 138, g: 30, b: 92, a: 255),
+]
+var accentIndex = 0
+
+/// The menu and the city's look. The Sims demo makes its own once it starts.
+var theme = InterfaceTheme(monospaceFont: monospaceFont)
+    .withAppearance(cityAppearance, mode: nil, loadFont: loadAppearanceFont)
+SetExitKey(.null)
+SetTargetFPS(60)
+
+/// Unloads the fonts and closes the window, for a run that ends before the Sims demo starts.
+func finishWithoutSimsDemo() -> Never {
+    for font in [font, monospaceFont].compactMap({ $0 }) + appearanceFonts.values {
+        UnloadFont(font)
+    }
+    CloseWindow()
+    exit(screenshotFailed ? 1 : 0)
+}
+
+// The menu picks a demo, unless --demo or --scene already did. The city demo and the desktops run
+// here and can come back to the menu. The Sims demo is the rest of this file, so it runs last.
+var demo = requestedDemo ?? showMenu(theme: theme, screenshot: sceneArgument == "menu" ? screenshot : nil)
+var demoScene = sceneArgument
+while let current = demo, current != .sims {
+    let backToMenu = switch current {
+    case .city:
+        CityDemo(theme: theme).run(scene: demoScene, screenshot: screenshot) == .menu
+    // The desktops take their looks from their appearance documents, over a theme that gives only
+    // the fonts they don't name, so the other demos' colors don't reach them.
+    case .pearos:
+        PearOS(baseTheme: InterfaceTheme(font: font, monospaceFont: monospaceFont))
+            .run(scene: demoScene, screenshot: screenshot) == .menu
+    case .opal, .sims:
+        Opal(theme: makeOpalTheme(baseTheme: InterfaceTheme(font: font, monospaceFont: monospaceFont)))
+            .run(scene: demoScene, screenshot: screenshot) == .menu
+    }
+    demoScene = nil
+    demo = backToMenu ? showMenu(theme: theme, screenshot: nil) : nil
+}
+guard demo == .sims else {
+    finishWithoutSimsDemo()
+}
+SetWindowTitle("Hudini Demo - The Sims Online Style")
+
+/// The Sims demo's theme: its appearance's look and Comic Neue, in this accent, which the
+/// appearance leaves out.
 func makeSimsTheme(accent: Color) -> InterfaceTheme {
-    makeTheme(accent: accent).withFonts(from: appearance, loadFont: loadAppearanceFont)
+    InterfaceTheme(accent: accent, monospaceFont: monospaceFont)
+        .withAppearance(appearance, mode: nil, loadFont: loadAppearanceFont)
 }
 theme = makeSimsTheme(accent: accents[accentIndex])
 
@@ -1105,12 +1091,12 @@ while running && !WindowShouldClose() {
 
     BeginDrawing()
     drawPropertyLot(groundBottom: Int(panelTop))
-    DrawText(
+    theme.drawText(
         isOverInterface ? "Pointer: interface" : "Pointer: lot",
-        20,
-        58,
-        14,
-        Color(r: 255, g: 255, b: 255, a: 255)
+        x: 20,
+        y: 58,
+        size: 14,
+        color: Color(r: 255, g: 255, b: 255, a: 255)
     )
     DrawRectangle(0, Int(panelTop), Int(screenSize.x), Int(panelHeight), theme.titleBarBottom ?? theme.titleBar)
     modePanel.draw(at: panelOrigin) { name, regionBounds in
@@ -1133,12 +1119,12 @@ while running && !WindowShouldClose() {
         in: lotArea,
         theme: theme
     ) { index, iconBounds, color in
-        DrawText(
+        theme.drawText(
             Mode.allCases[index].icon,
-            Int(iconBounds.x) + 15,
-            Int(iconBounds.y) + 11,
-            20,
-            color
+            x: Int(iconBounds.x) + 15,
+            y: Int(iconBounds.y) + 11,
+            size: 20,
+            color: color
         )
     }
     window.draw(in: bounds)
