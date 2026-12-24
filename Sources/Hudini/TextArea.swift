@@ -230,24 +230,30 @@ public final class TextArea: FormLayoutControl {
     /// and with its scroll bar, takes typing while focused, and reports whether typing changed the
     /// text. Clicking outside the area gives up focus; a press on its scroll bar changes nothing.
     public func update(in bounds: Rectangle) -> Bool {
+        update(in: bounds, wheel: GetMouseWheelMove())
+    }
+
+    /// Updates as ``update(in:)`` does, with the wheel movement that's the area's. A press doesn't reach an
+    /// area that `isInReach` is off for, such as one whose scrolling page cuts it off there.
+    func update(in bounds: Rectangle, wheel: Float, isInReach: Bool = true) -> Bool {
         self.bounds = bounds
         prepareLines(for: bounds)
         let mouse = GetMousePosition()
         let barTookPointer = updateScrollBar(
             in: bounds,
             pointer: mouse,
-            isPressed: IsMouseButtonPressed(MouseButton.left),
+            isPressed: isInReach && IsMouseButtonPressed(MouseButton.left),
             isDown: IsMouseButtonDown(MouseButton.left),
             time: GetTime()
         )
-        if CheckCollisionPointRec(mouse, bounds) {
-            scroll(byWheelMovement: GetMouseWheelMove())
+        if isInReach, CheckCollisionPointRec(mouse, bounds) {
+            scroll(byWheelMovement: wheel)
         }
         guard !isReadOnly else {
             return false
         }
         if IsMouseButtonPressed(MouseButton.left), !barTookPointer {
-            isFocused = CheckCollisionPointRec(mouse, bounds)
+            isFocused = isInReach && CheckCollisionPointRec(mouse, bounds)
         }
         guard isFocused else {
             return false
@@ -366,6 +372,20 @@ public final class TextArea: FormLayoutControl {
         if lineCount != 0 {
             scroll(byLines: lineCount)
         }
+    }
+
+    /// Whether the text at `bounds` can scroll the way a wheel movement goes, or at all without one.
+    func canScroll(byWheelMovement movement: Float? = nil, in bounds: Rectangle) -> Bool {
+        prepareLines(for: bounds)
+        guard let movement else {
+            return lastFirstLine > 0
+        }
+        return movement > 0 ? firstLine > 0 : firstLine < lastFirstLine
+    }
+
+    /// How many lines Page Up and Page Down move through.
+    var linesPerPage: Int {
+        visibleLineCount
     }
 
     // MARK: Scroll bar

@@ -233,14 +233,15 @@ public final class TextField: FormLayoutControl {
     }
 
     /// Updates focus and takes typing as ``update(in:)`` does, and reports whether Enter was pressed,
-    /// leaving what that submits to the caller.
-    func takeInput(in bounds: Rectangle) -> Bool {
+    /// leaving what that submits to the caller. A press doesn't reach a field that `isInReach` is off for,
+    /// such as one whose scrolling page cuts it off there.
+    func takeInput(in bounds: Rectangle, isInReach: Bool = true) -> Bool {
         self.bounds = bounds
         guard !isReadOnly else {
             return false
         }
         if IsMouseButtonPressed(MouseButton.left) {
-            isFocused = CheckCollisionPointRec(GetMousePosition(), bounds)
+            isFocused = isInReach && CheckCollisionPointRec(GetMousePosition(), bounds)
         }
         guard isFocused else {
             return false

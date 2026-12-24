@@ -1,6 +1,6 @@
 # Scrolling pages
 
-**Status:** approved 2026-12-24. Phases 1 and 2 of 4 are built. **Date:** 2026-12-24.
+**Status:** approved 2026-12-24. Phases 1 to 3 of 4 are built. **Date:** 2026-12-24.
 
 `<Scroll>` is a page of controls longer than the room it has.
 
@@ -37,8 +37,11 @@ hides whole rows itself, draws its own bar, and lists the names of every row's c
 - **No page in a page.** The wheel would have two answers, and nothing has needed it.
 - **A page keeps its place** when its contents change and while its tab is away. The game sends it back to the top.
 - **The wheel goes to a list or text area under the pointer first**, if it has more to show, and to the page otherwise.
+  Until the wheel rests for a third of a second, it stays with what it was scrolling, so reaching a list's end doesn't
+  start moving the page, and a list that slides under the pointer doesn't stop it.
 - **Tab scrolls to what it reaches.** It stops at the page itself only when that's too long and has nothing else to stop
   at, such as a page of help, and the arrows scroll it. Read-only text areas and logs with more to show get the same.
+  A click gives none of them the keyboard, so the arrows stay the game's.
 
 ## Risk
 
@@ -54,5 +57,5 @@ once a control.
 
 - [x] Phase 1: Read and lay out `<Scroll>`
 - [x] Phase 2: Draw it, with clipping and the bar
-- [ ] Phase 3: Wheel, mouse, and keyboard
+- [x] Phase 3: Wheel, mouse, and keyboard
 - [ ] Phase 4: A settings window in the city demo, and docs

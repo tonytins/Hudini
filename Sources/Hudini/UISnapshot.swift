@@ -82,6 +82,10 @@ public struct ControlSnapshot: Equatable, Sendable {
     public let kind: Kind
     /// Where it is on the screen.
     public let bounds: Rectangle
+    /// The part of ``bounds`` in view, where a click can reach it. It's all of it, except on a scrolling
+    /// page, which cuts off what's past its edge. It has no size for a control that's scrolled away, which
+    /// ``UIView/scrollIntoView(_:)`` brings back.
+    public let visibleBounds: Rectangle
     /// The text it shows or holds, or `nil` for none. A secure text field's is always `nil`.
     public let text: String?
     /// A slider's or progress bar's value, or `nil` for any other control.
@@ -107,13 +111,14 @@ public struct ControlSnapshot: Equatable, Sendable {
     /// Whether it has the keyboard.
     public let isFocused: Bool
 
-    /// Creates a snapshot of a control. Every parameter but the first three sets the property of
-    /// the same name, and defaults to none, or `false`.
+    /// Creates a snapshot of a control. Each parameter sets the property of the same name. Those after
+    /// `bounds` can be left out.
     ///
     /// - Parameters:
     ///   - name: The control's name.
     ///   - kind: What the control is.
     ///   - bounds: Where it is on the screen.
+    ///   - visibleBounds: The part of it in view, or `nil` for all of it.
     ///   - text: The text it shows or holds.
     ///   - value: A slider's or progress bar's value.
     ///   - rows: A list's rows, of which only the first ``maximumRows`` are kept.
@@ -128,6 +133,7 @@ public struct ControlSnapshot: Equatable, Sendable {
         name: String,
         kind: Kind,
         bounds: Rectangle,
+        visibleBounds: Rectangle? = nil,
         text: String? = nil,
         value: Float? = nil,
         rows: [String] = [],
@@ -142,6 +148,7 @@ public struct ControlSnapshot: Equatable, Sendable {
         self.name = name
         self.kind = kind
         self.bounds = bounds
+        self.visibleBounds = visibleBounds ?? bounds
         self.text = text
         self.value = value
         self.rows = Array(rows.prefix(Self.maximumRows))
@@ -227,12 +234,18 @@ extension UIView {
         let place = bounds(named: name, at: origin) ?? Rectangle(x: origin.x, y: origin.y, width: 0, height: 0)
         let popupRows = control.type == .popup ? rows(named: name) : nil
         let openRows = popupRows == nil ? nil : openRowBounds(named: name, at: origin)
-        let visibleRows = isShown(name) ? openRows ?? list?.visibleItems(in: place) ?? [] : []
+        let shownPart = visibleBounds(named: name, at: origin) ?? place
+        // A list's rows are cut off with it on a scrolling page. A popup's open list isn't on the page.
+        let listRows = list?.visibleItems(in: place)
+            .map { (index: $0.index, bounds: Clip.shared(by: $0.bounds, shownPart)) }
+            .filter { $0.bounds.height > 0 }
+        let visibleRows = isShown(name) ? openRows ?? listRows ?? [] : []
         let titles = popupRows?.map(\.title) ?? list?.items
         return ControlSnapshot(
             name: name,
             kind: ControlSnapshot.Kind(control.type),
             bounds: place,
+            visibleBounds: shownPart,
             text: isSecret || list != nil ? nil : text(named: name),
             value: value(named: name),
             rows: titles ?? [],

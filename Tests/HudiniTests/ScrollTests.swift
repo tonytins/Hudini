@@ -272,7 +272,7 @@ func aPageOnAPageIsRefused(contents: String) {
     let wide = try #require(view.bounds(named: "wide", at: origin))
     #expect(bar.geometry.bar == rectangle(295, 70, 15, 100))
     #expect(bar.geometry.bar.x == wide.x + wide.width)
-    #expect(bar.position == ScrollBar.Position(first: 0, last: 200, shown: 100))
+    #expect(bar.position == ScrollBar.Position(first: 0, last: 200, shown: 100, line: 18))
 }
 
 @Test func aPagesBarFollowsIt() throws {
@@ -295,4 +295,198 @@ func aPageOnAPageIsRefused(contents: String) {
     #expect(Clip.shared(by: page, rectangle(0, 0, 500, 500)) == page)
     let apart = Clip.shared(by: page, rectangle(20, 300, 50, 60))
     #expect(apart.width == 50 && apart.height == 0)
+}
+
+// MARK: Mouse
+
+// The page's room is 10...210 across and 20...120 down, with its bar in the last 15 pixels.
+private func point(_ x: Float, _ y: Float) -> Vector2 {
+    Vector2(x: x, y: y)
+}
+
+@Test func whatAPageCutsOffTakesNoPress() throws {
+    let view = try view(scroll(button("top", y: 0) + button("edge", y: 90) + button("low", y: 280)) + button("under", y: 100))
+    #expect(view.pressButton(at: point(20, 115), origin: .zero) == .pressed(control: "edge"))
+    #expect(view.pressButton(at: point(20, 125), origin: .zero) == nil)
+    #expect(!view.containsPoint(point(20, 125), origin: .zero))
+    view.scroll("page", to: 60)
+    #expect(view.pressButton(at: point(20, 25), origin: .zero) == nil)
+    #expect(view.pressButton(at: point(20, 55), origin: .zero) == .pressed(control: "edge"))
+}
+
+@Test func aPageIsOverWhatIsntOnOne() throws {
+    let view = try view(scroll(button("on", y: 0)) + "<Button name='off' x='10' y='20' width='100' height='60'/>")
+    #expect(view.pressButton(at: point(20, 30), origin: .zero) == .pressed(control: "on"))
+    #expect(view.pressButton(at: point(80, 70), origin: .zero) == .pressed(control: "off"))
+}
+
+@Test func cutOffSlidersAndTooltipsArentReached() throws {
+    let script = try script("<String name='tip' table='t' index='1'/>" + scroll("""
+        <Slider name='slide' x='5' y='90' width='100' height='30'/><Button name='tip' x='120' y='90' width='40' height='30' tooltip='tip'/>
+        """))
+    let view = UIView(script: script, resolveString: { _ in "Hi" })
+    #expect(!view.beginSliderDrag(at: point(30, 125), origin: .zero))
+    #expect(view.beginSliderDrag(at: point(30, 115), origin: .zero))
+    view.updateTooltip(pointer: point(140, 125), origin: .zero, elapsed: 5)
+    #expect(view.pendingTooltip == nil)
+    view.updateTooltip(pointer: point(140, 115), origin: .zero, elapsed: 0)
+    view.updateTooltip(pointer: point(140, 115), origin: .zero, elapsed: 5)
+    #expect(view.pendingTooltip == "tip")
+}
+
+@Test func aPagesBarScrollsItAndKeepsThePress() throws {
+    let view = try view(scroll("<Button name='wide' x='0' y='0' width='200' height='300'/>"))
+    func hold(_ y: Float, pressed: Bool = false, down: Bool = true) -> Bool {
+        view.updatePageBar(pointer: point(202, y), isPressed: pressed, isDown: down, time: 0, origin: .zero)
+    }
+    #expect(hold(118, pressed: true))
+    #expect(view.scrollOffset(of: "page") == 18)
+    #expect(view.pressButton(at: point(202, 118), origin: .zero) == nil)
+    #expect(!hold(118, down: false))
+    let thumb = try #require(view.pageBar(of: "page", at: .zero)).geometry.thumb
+    #expect(hold(thumb.y + 2, pressed: true) && hold(500))
+    #expect(view.scrollOffset(of: "page") == 200)
+    #expect(!hold(500, down: false))
+}
+
+private let listOnAPage = scroll("<List name='log' x='0' y='0' width='100' height='50'/>" + button("low", y: 280))
+
+@Test func theWheelGoesToAListWithMoreToShowThenThePage() throws {
+    let view = try view(listOnAPage)
+    let log = try #require(view.list(named: "log"))
+    log.items = (1...20).map(String.init)
+    _ = view.snapshot(at: .zero)
+    func target(_ movement: Float, at time: Double, _ y: Float = 30) -> String? {
+        view.wheelTarget(at: point(20, y), origin: .zero, movement: movement, time: time)
+    }
+    log.scroll(toFraction: 0)
+    #expect(target(-1, at: 1) == "log")
+    log.scroll(toFraction: 1)
+    #expect(target(-1, at: 1.1) == "log")
+    #expect(target(-1, at: 2) == "page")
+    log.scroll(toFraction: 0)
+    #expect(target(-1, at: 2.1) == "page")
+    #expect(target(-1, at: 2.6) == "log")
+    #expect(target(-1, at: 2.7, 100) == "page")
+    #expect(target(-1, at: 9, 200) == nil && target(0, at: 9) == nil)
+}
+
+@Test func smallWheelStepsAddUp() throws {
+    let view = try view(scroll(button("low", y: 280)))
+    for _ in 0..<100 {
+        view.scroll(page: "page", byWheelMovement: -0.005)
+    }
+    #expect(view.scrollOffset(of: "page") == 27)
+    view.scroll(page: "page", byWheelMovement: 1)
+    #expect(view.scrollOffset(of: "page") == 0)
+    view.scroll(page: "page", byWheelMovement: .nan)
+    #expect(view.scrollOffset(of: "page") == 0)
+}
+
+@Test func allOfAPageThatScrollsIsTheInterfaces() throws {
+    #expect(try view(scroll(button("low", y: 280))).containsPoint(point(150, 60), origin: .zero))
+    #expect(try !view(scroll(button("a", y: 0))).containsPoint(point(150, 60), origin: .zero))
+}
+
+// MARK: Keyboard
+
+@Test func tabScrollsToWhatItReaches() throws {
+    let view = try view(scroll(button("a", y: 0) + button("b", y: 150) + button("c", y: 280)))
+    var offsets: [Float] = []
+    for _ in 0..<4 {
+        _ = view.moveFocus(.forward)
+        offsets.append(view.scrollOffset(of: "page"))
+    }
+    #expect(offsets == [0, 78, 200, 0])
+}
+
+@Test func tabStopsAtAPageWithNothingElseToStopAt() throws {
+    let help = "<Text name='help' x='0' y='0' width='100' height='300' text='Help'/>"
+    let window = try view(button("before", y: 200) + scroll(help) + button("after", y: 230))
+    var reached: [String?] = []
+    for _ in 0..<3 {
+        _ = window.moveFocus(.forward)
+        reached.append(window.focusedControl)
+    }
+    #expect(reached == ["before", "page", "after"])
+    _ = window.moveFocus(.backward)
+    #expect(window.ringedControl == "page")
+    window.setHidden(true, named: "page")
+    #expect(window.focusedControl == nil)
+    #expect(try !view(scroll(button("a", y: 0) + help)).focusesPage())
+    #expect(try !view(scroll("<Text name='short' x='0' y='0' width='100' height='20' text='A'/>")).focusesPage())
+}
+
+@Test func keysScrollAPage() throws {
+    let view = try view(scroll("<Text name='help' x='0' y='0' width='100' height='300' text='Help'/>"))
+    let offsets = [.down, .pageDown, .up, .pageUp, .toEnd, .toStart].map { (key: UIView.ScrollKey) in
+        view.pressScrollKey(key, on: "page")
+        return view.scrollOffset(of: "page")
+    }
+    #expect(offsets == [18, 100, 82, 0, 200, 0])
+}
+
+@Test func tabReachesALogWithMoreToShowAndAClickDoesnt() throws {
+    let view = try view("""
+        <List name='log' x='0' y='0' width='100' height='50'/><TextArea name='read' x='0' y='60' width='100' height='50' readOnly='true'/>
+        """)
+    #expect(!view.moveFocus(.forward))
+    let log = try #require(view.list(named: "log"))
+    log.items = (1...20).map(String.init)
+    view.setText((1...20).map(String.init).joined(separator: "\n"), named: "read")
+    _ = view.selectItem(at: point(20, 20), origin: .zero, time: 0)
+    #expect(view.focusedControl == nil)
+    _ = view.moveFocus(.forward)
+    #expect(view.focusedControl == "log")
+    view.pressScrollKey(.toStart, on: "log")
+    #expect(log.scrollFraction == 0)
+    view.pressScrollKey(.down, on: "log")
+    #expect(log.scrollFraction > 0)
+    _ = view.moveFocus(.forward)
+    #expect(view.focusedControl == "read" && view.textArea(named: "read")?.isFocused == false)
+    view.pressScrollKey(.toEnd, on: "read")
+    #expect(view.textArea(named: "read")?.scrollFraction == 1)
+}
+
+@Test func pageKeysGoToWhatHasTheKeyboardThenThePointer() throws {
+    let view = try view(listOnAPage + button("off", y: 200))
+    view.list(named: "log")?.items = (1...20).map(String.init)
+    let (onLog, onPage, away) = (point(20, 30), point(20, 100), point(300, 250))
+    #expect(view.pageKeyTarget(at: onLog, origin: .zero) == "log")
+    #expect(view.pageKeyTarget(at: onPage, origin: .zero) == "page")
+    #expect(view.pageKeyTarget(at: away, origin: .zero) == nil)
+    _ = view.moveFocus(.forward)
+    #expect(view.pageKeyTarget(at: away, origin: .zero) == "log")
+    _ = view.moveFocus(.forward)
+    #expect(view.focusedControl == "low" && view.pageKeyTarget(at: onLog, origin: .zero) == "page")
+    _ = view.moveFocus(.forward)
+    view.scrollToTop(named: "page")
+    #expect(view.focusedControl == "off" && view.pageKeyTarget(at: onLog, origin: .zero) == "log")
+}
+
+@Test func aKeyBringsItsControlBackIntoView() throws {
+    let view = try view(scroll(button("a", y: 0) + button("low", y: 280)))
+    _ = view.moveFocus(.forward)
+    view.scroll("page", to: 200)
+    view.showFocusedControl()
+    #expect(view.scrollOffset(of: "page") == 0)
+}
+
+@Test func aSnapshotSaysWhatAPageHasInView() throws {
+    let view = try view(listOnAPage)
+    view.list(named: "log")?.items = ["a", "b"]
+    view.scroll("page", to: 16)
+    let parts = view.snapshot(at: .zero)
+    #expect(parts[0].bounds == rectangle(10, 4, 100, 50) && parts[0].visibleBounds == rectangle(10, 20, 100, 34))
+    #expect(parts[0].visibleRows.map(\.text) == ["a", "b"] && parts[0].visibleRows[0].bounds.y == 20)
+    #expect(parts[1].visibleBounds.height == 0 && parts[1].isShown)
+    view.scroll("page", to: 40)
+    #expect(view.snapshot(at: .zero)[0].visibleRows.isEmpty)
+}
+
+private extension UIView {
+    func focusesPage() -> Bool {
+        _ = moveFocus(.forward)
+        return focusedControl == "page"
+    }
 }

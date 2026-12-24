@@ -28,6 +28,8 @@ struct ScrollBar {
         var first: Int
         var last: Int
         var shown: Int
+        /// How far an arrow goes: one line, or its height for content placed by the pixel.
+        var line = 1
     }
 
     enum Part: Equatable {
@@ -271,10 +273,10 @@ struct ScrollBar {
 
     /// The first line after an arrow or the track scrolls once: a line, or a page less one line.
     static func step(_ part: Part, from position: Position) -> Int {
-        let page = max(1, position.shown - 1)
+        let page = max(1, position.shown - position.line)
         let change = switch part {
-        case .up: -1
-        case .down: 1
+        case .up: -position.line
+        case .down: position.line
         case .pageUp: -page
         case .pageDown: page
         case .thumb: 0

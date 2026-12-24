@@ -329,8 +329,8 @@ this way.
 ### Scrolling pages
 
 A `<Scroll>` holds a page longer than its room. The format's rules are in
-[UIScript Extended](uiscript/UIX.md#scrolling-pages). It isn't ready to use: see
-[Not yet supported](#not-yet-supported). In Swift:
+[UIScript Extended](uiscript/UIX.md#scrolling-pages). The wheel, the bar, and the keyboard scroll it
+with no code of the game's. In Swift:
 
 - `scrollToTop(named:)` sends a page back to its top, such as when its window opens again.
   Otherwise it keeps its place, even as its contents change or its tab goes away.
@@ -338,6 +338,11 @@ A `<Scroll>` holds a page longer than its room. The format's rules are in
 - `bounds(named:at:)` gives a page's room, or where something on it is now, which may be
   outside the room. `setBounds(_:named:)` places something on a page by the page's own
   corner, as the document does.
+- `containsPoint(_:origin:)` counts what's on a page only where the page shows it, and all
+  of a page that has a bar, so the wheel there isn't also the game's.
+- A snapshot's `visibleBounds` is the part of a control in view, which has no size for one
+  that's scrolled away. A tool that clicks a control brings it back with
+  `scrollIntoView(_:)` first.
 - `fittingHeight(margin:)` counts a page as its room, not its length.
 - A region or `drawButton` face on a page is cut off at the page's room, and isn't asked for
   while it's wholly out of view. If your drawing calls raylib's `BeginScissorMode`, that
@@ -800,10 +805,6 @@ the game's own package.
 A sidebar shows the rows that fit and has no scroll bar, so a pane whose row
 doesn't fit can only be selected by the host. A long title ends in an ellipsis.
 
-A `<Scroll>` draws its page and its bar, but only the game can scroll it: the wheel, the
-bar, and the keyboard don't yet, and a control scrolled out of view still takes clicks.
-Don't use one in a window yet.
-
 The caret of a text field or text area stays at the end of its text. Clicking to
 place it, moving it with the arrow keys, and selection aren't supported yet, so
 copying and cutting take the whole text. Typing in a text area reports no event.
@@ -823,7 +824,9 @@ including the changes made while VentureOS kept it. Changes to Hudini's reader:
 - **2026-12-24:** `<Box>`, read into `UIScript.boxes`, and `style` on `<Panel>`, read into
   `panelStyle`. `UIView` draws both.
 - **2026-12-24:** `<Scroll>`, read into `UIScript.scrolls`, with `UIView.scrollToTop(named:)`
-  and `scrollIntoView(_:)`. The player can't scroll one yet. `UIScriptError` gains
+  and `scrollIntoView(_:)`. `ControlSnapshot` gains `visibleBounds`. Tab now stops at logs
+  and read-only text areas with more to show, and `focusedControl` can name one, or a
+  scrolling page. Page Up and Page Down set `tookInput` when they scroll. `UIScriptError` gains
   `nestedScroll`, `bottomOffsetInScroll`, and `boxAcrossScroll`.
 - **2026-12-24:** Tab and Shift+Tab move between controls, and `UIView.focusedControl` names the
   one with the keyboard. `tookInput` covers these keys, and a slider's and checkbox's too. A

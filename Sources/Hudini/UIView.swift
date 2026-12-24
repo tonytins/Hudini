@@ -100,6 +100,12 @@ public final class UIView {
     // How far down each page the player is. A page that got shorter shows its end, and this is kept in
     // case it grows back.
     private var scrollOffsets: [String: Float] = [:]
+    // The page whose scroll bar the pointer holds, if any, and that bar.
+    private var heldPage: String?
+    private var pageScrollBar = ScrollBar()
+    // What the wheel is scrolling, until it rests, so a list at its end doesn't pass it on to the page, nor
+    // a list that slides under the pointer take it from one.
+    private var wheelHold: (name: String, time: Double)?
     // The form each control in one belongs to, by the control's name.
     private let formsByControl: [String: UIScript.Form]
     private let textFields: [String: TextField]
@@ -149,6 +155,13 @@ public final class UIView {
     // reached with Tab.
     private var focusedList: String?
 
+    // The scrolling page, list, or read-only text area the arrow keys, Home, and End scroll, if any. Only
+    // Tab gives one the keyboard: a click leaves the keys to the game.
+    private var focusedScroller: String?
+
+    // The document's controls in order, each scrolling page ahead of its first, which is where Tab goes.
+    private let tabOrder: [String]
+
     // The last control Tab reached, until a press or ``clearFocus()``, so Tab carries on from there
     // when that control was hidden, such as by the button it pressed.
     private var tabPlace: String?
@@ -156,12 +169,13 @@ public final class UIView {
     // Where Tab was when another window came in front, for ``takeBackFocus()``.
     private var asidePlace: String?
 
-    /// The control with the keyboard, if any, whichever kind it is.
+    /// The control with the keyboard, if any, whichever kind it is, or the scrolling page the arrow keys
+    /// scroll.
     ///
     /// A host that uses keys itself leaves them alone while this is set, as it was before the update.
     /// Only the front window's view gets keys, so with a ``WindowManager``, ask that one.
     public var focusedControl: String? {
-        focusedTextControl ?? focusedSlider ?? focusedCheckbox ?? focusedPopup ?? focusedButton ?? focusedList
+        focusedTextControl ?? focusedSlider ?? focusedCheckbox ?? focusedPopup ?? focusedButton ?? focusedList ?? focusedScroller
     }
     // The control with a tooltip the pointer rests on.
     private var hovered: String?
@@ -427,6 +441,10 @@ public final class UIView {
         }
         let scrollsAround = script.scrollsAround
         self.scrollsAround = scrollsAround
+        tabOrder = script.scrolls.reduce(into: script.controls.map(\.name)) { order, scroll in
+            let first = order.firstIndex { scrollsAround[$0] == scroll.name }
+            order.insert(scroll.name, at: first ?? order.count)
+        }
         scrollContents = Dictionary(grouping: scrollsAround.keys) { scrollsAround[$0] ?? "" }
         formsByControl = script.forms.reduce(into: [:]) { result, form in
             for name in form.controlNames(in: script) {
@@ -462,6 +480,8 @@ public final class UIView {
             let width = art.isPacked ? art.packedWidth : bar.width
             popupScrollBar.width = width
             popupScrollBar.art = art
+            pageScrollBar.width = width
+            pageScrollBar.art = art
             for list in lists.values {
                 list.useScrollBar(width: width, art: art)
             }
@@ -1110,6 +1130,7 @@ public final class UIView {
         focusedPopup = nil
         focusedButton = nil
         focusedList = nil
+        focusedScroller = nil
         tabPlace = nil
         asidePlace = nil
         closePopup()
@@ -1135,11 +1156,11 @@ public final class UIView {
             return
         }
         asidePlace = nil
-        guard focusedControl == nil, let control = script.control(named: place) else {
+        guard focusedControl == nil else {
             return
         }
-        if takesKeyboard(control) {
-            focus(control)
+        if takesKeyboard(place) {
+            focus(place)
         } else {
             tabPlace = place
         }
@@ -1149,7 +1170,8 @@ public final class UIView {
     /// `origin`.
     ///
     /// Use this to keep a click on the interface from also reaching the game
-    /// behind it. Boxes count, and so does the whole of a panel whose document gives it a style. A
+    /// behind it. Boxes count, and so does the whole of a panel whose document gives it a style. What's on a
+    /// scrolling page counts where the page shows it, and all of a page that has a scroll bar does. A
     /// background the host draws itself is not part of the view.
     ///
     /// - Parameters:
@@ -1161,10 +1183,37 @@ public final class UIView {
         }
         let names = script.controls.map(\.name) + script.visuals.map(\.name) + script.boxes.map(\.name)
         return names.contains { name in
-            guard isShown(name), let bounds = bounds(named: name, at: origin) else {
+            guard isShown(name), let bounds = visibleBounds(named: name, at: origin) else {
                 return false
             }
             return CheckCollisionPointRec(point, bounds)
+        } || page(at: point, origin: origin).map(isTooLong) == true
+    }
+
+    /// Where something is on the screen, or the part of it its scrolling page has in view, which has no
+    /// size when it's scrolled away.
+    func visibleBounds(named name: String, at origin: Vector2) -> Rectangle? {
+        guard let bounds = bounds(named: name, at: origin) else {
+            return nil
+        }
+        guard let scroll = scrollsAround[name], let room = self.bounds(named: scroll, at: origin) else {
+            return bounds
+        }
+        return Clip.shared(by: bounds, room)
+    }
+
+    // The scrolling page shown under a point, if any, the topmost first.
+    private func page(at point: Vector2, origin: Vector2) -> String? {
+        script.scrolls.last { scroll in
+            isShown(scroll.name)
+                && bounds(named: scroll.name, at: origin).map { CheckCollisionPointRec(point, $0) } == true
+        }?.name
+    }
+
+    // The scrolling page whose bar is under a point, if any.
+    private func pageBar(at point: Vector2, origin: Vector2) -> String? {
+        page(at: point, origin: origin).flatMap { name in
+            pageBar(of: name, at: origin).flatMap { CheckCollisionPointRec(point, $0.geometry.bar) ? name : nil }
         }
     }
 
@@ -1294,7 +1343,7 @@ public final class UIView {
     /// How far down a scrolling page is, in pixels, never past its end.
     func scrollOffset(of scroll: String) -> Float {
         layOutIfNeeded()
-        return min(scrollOffsets[scroll] ?? 0, pageOverflow(of: scroll))
+        return min(scrollOffsets[scroll] ?? 0, pageOverflow(of: scroll)).rounded()
     }
 
     /// Whether a page is longer than its room, so it has a scroll bar and can scroll.
@@ -1309,8 +1358,149 @@ public final class UIView {
             return
         }
         layOutIfNeeded()
-        scrollOffsets[name] = min(max(0, offset.rounded()), pageOverflow(of: name))
+        // Kept whole, so a trackpad's part-pixel steps add up.
+        scrollOffsets[name] = min(max(0, offset), pageOverflow(of: name))
         closeUnusablePopup()
+    }
+
+    private func scroll(_ page: String, by distance: Float) {
+        layOutIfNeeded()
+        scroll(page, to: min(scrollOffsets[page] ?? 0, pageOverflow(of: page)) + distance)
+    }
+
+    // How far a page goes for an arrow, or a third of a wheel notch: a line of text.
+    private var pageLine: Int {
+        theme.textSizes.body + Self.textLineGap
+    }
+
+    private static let wheelLines: Float = 3
+    // How long the wheel rests before it can go to something else.
+    private static let wheelRest = 0.3
+
+    /// What a wheel movement at `time`, in seconds, scrolls on the page under the pointer: the list or text
+    /// area there when it has more to show that way, and the page otherwise. Until the wheel rests, it stays
+    /// with what it was scrolling, while the pointer's still on that. It's `nil` off every page.
+    func wheelTarget(at point: Vector2, origin: Vector2, movement: Float, time: Double) -> String? {
+        guard movement != 0, let page = page(at: point, origin: origin) else {
+            return nil
+        }
+        let control = topmostControl(at: point, origin: origin) { lists[$0.name] != nil || textAreas[$0.name] != nil }?.name
+        let target: String
+        if let wheelHold, time - wheelHold.time < Self.wheelRest, wheelHold.name == page || wheelHold.name == control {
+            target = wheelHold.name
+        } else if let control, canScroll(control, byWheelMovement: movement) {
+            target = control
+        } else {
+            target = page
+        }
+        wheelHold = (target, time)
+        return target
+    }
+
+    // Whether a page, list, or text area can scroll the way a wheel movement goes, or at all without one.
+    private func canScroll(_ name: String, byWheelMovement movement: Float? = nil) -> Bool {
+        guard script.scroll(named: name) == nil else {
+            return isTooLong(name)
+        }
+        guard let bounds = bounds(named: name, at: .zero) else {
+            return false
+        }
+        return lists[name]?.canScroll(byWheelMovement: movement, in: bounds)
+            ?? textAreas[name]?.canScroll(byWheelMovement: movement, in: bounds) ?? false
+    }
+
+    /// Scrolls a page by a wheel movement. Positive values go toward its top.
+    func scroll(page: String, byWheelMovement movement: Float) {
+        guard movement.isFinite else {
+            return
+        }
+        scroll(page, by: -movement * Self.wheelLines * Float(pageLine))
+    }
+
+    /// Applies one frame of the pointer to the page scroll bar it's on or holds, and reports whether the
+    /// pointer is the bar's.
+    func updatePageBar(pointer: Vector2, isPressed: Bool, isDown: Bool, time: Double, origin: Vector2) -> Bool {
+        if isPressed {
+            heldPage = pageBar(at: pointer, origin: origin)
+        }
+        guard isDown, let name = heldPage, isShown(name), let bar = pageBar(of: name, at: origin) else {
+            heldPage = nil
+            return false
+        }
+        let result = pageScrollBar.update(
+            pointer: pointer, isPressed: isPressed, isDown: isDown, time: time, in: bar.outline, position: bar.position
+        )
+        if let first = result.first {
+            scroll(name, to: Float(first))
+        }
+        return true
+    }
+
+    /// A key that scrolls.
+    enum ScrollKey {
+        case up, down, pageUp, pageDown, toStart, toEnd
+    }
+
+    /// Scrolls a page, list, or text area by a key.
+    func pressScrollKey(_ key: ScrollKey, on name: String) {
+        if script.scroll(named: name) != nil {
+            let line = Float(pageLine)
+            let screenful = max(line, (bounds(named: name, at: .zero)?.height ?? 0) - line)
+            switch key {
+            case .up: scroll(name, by: -line)
+            case .down: scroll(name, by: line)
+            case .pageUp: scroll(name, by: -screenful)
+            case .pageDown: scroll(name, by: screenful)
+            case .toStart: scroll(name, to: 0)
+            case .toEnd: scroll(name, to: .greatestFiniteMagnitude)
+            }
+            return
+        }
+        let screenful = lists[name]?.linesPerPage ?? textAreas[name]?.linesPerPage ?? 1
+        // Positive lines go toward the start.
+        let lines = switch key {
+        case .up: 1
+        case .down: -1
+        case .pageUp: screenful
+        case .pageDown: -screenful
+        case .toStart, .toEnd: 0
+        }
+        if lines != 0 {
+            lists[name]?.scroll(byLines: lines)
+            textAreas[name]?.scroll(byLines: lines)
+        } else {
+            lists[name]?.scroll(toFraction: key == .toStart ? 0 : 1)
+            textAreas[name]?.scroll(toFraction: key == .toStart ? 0 : 1)
+        }
+    }
+
+    // This frame's keys for what the keyboard scrolls. Arrows repeat while held; Home and End don't.
+    private func pressedScrollKeys() -> [ScrollKey] {
+        let repeating: [(KeyboardKey, ScrollKey)] = [(.up, .up), (.down, .down)]
+        let single: [(KeyboardKey, ScrollKey)] = [(.home, .toStart), (.end, .toEnd)]
+        return repeating.filter { IsKeyPressed($0.0) || IsKeyPressedRepeat($0.0) }.map(\.1)
+            + single.filter { IsKeyPressed($0.0) }.map(\.1)
+    }
+
+    /// What Page Up and Page Down scroll: what the control with the keyboard shows more of, or its page.
+    /// When neither has more to show, it's the list or page under the pointer.
+    func pageKeyTarget(at point: Vector2, origin: Vector2) -> String? {
+        let focused = focusedControl
+        let list = topmostControl(at: point, origin: origin) { lists[$0.name] != nil }?.name
+        return [focused, focused.flatMap { scrollsAround[$0] }, list, page(at: point, origin: origin)]
+            .compactMap { $0 }.first { canScroll($0) }
+    }
+
+    /// Brings the control with the keyboard into view on its page, for a key that works it after the page
+    /// was scrolled away from it. One that already fills the page's room stays put.
+    func showFocusedControl() {
+        guard let name = focusedControl, let scroll = scrollsAround[name], let bounds = bounds(named: name, at: .zero),
+              let room = self.bounds(named: scroll, at: .zero) else {
+            return
+        }
+        if bounds.y > room.y || bounds.y + bounds.height < room.y + room.height {
+            scrollIntoView(name)
+        }
     }
 
     /// Scrolls a page back to its top, such as when its window opens again.
@@ -1504,6 +1694,9 @@ public final class UIView {
         if let name = focusedList, !isShown(name) {
             focusedList = nil
         }
+        if let name = focusedScroller, !isShown(name) {
+            focusedScroller = nil
+        }
         for name in textFields.keys where !isShown(name) {
             textFields[name]?.setFocused(false)
         }
@@ -1620,13 +1813,20 @@ public final class UIView {
         var events: [Event] = []
         let pointer = GetMousePosition()
         let isPressed = IsMouseButtonPressed(MouseButton.left)
-        let pressedBar = isPressed ? scrollBarControl(at: pointer, origin: origin) : nil
+        let isOnPageBar = updatePageBar(
+            pointer: pointer, isPressed: isPressed, isDown: IsMouseButtonDown(MouseButton.left), time: GetTime(), origin: origin
+        )
+        let pressedBar = isPressed ? (isOnPageBar ? heldPage : scrollBarControl(at: pointer, origin: origin)) : nil
         let typingIn = focusedTextControl
+        let typedText = typingIn.flatMap(text(named:))
+        // Set when a key works the control with the keyboard, which comes back into view.
+        var workedFocus = false
         if isPressed, pressedBar == nil {
             focusedCheckbox = nil
             focusedPopup = nil
             focusedButton = nil
             focusedList = nil
+            focusedScroller = nil
             tabPlace = nil
             if let event = pressButton(at: pointer, origin: origin) {
                 events.append(event)
@@ -1648,21 +1848,44 @@ public final class UIView {
         for key in focusedSlider == nil || typingIn != nil ? [] : pressedSliderKeys() {
             events += pressSliderKey(key)
             usedKey = true
+            workedFocus = true
         }
         for key in focusedList == nil || typingIn != nil ? [] : pressedListKeys() {
             events += [pressListKey(key, origin: origin)].compactMap { $0 }
+            usedKey = true
+            workedFocus = true
+        }
+        if let focusedScroller, focusedControl == focusedScroller {
+            for key in pressedScrollKeys() {
+                pressScrollKey(key, on: focusedScroller)
+                usedKey = true
+                workedFocus = true
+            }
+        }
+        if keys != .none, let key = Self.pressedPageKey(), let target = pageKeyTarget(at: pointer, origin: origin) {
+            pressScrollKey(key, on: target)
             usedKey = true
         }
         if focusedCheckbox != nil, IsKeyPressed(.space), let event = toggleFocusedCheckbox() {
             events.append(event)
             usedKey = true
+            workedFocus = true
         }
         if keys != .none, IsKeyPressed(.space), let focusedButton, focusedControl == focusedButton {
             events += [pressFocusedButton()].compactMap { $0 }
             usedKey = true
+            workedFocus = true
         }
         if focusedPopup != nil, openPopup == nil, IsKeyPressed(.down) || IsKeyPressed(.up) || IsKeyPressed(.space) {
+            showFocusedControl()
             openFocusedPopup()
+        }
+        // On a page, the wheel goes to one thing. Off one, a list or text area under it takes it.
+        let wheel = GetMouseWheelMove()
+        let pageUnderPointer = page(at: pointer, origin: origin)
+        let wheelTarget = wheelTarget(at: pointer, origin: origin, movement: wheel, time: GetTime())
+        if let wheelTarget, wheelTarget == pageUnderPointer {
+            scroll(page: wheelTarget, byWheelMovement: wheel)
         }
         for control in script.controls where isShown(control.name) {
             let bounds = screenRectangle(for: control.frame, named: control.name, at: origin)
@@ -1671,14 +1894,22 @@ public final class UIView {
             if let pressedBar, pressedBar != control.name {
                 continue
             }
+            let isInReach = scrollsAround[control.name] == nil || scrollsAround[control.name] == pageUnderPointer
+            let ownWheel = pageUnderPointer == nil || wheelTarget == control.name ? wheel : 0
             if !isPressed || pressedBar != nil {
-                lists[control.name]?.update(in: bounds)
+                _ = lists[control.name]?.update(in: bounds, wheel: ownWheel, isInReach: isInReach)
             }
-            if let field = textFields[control.name], field.takeInput(in: bounds),
+            if let field = textFields[control.name], field.takeInput(in: bounds, isInReach: isInReach),
                let event = submitField(control.name) {
                 events.append(event)
             }
-            _ = textAreas[control.name]?.update(in: bounds)
+            _ = textAreas[control.name]?.update(in: bounds, wheel: ownWheel, isInReach: isInReach)
+        }
+        if let typingIn, focusedControl == typingIn, text(named: typingIn) != typedText {
+            workedFocus = true
+        }
+        if workedFocus {
+            showFocusedControl()
         }
         if keys != .none, openPopup == nil {
             for (key, isDown) in [
@@ -1704,6 +1935,13 @@ public final class UIView {
         return events
     }
 
+    private static func pressedPageKey() -> ScrollKey? {
+        if IsKeyPressed(.pageUp) || IsKeyPressedRepeat(.pageUp) {
+            return .pageUp
+        }
+        return IsKeyPressed(.pageDown) || IsKeyPressedRepeat(.pageDown) ? .pageDown : nil
+    }
+
     // Tab with Alt, Control, or Command is the system's, or the game's.
     private static func isTabPressed() -> Bool {
         let others: [KeyboardKey] = [.leftAlt, .rightAlt, .leftControl, .rightControl, .leftSuper, .rightSuper]
@@ -1726,26 +1964,32 @@ public final class UIView {
     }
 
     /// Gives the keyboard to the next control that takes it, in document order and around the ends, and
-    /// reports whether there is one. Without a control to go on from, it starts at the first or last.
+    /// reports whether there is one. Without a control to go on from, it starts at the first or last. A
+    /// scrolling page scrolls to show it.
     func moveFocus(_ direction: FocusDirection) -> Bool {
-        let controls = script.controls
-        let place = (focusedControl ?? tabPlace).flatMap { name in controls.firstIndex { $0.name == name } }
+        let order = tabOrder
+        let place = (focusedControl ?? tabPlace).flatMap { order.firstIndex(of: $0) }
         let next = switch direction {
         case .forward:
-            controls[(place.map { $0 + 1 } ?? 0)...].first(where: takesKeyboard) ?? controls.first(where: takesKeyboard)
+            order[(place.map { $0 + 1 } ?? 0)...].first(where: takesKeyboard) ?? order.first(where: takesKeyboard)
         case .backward:
-            controls[..<(place ?? controls.count)].last(where: takesKeyboard) ?? controls.last(where: takesKeyboard)
+            order[..<(place ?? order.count)].last(where: takesKeyboard) ?? order.last(where: takesKeyboard)
         }
         guard let next else {
             return false
         }
         focus(next)
+        scrollIntoView(next)
         return true
     }
 
-    private func focus(_ control: UIScript.Control) {
+    private func focus(_ name: String) {
         clearFocus()
-        tabPlace = control.name
+        tabPlace = name
+        guard let control = script.control(named: name), !isReadOnlyScroller(control) else {
+            focusedScroller = name
+            return
+        }
         switch control.type {
         case .button: focusedButton = control.name
         case .checkbox: focusedCheckbox = control.name
@@ -1758,17 +2002,29 @@ public final class UIView {
         }
     }
 
-    // Whether Tab stops at a control.
-    private func takesKeyboard(_ control: UIScript.Control) -> Bool {
-        guard isShown(control.name), !disabledNames.contains(control.name) else {
+    // Whether a control is only read, so the keyboard can do no more than scroll it.
+    private func isReadOnlyScroller(_ control: UIScript.Control) -> Bool {
+        lists[control.name]?.isSelectable == false || textAreas[control.name]?.isReadOnly == true
+    }
+
+    // Whether Tab stops at a control, or at a scrolling page: one that's too long, with nothing on it to
+    // stop at.
+    private func takesKeyboard(_ name: String) -> Bool {
+        guard isShown(name), !disabledNames.contains(name) else {
             return false
+        }
+        guard let control = script.control(named: name) else {
+            return isTooLong(name) && !script.controls.contains { scrollsAround[$0.name] == name && takesKeyboard($0.name) }
+        }
+        if isReadOnlyScroller(control) {
+            return canScroll(name)
         }
         return switch control.type {
         case .button, .checkbox, .slider: true
         case .popup: canOpen(control.name)
-        case .list: lists[control.name].map { $0.isSelectable && !$0.items.isEmpty } == true
+        case .list: lists[control.name]?.items.isEmpty == false
         case .textField: textFields[control.name]?.isReadOnly == false
-        case .textArea: textAreas[control.name]?.isReadOnly == false
+        case .textArea: true
         case .text, .formattedText, .progressBar, .region, .grid: false
         }
     }
@@ -1783,11 +2039,23 @@ public final class UIView {
         return true
     }
 
-    private func topmostControl(at point: Vector2, origin: Vector2) -> UIScript.Control? {
-        script.controls.last { control in
-            isShown(control.name)
-                && CheckCollisionPointRec(point, screenRectangle(for: control.frame, named: control.name, at: origin))
+    // The control drawn last under a point, of those `isWanted` picks. A scrolling page is over what isn't on
+    // one, its bar is over everything on it, and what it cuts off isn't there.
+    private func topmostControl(
+        at point: Vector2,
+        origin: Vector2,
+        where isWanted: (UIScript.Control) -> Bool = { _ in true }
+    ) -> UIScript.Control? {
+        func topmost(on page: String?) -> UIScript.Control? {
+            script.controls.last { control in
+                scrollsAround[control.name] == page && isWanted(control) && isShown(control.name)
+                    && CheckCollisionPointRec(point, screenRectangle(for: control.frame, named: control.name, at: origin))
+            }
         }
+        guard let page = page(at: point, origin: origin) else {
+            return topmost(on: nil)
+        }
+        return pageBar(at: point, origin: origin) == nil ? topmost(on: page) ?? topmost(on: nil) : nil
     }
 
     // This frame's keys for the list with the keyboard. Arrows repeat while held; Home and End don't.
@@ -1848,7 +2116,7 @@ public final class UIView {
         guard let list = lists[control.name] else {
             return nil
         }
-        if takesKeyboard(control) {
+        if list.isSelectable, takesKeyboard(control.name) {
             focusedList = control.name
         }
         switch list.select(at: point, in: bounds, time: time) {
@@ -1908,25 +2176,19 @@ public final class UIView {
     /// Starts dragging the topmost visible, enabled slider under `point`. Pressing the track
     /// away from the thumb moves the thumb's center to the pointer.
     func beginSliderDrag(at point: Vector2, origin: Vector2) -> Bool {
-        for control in script.controls.reversed()
-        where control.type == .slider && isShown(control.name) {
-            let track = screenRectangle(for: control.frame, named: control.name, at: origin)
-            guard CheckCollisionPointRec(point, track) else {
-                continue
-            }
-            guard !disabledNames.contains(control.name) else {
-                return false
-            }
-            let thumb = sliderThumb(of: control, in: track)
-            let isVertical = Self.isVertical(track)
-            let grab = CheckCollisionPointRec(point, thumb)
-                ? (isVertical ? point.y - thumb.y : point.x - thumb.x)
-                : (isVertical ? thumb.height : thumb.width) / 2
-            draggedSlider = (control.name, grab)
-            focusedSlider = control.name
-            return true
+        guard let control = topmostControl(at: point, origin: origin, where: { $0.type == .slider }),
+              !disabledNames.contains(control.name) else {
+            return false
         }
-        return false
+        let track = screenRectangle(for: control.frame, named: control.name, at: origin)
+        let thumb = sliderThumb(of: control, in: track)
+        let isVertical = Self.isVertical(track)
+        let grab = CheckCollisionPointRec(point, thumb)
+            ? (isVertical ? point.y - thumb.y : point.x - thumb.x)
+            : (isVertical ? thumb.height : thumb.width) / 2
+        draggedSlider = (control.name, grab)
+        focusedSlider = control.name
+        return true
     }
 
     /// Moves the dragged slider toward `point`, reporting a change to a slider's value.
@@ -2071,26 +2333,21 @@ public final class UIView {
     ///   ``Event/submittedForm(form:texts:)`` for one that submits its form,
     ///   ``Event/toggled(control:isOn:)`` for an enabled checkbox, or `nil`.
     public func pressButton(at point: Vector2, origin: Vector2) -> Event? {
-        for control in script.controls.reversed()
-        where [.button, .checkbox, .popup].contains(control.type) && isShown(control.name) {
-            guard CheckCollisionPointRec(point, screenRectangle(for: control.frame, named: control.name, at: origin)) else {
-                continue
-            }
-            guard !disabledNames.contains(control.name) else {
-                return nil
-            }
-            if control.type == .popup {
-                focusedPopup = control.name
-                open(popupNamed: control.name)
-                return nil
-            }
-            guard control.type == .checkbox else {
-                return press(control.name)
-            }
-            focusedCheckbox = control.name
-            return toggleCheckbox(control.name)
+        let isPressable: (UIScript.Control) -> Bool = { [.button, .checkbox, .popup].contains($0.type) }
+        guard let control = topmostControl(at: point, origin: origin, where: isPressable),
+              !disabledNames.contains(control.name) else {
+            return nil
         }
-        return nil
+        if control.type == .popup {
+            focusedPopup = control.name
+            open(popupNamed: control.name)
+            return nil
+        }
+        guard control.type == .checkbox else {
+            return press(control.name)
+        }
+        focusedCheckbox = control.name
+        return toggleCheckbox(control.name)
     }
 
     // Presses a button that isn't disabled, which submits its form if it's the form's `submit`.
@@ -2249,8 +2506,13 @@ public final class UIView {
             Clip.begin(room)
             drawContents(of: scroll.name, at: origin, drawRegion: drawRegion)
             Clip.end()
-            if let (geometry, position) = pageBar(of: scroll.name, at: origin) {
-                popupScrollBar.draw(geometry, position: position, theme: theme)
+            if let (geometry, position, _) = pageBar(of: scroll.name, at: origin) {
+                let bar = scroll.name == heldPage ? pageScrollBar : popupScrollBar
+                bar.draw(geometry, position: position, theme: theme)
+            }
+            // Just inside its room, which may reach the window's edges.
+            if ringedControl == scroll.name {
+                theme.outlineRectangle(room, theme.accent, thickness: Self.focusRingThickness)
             }
         }
     }
@@ -2324,7 +2586,8 @@ public final class UIView {
             }
         }
         // Outside the control and over its neighbors, so it shows whatever the control looks like.
-        if let ringedControl, scrollsAround[ringedControl] == page, let bounds = bounds(named: ringedControl, at: origin) {
+        if let ringedControl, script.scroll(named: ringedControl) == nil, scrollsAround[ringedControl] == page,
+           let bounds = bounds(named: ringedControl, at: origin) {
             theme.outlineRectangle(Self.focusRing(around: bounds), theme.accent, thickness: Self.focusRingThickness)
         }
     }
@@ -2335,19 +2598,23 @@ public final class UIView {
     }
 
     /// Where a scrolling page's bar goes and what it shows, in pixels, or `nil` when the page fits. The bar
-    /// fills the width the page gave up for it.
-    func pageBar(of scroll: String, at origin: Vector2) -> (geometry: ScrollBar.Geometry, position: ScrollBar.Position)? {
+    /// fills the width the page gave up for it, and `outline` is what it's placed inside.
+    func pageBar(
+        of scroll: String,
+        at origin: Vector2
+    ) -> (geometry: ScrollBar.Geometry, position: ScrollBar.Position, outline: Rectangle)? {
         guard isTooLong(scroll), let room = bounds(named: scroll, at: origin) else {
             return nil
         }
         let position = ScrollBar.Position(
             first: Int(clamping: scrollOffset(of: scroll)),
             last: Int(clamping: pageOverflow(of: scroll)),
-            shown: Int(clamping: room.height)
+            shown: Int(clamping: room.height),
+            line: pageLine
         )
         // A bar goes inside a control's outline, and a page has none.
         let outline = Rectangle(x: room.x, y: room.y - 1, width: room.width + 1, height: room.height + 2)
-        return popupScrollBar.geometry(in: outline, position: position).map { ($0, position) }
+        return popupScrollBar.geometry(in: outline, position: position).map { ($0, position, outline) }
     }
 
     private static let focusRingThickness: Float = 2
@@ -2403,7 +2670,7 @@ public final class UIView {
         guard let name = pendingTooltip, let control = script.control(named: name), let text = tooltips[name] else {
             return
         }
-        let anchor = screenRectangle(for: control.frame, named: name, at: origin)
+        let anchor = visibleBounds(named: name, at: origin) ?? screenRectangle(for: control.frame, named: name, at: origin)
         let bounds = Self.tooltipBounds(
             textWidth: Float(theme.textWidth(of: text, size: theme.textSizes.tooltip)),
             textHeight: Float(theme.textSizes.tooltip),

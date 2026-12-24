@@ -610,6 +610,9 @@ A `<Scroll>` is a page of controls that can be longer than the room it has, and 
 - A page that's longer than its room has a scroll bar down its right edge, as a list does, and is narrower by the bar's
   width. Leave room for it beside what has a place and size of its own. A page that fits has no bar.
 - What's outside the room isn't drawn and takes no input.
+- The wheel scrolls a list or text area under the pointer while it has more to show that way, and the page otherwise.
+  Page Up and Page Down scroll the page that the control with the keyboard is on, or the one under the pointer.
+- A control reached with Tab, or worked by a key after the page was scrolled away from it, is brought into view.
 - A page holds controls, visuals, boxes, stacks, and forms. It sits in `<UIScript>`, a tab, a pane, or a form, and one in
   a form can't hold another. A page on a page, in a stack, or in a grid refuses the document.
 - A box `around` a stack is on the same page as the stack, or both are on none.
@@ -707,6 +710,9 @@ document says nothing more about it, so list controls in the order someone would
 - Tab stops at buttons, checkboxes, sliders, popups with rows, selectable lists with items, and text
   fields and areas that aren't `readOnly`. It
   passes over what's hidden or disabled, and goes around at the ends.
+- Tab also stops at what can only be scrolled, while it has more to show: a list that isn't selectable, a `readOnly`
+  text area, and a [scrolling page](#scrolling-pages) with nothing else on it to stop at. Up, Down, Home, and End
+  scroll it. A click doesn't give it the keyboard.
 - Space or Enter presses a button with the keyboard.
 - In a selectable list, once clicked or reached, Up, Down, Home, and End move the choice, which reports `selected` as a
   click does. Enter submits the chosen item as a double-click does, in place of the `default` button.
@@ -1034,7 +1040,7 @@ A handler checks the kind, so `submitted` from a list and from a field are told 
 ## Compatibility
 
 Every element and attribute in this spec is part of one format. A reader may implement part of it, as Hudini doesn't
-read submenus or finish scrolling pages yet, so the rules below make a partial reader safe: a document that uses what a reader lacks is
+read submenus yet, so the rules below make a partial reader safe: a document that uses what a reader lacks is
 refused, or drawn plainer but still correct, never drawn wrong.
 
 A reader treats documents it doesn't fully understand like this:
@@ -1090,7 +1096,7 @@ The format leaves to the host everything about live data and drawing. A host:
 ### Hudini
 
 Hudini reads version 1, all of this spec but submenus, which it refuses (`UIScriptError.unsupportedSubmenu`) until it
-shows them. It lays out and draws a [scrolling page](#scrolling-pages) and its bar, but the player can't scroll it yet. A host can also read a game's windows with an [appearance](../UISCRIPT.md#appearances): a separate
+shows them. A host can also read a game's windows with an [appearance](../UISCRIPT.md#appearances): a separate
 document of images, styles, fonts, themes, and scroll bar art they share, which a window uses by name without
 declaring. It isn't part of this spec, and no element of it appears in a window. [UISCRIPT.md](../UISCRIPT.md) says
 how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files into the same model.
@@ -1101,7 +1107,8 @@ Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10,
 Changes before the draft are in Hudini's history.
 
 - **2026-12-24:** `<Scroll>`, a page of controls longer than its room. A reader from before refuses it as an unknown
-  element; `version` stays `1`. Hudini draws it, and the player can't scroll it yet.
+  element; `version` stays `1`. Tab also stops at a list or `readOnly` text area that can
+  only be scrolled.
 - **2026-12-24:** Tab moves the keyboard between controls. Nothing in the format changed; `version` stays `1`. A selectable
   list takes the arrow keys and Enter.
 - **2026-12-24:** `default` and `cancel` on `<Form>`, the buttons Enter and Escape press. A reader from before ignores

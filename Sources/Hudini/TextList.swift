@@ -169,6 +169,21 @@ public final class TextList {
     /// the same item within `doubleClickInterval` makes a double-click.
     @discardableResult
     public func update(in bounds: Rectangle) -> Event? {
+        let event = update(in: bounds, wheel: GetMouseWheelMove())
+        if CheckCollisionPointRec(GetMousePosition(), bounds), !IsMouseButtonPressed(MouseButton.left), !scrollBar.isHeld {
+            if IsKeyPressed(KeyboardKey.pageUp) {
+                scroll(byLines: visibleLineCount)
+            } else if IsKeyPressed(KeyboardKey.pageDown) {
+                scroll(byLines: -visibleLineCount)
+            }
+        }
+        return event
+    }
+
+    /// Updates as ``update(in:)`` does, with the wheel movement that's the list's, and leaving Page Up and
+    /// Page Down to the caller. The wheel doesn't reach a list that `isInReach` is off for, such as one
+    /// whose scrolling page cuts it off there.
+    func update(in bounds: Rectangle, wheel: Float, isInReach: Bool = true) -> Event? {
         prepareLines(for: bounds)
         let mouse = GetMousePosition()
         let tookPointer = updateScrollBar(
@@ -182,19 +197,28 @@ public final class TextList {
             return nil
         }
         guard IsMouseButtonPressed(MouseButton.left) else {
-            guard CheckCollisionPointRec(mouse, bounds) else {
-                return nil
-            }
-            scroll(byWheelMovement: GetMouseWheelMove())
-            if IsKeyPressed(KeyboardKey.pageUp) {
-                scroll(byLines: visibleLineCount)
-            } else if IsKeyPressed(KeyboardKey.pageDown) {
-                scroll(byLines: -visibleLineCount)
+            if isInReach, CheckCollisionPointRec(mouse, bounds) {
+                scroll(byWheelMovement: wheel)
             }
             return nil
         }
 
         return select(at: mouse, in: bounds, time: GetTime())
+    }
+
+    /// Whether the content at `bounds` can scroll the way a wheel movement goes, or at all without one.
+    func canScroll(byWheelMovement movement: Float? = nil, in bounds: Rectangle) -> Bool {
+        prepareLines(for: bounds)
+        let last = max(0, lines.count - visibleLineCount)
+        guard let movement else {
+            return last > 0
+        }
+        return movement > 0 ? firstVisibleLine > 0 : firstVisibleLine < last
+    }
+
+    /// How many lines Page Up and Page Down move through.
+    var linesPerPage: Int {
+        visibleLineCount
     }
 
     // MARK: Scroll bar
