@@ -49,6 +49,11 @@ jobs:
           --source-service-base-url "https://github.com/${{ github.repository }}/blob/${{ github.sha }}" \
           --checkout-path "$GITHUB_WORKSPACE" \
           --output-path ./site
+    # DocC colors code by the name it shows, and doesn't know .uix is XML.
+    - name: Color the tutorial's documents
+      run: |
+        find ./site/data/tutorials -name '*.json' \
+          -exec sed -i -E 's/"syntax" ?: ?"uix"/"syntax":"xml"/g' {} +
     - name: Redirect the site root to the documentation
       run: |
         echo '<!doctype html><meta http-equiv="refresh" content="0; url=documentation/hudini/">' > ./site/index.html
