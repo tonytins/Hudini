@@ -71,6 +71,9 @@ itself, which can be built and passed anywhere and only draws on the main actor.
 
 ## Installation
 
+New to Hudini? [Getting Started](https://tonytins.github.io/Hudini/documentation/hudini/getting-started/)
+goes from an empty package to a working window.
+
 Add Hudini and raylib-swift to your package dependencies. Add both products to
 the target that uses the library:
 

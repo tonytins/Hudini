@@ -2,87 +2,115 @@
 
 Windows, controls, and menus for games built with raylib-swift.
 
+@Metadata {
+    @PageImage(purpose: card, source: "demo-city", alt: "A city map with a budget window in front of it.")
+}
+
 ## Overview
 
-Hudini (HUD plus Houdini) draws a game's interface with raylib. A window or panel
-can come from a UIScript document, an XML file that lays out its controls, which
-``UIScript`` reads and ``UIView`` brings to life. Hudini's components also work on
-their own, around content the game draws itself.
+Hudini (HUD plus Houdini) draws a game's interface with raylib. You describe a window in a
+short document, hand it to Hudini, and get back what the player did.
 
-The game owns the loop. Each frame it calls `update` on the components that take
-input, then `draw`, and handles the events they report. Hudini never opens the
-window or loads a texture or font itself: the game supplies them and unloads them.
+![A city game: a map under a palette of tools, a status bar, and a budget window in front that leads with what the city makes each month.](demo-city)
 
-Types that draw or read input are main-actor isolated, as raylib-swift's functions
-are. The document model, ``UIScript`` and ``Appearance``, isn't, so documents can be
-read off the main actor.
+- **New to Hudini?** <doc:Getting-Started> takes you from an empty package to a window that answers.
+- **Looking for something?** The types are grouped below by what they're for.
 
-The format's details, and which parts of the UIScript spec Hudini reads, are in
-`docs/UISCRIPT.md` in the repository.
+### How it fits into your game
+
+Your game stays in charge. It owns the loop, and each frame it calls `update` on the parts that
+take input, handles the events they report, and calls `draw`. Hudini never opens the window or
+loads your textures and fonts: the game supplies them, and unloads them.
+
+A window or panel can come from a UIScript document, an XML file that lays out its controls.
+``UIScript`` reads one, and ``UIView`` brings it to life. The parts also work on their own,
+around whatever the game draws itself.
+
+Types that draw or read input are on the main actor, as raylib-swift's functions are. The
+documents, ``UIScript`` and ``Appearance``, aren't, so they can be read in the background.
+
+### What it can look like
+
+Without a look of your own, you get Hudini's: slate with an amber accent, or its light twin. The
+rest is up to the game. These are all from Hudini's demo.
+
+@Row {
+    @Column {
+        ![A menu of four demos in dark slate, with the first row outlined in amber.](demo-menu)
+
+        Hudini's own look
+    }
+    @Column {
+        ![A chat window over a control panel, in periwinkle blue with green buttons.](demo-sims)
+
+        A look in the style of The Sims
+    }
+    @Column {
+        ![A desktop with a menu open from the bar along its top, and two windows.](demo-pearos)
+
+        A desktop with a menu bar
+    }
+}
+
+The document format has a [specification](https://github.com/tonytins/Hudini/blob/main/docs/uiscript/UIX.md)
+of its own, and [UIScript in Hudini](https://github.com/tonytins/Hudini/blob/main/docs/UISCRIPT.md)
+says how a game uses each part of it.
 
 ## Topics
 
-### Documents
+### Essentials
 
+- <doc:Getting-Started>
 - ``UIScript``
 - ``UIView``
-- ``Appearance``
-- ``UIScriptError``
-
-### Windows
-
 - ``WindowFrame``
 - ``WindowManager``
-- ``NoticePanel``
-- ``ConfirmPanel``
-
-### Menus
-
-- ``MenuBar``
-- ``UIScript/Menu``
-- ``UIScript/MenuItem``
-- ``UIScript/Shortcut``
-- ``MenuBar/StatusItem``
-- ``UIScript/StatusItem``
-
-### Controls
-
-- ``TextField``
-- ``TextArea``
-- ``TextList``
-- ``ButtonRow``
-- ``IconToolbar``
-- ``PopupRow``
-
-### Layout
-
-- ``Container``
-- ``ContainerItem``
-- ``ContainerLayout``
-- ``ContentPlacement``
-- ``UIScript/Stack``
-- ``UIScript/Scroll``
-- ``UIScript/Box``
-- ``UIScript/Grid``
-- ``UIScript/Tab``
-- ``UIScript/Pane``
-- ``UIScript/Form``
-- ``FormLayout``
-- ``FormLayoutControl``
-- ``TextWrapper``
-
-### Snapshots
-
-- ``ControlSnapshot``
-- ``WindowSnapshot``
 
 ### Look
 
 - ``InterfaceTheme``
+- ``Appearance``
 - ``BuiltInFont``
-- ``Appearance/Theme``
 - ``InterfaceScale``
 
-### World View
+### Menus
+
+- ``MenuBar``
+
+### Questions and Notices
+
+- ``ConfirmPanel``
+- ``NoticePanel``
+
+### Controls on Their Own
+
+- ``TextField``
+- ``TextArea``
+- ``TextList``
+- ``PopupRow``
+- ``ButtonRow``
+- ``IconToolbar``
+
+### Laying Out Your Own Content
+
+- ``FormLayout``
+- ``FormLayoutControl``
+- ``Container``
+- ``ContainerItem``
+- ``ContainerLayout``
+- ``ContentPlacement``
+- ``TextWrapper``
+
+### The Game World
 
 - ``ViewportCamera``
+
+### Checking and Errors
+
+- ``UIScriptError``
+- ``WindowSnapshot``
+- ``ControlSnapshot``
+
+### Old Names
+
+- ``UIScriptView``

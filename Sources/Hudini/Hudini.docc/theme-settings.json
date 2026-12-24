@@ -1,0 +1,12 @@
+{
+  "theme": {
+    "color": {
+      "link": { "light": "#7A5000", "dark": "#F0BE5A" },
+      "documentation-intro-fill": { "light": "#E6E9ED", "dark": "#222831" },
+      "documentation-intro-accent": { "light": "#8A5A00", "dark": "#F0BE5A" },
+      "documentation-intro-title": { "light": "#20262E", "dark": "#E8ECF2" },
+      "documentation-intro-figure": { "light": "#20262E", "dark": "#E8ECF2" },
+      "documentation-intro-eyebrow": { "light": "#4E5966", "dark": "#A9B4C2" }
+    }
+  }
+}

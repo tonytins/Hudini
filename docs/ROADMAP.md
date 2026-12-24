@@ -378,6 +378,19 @@ together: one thing leads, what's chosen is filled, and color means something. T
   Linux in every scene, and with keys and clicks in the menu, the Sims style's chat, modes,
   and Find a Lot, and the city's budget and tools.
 
+## Kodkod — Documentation to learn from
+
+Every type is documented, but nothing takes a newcomer from an empty package to a game. The
+[design note](design/2026-12-24-documentation.md) has the plan for the documentation site.
+
+- [x] Give the site an introduction with pictures, group every type and the main types' members by
+  what they're for, and write [Getting Started](https://tonytins.github.io/Hudini/documentation/hudini/getting-started/).
+  Its code compiles with the library, and the guide was followed in a fresh package.
+- [ ] Move the guides from the README and [UISCRIPT.md](UISCRIPT.md) to the site, and add the ones
+  that are missing.
+- [ ] Teach Hudini with a tutorial that builds a lemonade stand, whose every step is compiled.
+- [ ] Give each demo a page that says what it teaches, and the main types examples.
+
 ## Later
 
 Pinned, not scheduled. What a game asks for goes first.

@@ -19,8 +19,13 @@ This file holds the rules every change follows. Read the guide for the work at h
 
 - `Sources/Hudini` holds the library: the UIScript model and its readers (`UIScript*.swift`, and `UISReader.swift` for
   `.uis` files), the views that lay a document out (`UIView.swift`), the windows and their manager, and the controls.
-  Its DocC catalogue is `Hudini.docc`. `FigtreeData.swift` is the built-in font as text; don't open or edit it by hand.
+  Its DocC catalogue is `Hudini.docc`: `Hudini.md` is the site's front page, `Articles` the guides, `Extensions` the
+  topic groups of types with many members, and `Resources` the pictures. `FigtreeData.swift` is the
+  built-in font as text; don't open or edit it by hand.
 - `Tests/HudiniTests` covers it. Some tests read the demo's documents.
+- `Snippets` holds the code the guides show, as small programs `swift build` compiles for Hudini and never for the games
+  that depend on it.
+- `Scripts/docs-pictures.sh` retakes the guides' pictures from the snippets and the demo, on Linux.
 - `Demo` is a package of its own, which depends on this checkout by path. Keep it out of the root `Package.swift`, so
   games that depend on Hudini never see or build it.
 
@@ -40,7 +45,7 @@ The demo (`Demo/Sources/hudini-demo`) opens on a menu (`Menu.swift`), in Hudini'
 ## Build and test
 
 ```sh
-swift build                                   # the library; must build with no new warnings
+swift build                                   # the library and Snippets; must build with no new warnings
 swift test                                    # its tests
 swift build --package-path Demo               # the demo
 swift test --package-path Demo                # the demo's own content, such as its CST text
@@ -67,7 +72,8 @@ that ran and anything that couldn't be checked.
   isolation; the library doesn't, so its isolation shows on each declaration.
 - Read input and update state before drawing, and keep drawing free of state changes.
 - Give each new public symbol a DocC comment, with `- Parameters:` when it takes more than one, and add new types to a
-  group in `Sources/Hudini/Hudini.docc/Hudini.md`.
+  group in `Sources/Hudini/Hudini.docc/Hudini.md`. A nested type, or a member of a type with a page in `Extensions`,
+  goes in a group there.
 
 ## Dependencies
 
@@ -153,6 +159,8 @@ Describe only what works today.
   Hudini reads it changes, and `docs/UISCRIPT.md` when how Hudini reads or shows a document changes.
 - `docs/ROADMAP.md`: tick what landed, with what checked it.
 - `README.md` when a feature or the setup changes, and the DocC catalogue with the public API.
+- A guide's Swift comes from a file in `Snippets`, shown with `@Snippet`, so it can't stop compiling unnoticed. Its
+  pictures come from `Scripts/docs-pictures.sh`: retake them when what they show changes, and keep them under 2 MB in all.
 - This file when the layout or the rules change.
 
 State breaking changes, new dependencies, and anything you couldn't check in the commit message. If you notice a risk
