@@ -1,4 +1,4 @@
-// Popups: how they're read, what they hold, and where an open list goes. These run without a window,
+// Popups: how they're read, what they hold, where an open list goes, and what it does with input. These run without a window,
 // so text measures as nothing in a view, and the layout tests measure 10 pixels a character.
 
 import Foundation
@@ -218,9 +218,9 @@ private func list(count: Int) -> PopupList {
 
 @Test func theListIsAsWideAsItsWidestRowWithinItsArea() {
     var list = PopupList()
-    // 100 for the longer line, 16 and 30 for the figure, and 24 for the edges.
+    // 100 for the longer line, 16 and 30 for the figure, 18 for the tick, and 24 for the edges.
     list.rows = [PopupRow(name: "a", title: "Low", detail: "Costs less", figure: "-$5"), PopupRow(name: "b", title: "High")]
-    #expect(layout(list, by: rectangle(0, 0, 50, 20)).bounds.width == 170)
+    #expect(layout(list, by: rectangle(0, 0, 50, 20)).bounds.width == 188)
     #expect(layout(list, by: rectangle(0, 0, 200, 20)).bounds.width == 200)
     #expect(layout(list, by: rectangle(0, 0, 50, 20), in: rectangle(0, 0, 90, 300)).bounds.width == 90)
 }
@@ -241,9 +241,9 @@ private func list(count: Int) -> PopupList {
     #expect(placed.isScrolling && placed.shownCount == 14)
     #expect(placed.visibleRows == 20..<34)
     #expect(placed.bounds.height == 288)
-    // 30 for the words, 24 for the edges, and 15 for the scroll bar, which the rows stop short of.
-    #expect(placed.bounds.width == 69)
-    #expect(placed.rowBounds(20)?.width == 46)
+    // 30 for the words, 18 for the tick, 24 for the edges, and 15 for the scroll bar, which the rows stop short of.
+    #expect(placed.bounds.width == 87)
+    #expect(placed.rowBounds(20)?.width == 64)
     #expect(placed.rowBounds(19) == nil)
 
     list.pickedName = "49"
@@ -279,4 +279,191 @@ private func list(count: Int) -> PopupList {
 
 @Test func aPopupWithNoRowsIsDisabledInASnapshot() throws {
     #expect(try #require(view(pick).snapshot(at: .zero).first).isDisabled)
+}
+
+// MARK: Input
+
+// The view's list opens at 10, 40, and is 14 for its text and 8 around it, so rows are 22 tall from 44.
+private func rowCenter(_ index: Int) -> Vector2 {
+    Vector2(x: 50, y: 44 + (Float(index) * 22) + 11)
+}
+
+private let onButton = Vector2(x: 50, y: 30)
+private let elsewhere = Vector2(x: 300, y: 250)
+
+private func press(_ point: Vector2) -> PopupInput {
+    PopupInput(pointer: point, isPressed: true, isDown: true)
+}
+
+private func openView(_ names: String...) throws -> UIView {
+    let view = try view(pick)
+    view.setRows(names.map { PopupRow(name: $0, title: $0.capitalized) }, named: "pick")
+    #expect(view.pressButton(at: onButton, origin: .zero) == nil)
+    #expect(view.openPopup == "pick" && view.focusedPopup == "pick")
+    return view
+}
+
+@Test func pressingARowPicksItAndClosesTheList() throws {
+    let view = try openView("low", "high")
+    #expect(view.updatePopup(press(rowCenter(1)), at: .zero) == [.selected(control: "pick", index: 1, item: "high")])
+    #expect(view.picked(named: "pick") == "high" && view.openPopup == nil)
+    #expect(view.focusedPopup == "pick")
+}
+
+@Test func pickingTheSameRowReportsNothing() throws {
+    let view = try openView("low", "high")
+    view.setPicked("low", named: "pick")
+    #expect(view.updatePopup(press(rowCenter(0)), at: .zero).isEmpty)
+    #expect(view.openPopup == nil)
+}
+
+@Test func aDisabledRowCantBePickedButTakesTheHighlight() throws {
+    let view = try view(pick)
+    view.setRows([PopupRow(name: "a", title: "A", isDisabled: true), PopupRow(name: "b", title: "B")], named: "pick")
+    view.open(popupNamed: "pick", fromKeyboard: true)
+    #expect(view.updatePopup(PopupInput(keys: [.pick]), at: .zero).isEmpty)
+    #expect(view.updatePopup(press(rowCenter(0)), at: .zero).isEmpty)
+    #expect(view.openPopup == "pick" && view.picked(named: "pick") == nil)
+}
+
+@Test func aPressBesideTheListOnlyClosesIt() throws {
+    let beside = try openView("low", "high")
+    #expect(beside.updatePopup(press(elsewhere), at: .zero).isEmpty)
+    #expect(beside.openPopup == nil && beside.focusedPopup == nil)
+
+    let button = try openView("low", "high")
+    #expect(button.updatePopup(press(onButton), at: .zero).isEmpty)
+    #expect(button.openPopup == nil && button.focusedPopup == "pick")
+
+    // The list's own edge isn't a row, and isn't beside it.
+    let edge = try openView("low", "high")
+    _ = edge.updatePopup(press(Vector2(x: 50, y: 42)), at: .zero)
+    #expect(edge.openPopup == "pick")
+}
+
+@Test func theKeysMoveAndPick() throws {
+    let view = try openView("low", "middle", "high")
+    let events = view.updatePopup(PopupInput(keys: [.down, .down, .pick]), at: .zero)
+    #expect(events == [.selected(control: "pick", index: 1, item: "middle")])
+
+    view.openFocusedPopup()
+    #expect(view.openPopup == "pick")
+    #expect(view.updatePopup(PopupInput(keys: [.close, .down, .pick]), at: .zero).isEmpty)
+    #expect(view.openPopup == nil && view.focusedPopup == "pick" && view.picked(named: "pick") == "middle")
+}
+
+@Test func enterWithNothingHighlightedPicksNothing() throws {
+    let view = try openView("low", "high")
+    #expect(view.updatePopup(PopupInput(keys: [.pick]), at: .zero).isEmpty)
+    #expect(view.openPopup == "pick")
+}
+
+@Test func onlyAPointerThatMovesTakesTheHighlight() throws {
+    let view = try openView("low", "middle", "high")
+    _ = view.updatePopup(PopupInput(pointer: rowCenter(2)), at: .zero)
+    // It was there when the list opened, so the keys start from the top.
+    _ = view.updatePopup(PopupInput(pointer: rowCenter(2), keys: [.down]), at: .zero)
+    let events = view.updatePopup(PopupInput(pointer: rowCenter(2), keys: [.pick]), at: .zero)
+    #expect(events == [.selected(control: "pick", index: 0, item: "low")])
+
+    view.openFocusedPopup()
+    _ = view.updatePopup(PopupInput(pointer: rowCenter(1)), at: .zero)
+    let moved = view.updatePopup(PopupInput(pointer: rowCenter(2), keys: [.pick]), at: .zero)
+    #expect(moved == [.selected(control: "pick", index: 2, item: "high")])
+}
+
+@Test func aDisabledOrEmptyPopupTakesThePressAndStaysClosed() throws {
+    let view = try view("<Button name='under' x='10' y='20' width='100' height='20'/>" + pick)
+    #expect(view.pressButton(at: onButton, origin: .zero) == nil)
+    view.setRows(rows("a"), named: "pick")
+    view.setDisabled(true, named: "pick")
+    #expect(view.pressButton(at: onButton, origin: .zero) == nil)
+    #expect(view.openPopup == nil)
+}
+
+@Test func oneListIsOpenAcrossEveryView() throws {
+    let first = try openView("a")
+    let second = try openView("b")
+    #expect(first.openPopup == nil && second.openPopup == "pick")
+}
+
+// MARK: Moving through a long list
+
+private func moved(_ list: PopupList, _ keys: PopupInput.Key...) -> (highlighted: Int?, visible: Range<Int>) {
+    var list = list
+    let button = rectangle(50, 40, 20, 20)
+    for key in keys {
+        list.move(key, in: layout(list, by: button))
+    }
+    return (list.highlighted, layout(list, by: button).visibleRows)
+}
+
+@Test func theHighlightStopsAtTheEndsAndStaysInView() {
+    let long = list(count: 50)
+    #expect(moved(long, .up) == (49, 36..<50))
+    #expect(moved(long, .down, .up) == (0, 0..<14))
+    #expect(moved(long, .home, .pageDown) == (13, 0..<14))
+    #expect(moved(long, .home, .pageDown, .down) == (14, 1..<15))
+    #expect(moved(long, .end, .down) == (49, 36..<50))
+    #expect(moved(long, .end, .pageUp, .up) == (35, 35..<49))
+}
+
+@Test func aLetterGoesToTheNextRowThatStartsWithIt() {
+    var list = PopupList()
+    list.rows = rows("painted", "kerbed", "patrols", "école")
+    #expect(moved(list, .character("p")).highlighted == 0)
+    #expect(moved(list, .character("p"), .character("P")).highlighted == 2)
+    #expect(moved(list, .character("p"), .character("p"), .character("p")).highlighted == 0)
+    #expect(moved(list, .character("É")).highlighted == 3)
+    #expect(moved(list, .home, .character("x")).highlighted == 0)
+}
+
+@Test func theWheelScrollsAndStopsAtTheEnds() {
+    var list = list(count: 50)
+    let button = rectangle(50, 40, 20, 20)
+    func turn(_ movement: Float) -> Int {
+        list.scroll(byWheel: movement, in: layout(list, by: button))
+        return layout(list, by: button).first
+    }
+    #expect(turn(-1) == 2)
+    #expect(turn(-0.25) == 2)
+    #expect(turn(-0.25) == 3)
+    #expect(turn(-1000) == 36)
+    #expect(turn(1) == 34)
+    #expect(turn(1000) == 0)
+    #expect(turn(.nan) == 0)
+}
+
+@Test func theScrollBarTakesItsPressesAndScrolls() throws {
+    let view = try view(pick)
+    view.popupArea = area
+    view.setRows((0..<50).map { PopupRow(name: "\($0)", title: "Row") }, named: "pick")
+    view.open(popupNamed: "pick")
+    let layout = try #require(view.openPopupLayout(at: .zero))
+    #expect(layout.isScrolling)
+    let bottomArrow = Vector2(x: layout.bounds.x + layout.bounds.width - 5, y: layout.bounds.y + layout.bounds.height - 5)
+    #expect(view.updatePopup(press(bottomArrow), at: .zero).isEmpty)
+    #expect(view.openPopup == "pick")
+    #expect(view.openPopupLayout(at: .zero)?.first == 1)
+}
+
+// MARK: Windows
+
+@Test func anOpenListHoldsAWindowManagersInputAndKeepsToItsWorkArea() throws {
+    let windows = WindowManager()
+    windows.workArea = rectangle(0, 0, 800, 200)
+    let (view, other) = (try pickView("a", "b"), try pickView("a"))
+    let (frame, otherFrame) = (WindowFrame(view: view), WindowFrame(view: other))
+    windows.open(otherFrame, at: Vector2(x: 400, y: 0))
+    windows.open(frame, at: .zero)
+    #expect(view.popupArea == windows.workArea)
+    #expect(!windows.contains(Vector2(x: 790, y: 590)))
+
+    view.open(popupNamed: "pick")
+    #expect(windows.hasOpenPopup && windows.contains(Vector2(x: 790, y: 590)))
+    windows.bringToFront(otherFrame)
+    #expect(!windows.hasOpenPopup && view.openPopup == nil)
+
+    windows.workArea = nil
+    #expect(view.popupArea == nil)
 }

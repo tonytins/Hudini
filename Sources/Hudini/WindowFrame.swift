@@ -237,7 +237,10 @@ public final class WindowFrame {
     /// `workArea`.
     public var workArea: Rectangle? {
         get { placement.area }
-        set { placement.area = newValue }
+        set {
+            placement.area = newValue
+            view?.popupArea = newValue
+        }
     }
 
     /// The area the window is kept in: `workArea`, or the screen without one.
@@ -604,6 +607,8 @@ public final class WindowFrame {
     /// While the menu bar takes the input, such as while one of its menus is open, nothing else in
     /// the window does. An item picked from it reports as the view's `.pressed` with its name.
     ///
+    /// While a popup's list is open, it takes the input instead, the menu bar's included.
+    ///
     /// While the title is being edited, the keyboard is the title's. A click on one of the window's
     /// toolbar items keeps the edit, so an item such as Go can act on what was typed, which the
     /// view's ``UIView/text(named:)`` returns. Escape or a click anywhere else puts the old text back. raylib
@@ -611,6 +616,12 @@ public final class WindowFrame {
     public func updateWindow(in bounds: Rectangle) -> [Event] {
         guard let view else {
             preconditionFailure("updateWindow(in:) needs a frame made with init(view:)")
+        }
+        let content = viewBounds(in: bounds)
+        let corner = Vector2(x: content.x, y: content.y)
+        // An open list takes everything, the title bar's and menus' input included.
+        if view.openPopup != nil {
+            return view.update(at: corner).map(Event.view)
         }
         if hasMenuBar {
             let picked = updateMenuBar(.current(), in: bounds)
@@ -642,8 +653,9 @@ public final class WindowFrame {
         guard !gripHasPointer else {
             return events
         }
-        let content = viewBounds(in: bounds)
-        events += view.update(at: Vector2(x: content.x, y: content.y)).map(Event.view)
+        // Worked out again, since a resize above may have moved it.
+        let placed = viewBounds(in: bounds)
+        events += view.update(at: Vector2(x: placed.x, y: placed.y)).map(Event.view)
         return events
     }
 
@@ -796,7 +808,7 @@ public final class WindowFrame {
     // accent while the pointer is on it or dragging it.
     private func drawGrip(in bounds: Rectangle) {
         let grip = Self.gripBounds(bounds)
-        let color = isResizing || CheckCollisionPointRec(GetMousePosition(), grip) ? theme.accent : theme.secondaryText
+        let color = isResizing || CheckCollisionPointRec(UIView.drawingPointer, grip) ? theme.accent : theme.secondaryText
         let right = Int(clamping: grip.x + grip.width) - 4
         let bottom = Int(clamping: grip.y + grip.height) - 4
         for row in 0..<3 {
@@ -817,7 +829,7 @@ public final class WindowFrame {
         let edge = Int(clamping: strip.x + strip.width)
         DrawLine(edge, Int(clamping: strip.y), edge, Int(clamping: strip.y + strip.height), theme.border)
         theme.outlineRectangle(bounds, theme.border)
-        let mouse = GetMousePosition()
+        let mouse = UIView.drawingPointer
         BeginScissorMode(Int(clamping: strip.x), Int(clamping: strip.y), Int(clamping: strip.width), Int(clamping: strip.height))
         defer { EndScissorMode() }
         for (index, pane) in panes.enumerated() {
@@ -847,8 +859,15 @@ public final class WindowFrame {
         view?.drawTooltip(at: Vector2(x: content.x, y: content.y))
     }
 
+    /// Draws the open list of the view's popup, if any, for a frame around a view. Call this after
+    /// drawing every window, so nothing covers it. ``WindowManager/draw()`` does it for its windows.
+    public func drawPopup(in bounds: Rectangle) {
+        let content = viewBounds(in: bounds)
+        view?.drawPopup(at: Vector2(x: content.x, y: content.y))
+    }
+
     private func drawBar(in bounds: Rectangle) {
-        let mouse = GetMousePosition()
+        let mouse = UIView.drawingPointer
         theme.fillRectangle(bounds, theme.panel)
         var bar = bounds
         bar.height = Float(WindowFrame.titleHeight)

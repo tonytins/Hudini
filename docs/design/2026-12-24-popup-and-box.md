@@ -1,6 +1,6 @@
 # Pop-up lists and boxes
 
-**Status:** approved 2026-12-24. Phases 1 and 2 are built. **Date:** 2026-12-24.
+**Status:** approved 2026-12-24. Phases 1 to 3 are built. **Date:** 2026-12-24.
 
 `<Popup>` is a button that shows one choice and opens a list to pick another. `<Box>` is a filled, outlined
 rectangle behind everything else. `<Panel>` gains a `style`, and both work in one as they do in a window.
@@ -36,11 +36,11 @@ view.setPicked("volunteers", named: "watchLevel")
 - **It draws over everything**, past its window's edge, and stays inside the work area.
 - **It takes all input while open.** A click elsewhere only closes it, so it never also presses what's underneath or
   builds on the map. Nothing under it lights up or shows a tooltip.
-- **Keys:** the arrows, Home, End, and a letter move the highlight. Enter or Space picks. Escape or Tab closes it, and
-  its button keeps the keyboard, so the arrows open it again.
+- **Keys:** the arrows, Page Up, Page Down, Home, End, and a letter move the highlight. Enter or Space picks. Escape or
+  Tab closes it, and its button keeps the keyboard, so the arrows or Space open it again.
 - **A disabled row** can be highlighted, so its reason can be read, but not picked.
-- **It closes by itself** when its button is hidden or disabled, or its window moves, minimizes, closes, or loses the
-  front. New rows leave it open unless there are none.
+- **It closes by itself** when its button is hidden or disabled, or its window minimizes, closes, or loses the front. If
+  the game moves the window, the list moves along. New rows leave it open unless there are none.
 - **With nothing picked**, the button shows its `placeholder`.
 - **With no rows**, the button is drawn disabled.
 
@@ -89,7 +89,7 @@ panel's `style`, and draws no background unless the host does. Documents without
 - [x] Phase 1: `<Box>`, a panel's `style`, their place in the spec, and the demo's city windows and status bar drawn
   with them
 - [x] Phase 2: `<Popup>` read, laid out, and tested without a window
-- [ ] Phase 3: Drawing, mouse, and keyboard, through `WindowManager`
+- [x] Phase 3: Drawing, mouse, and keyboard, through `WindowManager`
 - [ ] Phase 4: Ordinance levels in the CityLimits demo, checked on Linux, and a note to CityLimits on switching over
 
 ## Left out

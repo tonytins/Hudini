@@ -188,8 +188,8 @@ it checks that `focusedCheckbox` is `nil` first.
 ### Popups
 
 The game fills a `<Popup>` and says what's picked, by name. The format's rules are in
-[UIScript Extended](uiscript/UIX.md#popups). Hudini doesn't draw one yet: see
-[Not yet supported](#not-yet-supported).
+[UIScript Extended](uiscript/UIX.md#popups). A pick reports
+`.selected(control:index:item:)`, with the row's name as `item`.
 
 ```swift
 view.setRows([
@@ -204,6 +204,18 @@ view.setPicked("low", named: "level")
 - `rows(named:)`, `picked(named:)`, and `text(named:)`, the picked row's title, read them
   back. `openPopup` names the popup whose list is open, and `closePopup()` closes it.
 - An open list stays in `popupArea`, or on the screen while that's `nil`.
+- In a `WindowManager`, the list is drawn over every window, stays in the `workArea`, and
+  takes all input while it's open. `contains(_:)` then counts every point as the
+  windows', so a click that closes the list never builds on the map.
+- `tookInput` says the last update's input was the list's. Check it before closing a window
+  on Escape: `if IsKeyPressed(.escape), !windows.tookInput`.
+- With a global `MenuBar`, update the windows and leave the bar out while
+  `hasOpenPopup` is set.
+- Outside a `WindowManager`, call `drawPopup(at:)` after drawing every view, or a frame's
+  `drawPopup(in:)`, and update only the view whose `openPopup` is set.
+- `focusedPopup` is the popup the arrows and Space open, as `focusedCheckbox` is for
+  Space. A game that uses those keys leaves them alone while it's set.
+- One list is open at a time, whichever view it's in, and nothing under it lights up.
 - A row's `figureStyle` can name any style in the document or its appearance. Only the
   style's text color is used.
 - A snapshot lists a popup's rows, and where those in view are while it's open.
@@ -722,9 +734,6 @@ copying and cutting take the whole text. Typing in a text area reports no event.
 Hudini doesn't draw slider images, which `.uis` sliders name and the view replaces
 with a plain track and thumb.
 
-A `<Popup>` is read, holds its rows and pick, and lays its list out, but isn't drawn and
-takes no input yet, so don't use one in a game's window.
-
 Menus have no submenus yet, though the spec has them. A status item is a button,
 as the spec says; a host can open its own panel from its press, as the demo's
 PearOS opens a window for Inbox's message.
@@ -736,8 +745,8 @@ including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
 - **2026-12-24:** `<Box>`, read into `UIScript.boxes`, and `style` on `<Panel>`, read into
   `panelStyle`. `UIView` draws both.
-- **2026-12-24, breaking:** `<Popup>`, with `PopupRow` and `UIView.setRows(_:named:)`,
-  read and laid out but not drawn yet. `UIScript.ControlType` and `ControlSnapshot.Kind`
+- **2026-12-24, breaking:** `<Popup>`, with `PopupRow` and `UIView.setRows(_:named:)`.
+  `WindowManager` and `UIView` gain `tookInput`. `UIScript.ControlType` and `ControlSnapshot.Kind`
   each gain a case, so a `switch` that lists them all needs it.
 - **2026-12-22:** `ControlSnapshot.visibleRows` says which of a list's rows are in view,
   and where, so a tool can click one.

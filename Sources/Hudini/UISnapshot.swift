@@ -230,7 +230,7 @@ extension UIView {
         let visibleRows = isShown(name) ? openRows ?? list?.visibleItems(in: place) ?? [] : []
         let titles = popupRows?.map(\.title) ?? list?.items
         let isFocused = field?.isFocused == true || textArea(named: name)?.isFocused == true
-            || focusedSlider == name || focusedCheckbox == name
+            || focusedSlider == name || focusedCheckbox == name || focusedPopup == name
         return ControlSnapshot(
             name: name,
             kind: ControlSnapshot.Kind(control.type),

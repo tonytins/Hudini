@@ -296,8 +296,13 @@ struct ScrollBar {
     }
 
     /// Draws the bar, with art for the parts that have it and the classic bar's look for the rest.
-    func draw(_ geometry: Geometry, position: Position, theme: InterfaceTheme) {
-        let pointer = GetMousePosition()
+    ///
+    /// - Parameters:
+    ///   - geometry: Where its parts are.
+    ///   - position: Where the content is scrolled to.
+    ///   - theme: The colors for the parts with no art.
+    ///   - pointer: Where the pointer is, for the arrow it lights up.
+    func draw(_ geometry: Geometry, position: Position, theme: InterfaceTheme, pointer: Vector2 = UIView.drawingPointer) {
         let isDown = IsMouseButtonDown(MouseButton.left)
 
         let packed = art?.isPacked == true ? art?.slider.map { ($0, Self.packedSources(of: $0)) } : nil

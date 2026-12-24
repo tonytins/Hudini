@@ -102,7 +102,10 @@ public final class UIView {
     private let popupPlaceholders: [String: String]
     // The open list's width with its words whole, kept until its rows or the theme change.
     private var openPopupWidth: Float?
-    private let popupBarWidth: Float
+    // The open list's scroll bar, and where the pointer was last frame, so only one that moves takes
+    // the highlight from the keys.
+    private var popupScrollBar = ScrollBar()
+    private var lastPopupPointer: Vector2?
     private let sizes: [String: Vector2]
     private let tooltips: [String: String]
     private var values: [String: Float]
@@ -118,6 +121,11 @@ public final class UIView {
     /// ``clearFocus()`` is called. A host that uses Space itself, such as to pause, leaves it alone
     /// while this is set.
     public private(set) var focusedCheckbox: String?
+
+    /// The popup the arrow keys and Space open, if any: the last one pressed, until a press lands
+    /// elsewhere or ``clearFocus()`` is called. A host that uses those keys itself leaves them alone
+    /// while this is set.
+    public private(set) var focusedPopup: String?
     // The control with a tooltip the pointer rests on.
     private var hovered: String?
     private var hoveredSeconds: Float = 0
@@ -182,8 +190,8 @@ public final class UIView {
         /// place a host that only wants the final value listens. A drag reports it even when the
         /// value ended where it started.
         case committed(control: String, value: Float)
-        /// A click changed the item chosen in a selectable list, or the row chosen in a sidebar of
-        /// panes. `item` is the pane's name, or `nil` for a list's item.
+        /// The player chose a different item in a selectable list, row in a sidebar of panes, or row in a
+        /// popup's list. `item` is the pane's or popup row's name, or `nil` for a list's item.
         case selected(control: String, index: Int, item: String?)
     }
 
@@ -391,7 +399,6 @@ public final class UIView {
         self.sizes = sizes
         // The appearance's scroll bar art, from the same textures as any image. A part whose
         // image couldn't be loaded is drawn from the theme, and the image is in missingImages.
-        var popupBarWidth = ScrollBar.defaultWidth
         if let bar = script.scrollBar {
             func image(_ name: String?) -> ScrollBar.Art.Image? {
                 guard let name, let texture = textures[name], let resource = script.resources.images[name] else {
@@ -410,7 +417,8 @@ public final class UIView {
             )
             // Packed art sets the bar's width itself, from the images that loaded.
             let width = art.isPacked ? art.packedWidth : bar.width
-            popupBarWidth = width
+            popupScrollBar.width = width
+            popupScrollBar.art = art
             for list in lists.values {
                 list.useScrollBar(width: width, art: art)
             }
@@ -418,7 +426,6 @@ public final class UIView {
                 area.useScrollBar(width: width, art: art)
             }
         }
-        self.popupBarWidth = popupBarWidth
         tooltips = script.controls.reduce(into: [:]) { result, control in
             if let name = control.tooltip, let text = strings[name] {
                 result[control.name] = text
@@ -809,15 +816,125 @@ public final class UIView {
         popups[name]?.pickedName = row
     }
 
-    /// Opens a popup's list, closing any other. Does nothing when it's hidden, disabled, or has no
-    /// rows, or no popup has this name.
-    func open(popupNamed name: String) {
+    /// Whether a popup's list took the last ``update(at:)``'s input, the frame it opened or closed
+    /// included, so a host knows an Escape or a click was the list's.
+    public private(set) var tookInput = false
+
+    // The view whose list was opened last, so nothing under an open list lights up, whichever view or
+    // window it's in. It's weak, so a view that goes away takes its list along.
+    private static weak var popupHolder: UIView?
+
+    /// Where the pointer is for drawing what it lights up: far away while any view's list is open.
+    static var drawingPointer: Vector2 {
+        popupHolder?.openPopup == nil ? GetMousePosition() : Vector2(x: -1_000_000, y: -1_000_000)
+    }
+
+    /// Opens a popup's list, closing any other, in another view too. Does nothing when it's hidden,
+    /// disabled, or has no rows, or no popup has this name.
+    ///
+    /// - Parameters:
+    ///   - name: The popup's name.
+    ///   - fromKeyboard: Whether a key opened it, which highlights the first row when none is picked.
+    func open(popupNamed name: String, fromKeyboard: Bool = false) {
         guard openPopup != name, canOpen(name) else {
             return
         }
+        Self.popupHolder?.closePopup()
         closePopup()
-        popups[name]?.prepareToOpen()
+        popups[name]?.prepareToOpen(highlightsFirst: fromKeyboard)
         openPopup = name
+        lastPopupPointer = nil
+        // Lets go of anything the bar still held when the list last closed.
+        _ = popupScrollBar.update(
+            pointer: .zero, isPressed: false, isDown: false, time: 0,
+            in: Rectangle(x: 0, y: 0, width: 0, height: 0), position: ScrollBar.Position(first: 0, last: 0, shown: 0)
+        )
+        Self.popupHolder = self
+    }
+
+    /// Applies a frame of input to the open list. A press on a row, or Enter or Space on the
+    /// highlighted one, picks it; a press beside the list, Escape, and Tab close it.
+    func updatePopup(_ input: PopupInput, at origin: Vector2) -> [Event] {
+        guard let name = openPopup, let layout = openPopupLayout(at: origin), let button = bounds(named: name, at: origin) else {
+            closePopup()
+            return []
+        }
+        let bar = popupScrollBar.update(
+            pointer: input.pointer, isPressed: input.isPressed, isDown: input.isDown, time: input.time,
+            in: layout.bounds, position: layout.position
+        )
+        if let first = bar.first {
+            popups[name]?.scroll(toRow: first)
+        }
+        defer {
+            lastPopupPointer = input.pointer
+        }
+        guard !bar.tookPointer else {
+            return []
+        }
+        if input.isPressed {
+            if let row = layout.row(at: input.pointer) {
+                return pick(row, in: name)
+            }
+            if !CheckCollisionPointRec(input.pointer, layout.bounds) {
+                if !CheckCollisionPointRec(input.pointer, button) {
+                    focusedPopup = nil
+                }
+                closePopup()
+            }
+            return []
+        }
+        followPointer(input, over: layout, in: name)
+        for key in input.keys {
+            switch key {
+            case .close:
+                closePopup()
+                return []
+            case .pick:
+                if let row = popups[name]?.highlighted {
+                    return pick(row, in: name)
+                }
+            default:
+                if let layout = openPopupLayout(at: origin) {
+                    popups[name]?.move(key, in: layout)
+                }
+            }
+        }
+        return []
+    }
+
+    // The wheel scrolls what's under it, and the highlight follows a pointer that moved, so one at rest
+    // doesn't fight the keys.
+    private func followPointer(_ input: PopupInput, over layout: PopupList.Layout, in name: String) {
+        if input.wheel != 0, CheckCollisionPointRec(input.pointer, layout.bounds) {
+            popups[name]?.scroll(byWheel: input.wheel, in: layout)
+        } else if let lastPopupPointer, lastPopupPointer.x != input.pointer.x || lastPopupPointer.y != input.pointer.y,
+                  let row = layout.row(at: input.pointer) {
+            popups[name]?.highlight(row, in: layout)
+        }
+    }
+
+    // Picks a row and closes the list, or does nothing for a disabled one. Only a change is reported.
+    private func pick(_ index: Int, in name: String) -> [Event] {
+        guard let popup = popups[name], popup.rows.indices.contains(index), !popup.rows[index].isDisabled else {
+            return []
+        }
+        let row = popup.rows[index].name
+        closePopup()
+        guard row != popup.pickedName else {
+            return []
+        }
+        popups[name]?.pickedName = row
+        return [.selected(control: name, index: index, item: row)]
+    }
+
+    /// Opens the popup with the keyboard, unless the host has given the keyboard to a text field or
+    /// area since.
+    func openFocusedPopup() {
+        guard let focusedPopup, focusedTextControl == nil else {
+            return
+        }
+        open(popupNamed: focusedPopup, fromKeyboard: true)
     }
 
     /// Closes the open list, if any, and picks nothing.
@@ -849,7 +966,7 @@ public final class UIView {
         let metrics = PopupList.Metrics(
             titleSize: script.control(named: name).flatMap { resolvedStyle(for: $0) }?.fontSize ?? theme.textSizes.body,
             detailSize: theme.textSizes.tooltip,
-            barWidth: popupBarWidth,
+            barWidth: popupScrollBar.width,
             width: { theme.textWidth(of: $0, size: $1) }
         )
         let width = openPopupWidth ?? popup.naturalWidth(metrics)
@@ -911,11 +1028,12 @@ public final class UIView {
             / (range.upperBound - range.lowerBound)
     }
 
-    /// Removes keyboard focus from the view's text fields, text areas, sliders, and checkboxes, and closes
-    /// an open popup. Call this when a view stops being shown, so it does not hold focus while it is away.
+    /// Removes keyboard focus from the view's text fields, text areas, sliders, checkboxes, and popups, and
+    /// closes an open list. Call this when a view stops being shown, so it does not hold focus while it is away.
     public func clearFocus() {
         focusedSlider = nil
         focusedCheckbox = nil
+        focusedPopup = nil
         closePopup()
         for field in textFields.values {
             field.setFocused(false)
@@ -1163,6 +1281,9 @@ public final class UIView {
     // including those in a container that did, and closes a popup that did.
     private func unfocusUnshownFields() {
         closeUnusablePopup()
+        if let name = focusedPopup, !isShown(name) {
+            focusedPopup = nil
+        }
         if let name = focusedCheckbox, !isShown(name) {
             focusedCheckbox = nil
         }
@@ -1243,7 +1364,19 @@ public final class UIView {
     ///
     /// A press on a list's or text area's scroll bar is that control's alone: it presses no
     /// button, selects nothing, and leaves focus where it was.
+    ///
+    /// While a popup's list is open, it takes all of the input, wherever the pointer is. A host with
+    /// other views updates only this one while ``openPopup`` is set, or uses a ``WindowManager``.
     public func update(at origin: Vector2) -> [Event] {
+        tookInput = openPopup != nil
+        if tookInput {
+            hovered = nil
+            pendingTooltip = nil
+            return updatePopup(.current(), at: origin)
+        }
+        defer {
+            tookInput = openPopup != nil
+        }
         var events: [Event] = []
         let pointer = GetMousePosition()
         let isPressed = IsMouseButtonPressed(MouseButton.left)
@@ -1251,6 +1384,7 @@ public final class UIView {
         let typingIn = focusedTextControl
         if isPressed, pressedBar == nil {
             focusedCheckbox = nil
+            focusedPopup = nil
             if let event = pressButton(at: pointer, origin: origin) {
                 events.append(event)
             }
@@ -1271,6 +1405,9 @@ public final class UIView {
         events += sliderKeyEvents()
         if focusedCheckbox != nil, IsKeyPressed(.space), let event = toggleFocusedCheckbox() {
             events.append(event)
+        }
+        if focusedPopup != nil, openPopup == nil, IsKeyPressed(.down) || IsKeyPressed(.up) || IsKeyPressed(.space) {
+            openFocusedPopup()
         }
         for control in script.controls where isShown(control.name) {
             let bounds = screenRectangle(for: control.frame, named: control.name, at: origin)
@@ -1531,8 +1668,9 @@ public final class UIView {
         return Rectangle(x: track.x + 1 + ((width - thumb) * fraction), y: track.y + 1, width: thumb, height: height)
     }
 
-    /// Applies a press to the topmost visible button or checkbox under a point. A press anywhere in a
-    /// checkbox, its label included, toggles it and gives it the keyboard. A press on a form's `submit`
+    /// Applies a press to the topmost visible button, checkbox, or popup under a point. A press anywhere
+    /// in a checkbox, its label included, toggles it and gives it the keyboard. A press on a popup opens
+    /// its list, gives it the keyboard, and reports nothing. A press on a form's `submit`
     /// button submits the form.
     ///
     /// - Parameters:
@@ -1543,11 +1681,16 @@ public final class UIView {
     ///   ``Event/toggled(control:isOn:)`` for an enabled checkbox, or `nil`.
     public func pressButton(at point: Vector2, origin: Vector2) -> Event? {
         for control in script.controls.reversed()
-        where (control.type == .button || control.type == .checkbox) && isShown(control.name) {
+        where [.button, .checkbox, .popup].contains(control.type) && isShown(control.name) {
             guard CheckCollisionPointRec(point, screenRectangle(for: control.frame, named: control.name, at: origin)) else {
                 continue
             }
             guard !disabledNames.contains(control.name) else {
+                return nil
+            }
+            if control.type == .popup {
+                focusedPopup = control.name
+                open(popupNamed: control.name)
                 return nil
             }
             guard control.type == .checkbox else {
@@ -1674,8 +1817,7 @@ public final class UIView {
             case .checkbox:
                 drawCheckbox(control, in: bounds)
             case .popup:
-                // Read and laid out, but not drawn yet.
-                break
+                drawPopupButton(control, in: bounds)
             case .textField:
                 textFields[control.name]?.draw(in: bounds)
             case .textArea:
@@ -1863,7 +2005,7 @@ public final class UIView {
     }
 
     private static func pointerState(in bounds: Rectangle) -> UIScript.ButtonState {
-        guard CheckCollisionPointRec(GetMousePosition(), bounds) else {
+        guard CheckCollisionPointRec(drawingPointer, bounds) else {
             return .normal
         }
         return IsMouseButtonDown(MouseButton.left) ? .pressed : .hovered
@@ -1935,6 +2077,113 @@ public final class UIView {
             size: fontSize,
             color: style?.textColor(for: state) ?? (state == .disabled ? theme.secondaryText : theme.text)
         )
+    }
+
+    // A popup's closed button: the picked row's title at its left, cut short to fit, and an arrow at its
+    // right, outlined in the accent while it's lit, open, or has the keyboard.
+    private func drawPopupButton(_ control: UIScript.Control, in bounds: Rectangle) {
+        let theme = self.theme(for: control.name)
+        let style = resolvedStyle(for: control)
+        let fontSize = style?.fontSize ?? theme.textSizes.body
+        let popup = popups[control.name]
+        let isUsable = popup?.rows.isEmpty == false && !disabledNames.contains(control.name)
+        let isOpen = openPopup == control.name
+        let state = !isUsable ? .disabled : isOpen ? .pressed : Self.pointerState(in: bounds)
+        let isLit = isUsable && (state != .normal || focusedPopup == control.name)
+        theme.fillRectangle(bounds, style?.backgroundColor ?? theme.inputBackground)
+        theme.outlineRectangle(bounds, isLit ? theme.accent : (style?.borderColor ?? theme.border))
+
+        let color = style?.textColor(for: state) ?? (state == .disabled ? theme.secondaryText : theme.text)
+        let arrow = Float(fontSize) / 2
+        let arrowLeft = bounds.x + bounds.width - PopupList.rowPadding - arrow
+        let tip = Vector2(x: arrowLeft + (arrow / 2), y: bounds.y + ((bounds.height + (arrow / 2)) / 2))
+        for x in [arrowLeft, arrowLeft + arrow] {
+            DrawLineEx(Vector2(x: x, y: tip.y - (arrow / 2)), tip, 2, color)
+        }
+        let left = bounds.x + PopupList.rowPadding
+        let room = arrowLeft - PopupList.rowPadding - left
+        guard let label = text(named: control.name), room > 0 else {
+            return
+        }
+        theme.drawText(
+            theme.fitted(label, size: fontSize, in: room),
+            x: Int(clamping: left),
+            y: Int(clamping: bounds.y + ((bounds.height - Float(fontSize)) / 2)),
+            size: fontSize,
+            color: popup?.pickedIndex == nil ? theme.secondaryText : color
+        )
+    }
+
+    /// Draws the open list of a popup, if any.
+    ///
+    /// Call this after drawing every view, so nothing covers it, as for ``drawTooltip(at:)``.
+    /// ``WindowManager/draw()`` does it for its windows.
+    ///
+    /// - Parameter origin: The view's top-left corner.
+    public func drawPopup(at origin: Vector2) {
+        guard let name = openPopup, let popup = popups[name], let layout = openPopupLayout(at: origin),
+              let control = script.control(named: name) else {
+            return
+        }
+        let theme = self.theme(for: name)
+        let list = layout.bounds
+        if let shadow = theme.menuShadow {
+            theme.fillRectangle(Rectangle(x: list.x + 3, y: list.y + 3, width: list.width, height: list.height), shadow)
+        }
+        // Opaque, so what's under the list never shows between its rows. A see-through style is for the
+        // button, so the list takes the theme's color instead.
+        let own = resolvedStyle(for: control)?.backgroundColor
+        var background = own?.a == 255 ? own ?? theme.inputBackground : theme.inputBackground
+        background.a = 255
+        theme.fillRectangle(list, background)
+        theme.outlineRectangle(list, theme.border)
+        for index in layout.visibleRows {
+            if let bounds = layout.rowBounds(index) {
+                drawPopupRow(popup.rows[index], of: control, in: bounds, isPicked: popup.pickedIndex == index, isHighlighted: popup.highlighted == index)
+            }
+        }
+        if let geometry = popupScrollBar.geometry(in: list, position: layout.position) {
+            popupScrollBar.draw(geometry, position: layout.position, theme: theme, pointer: GetMousePosition())
+        }
+    }
+
+    // A disabled row's highlight is only an outline, so its dimmed words stay readable.
+    private func drawPopupRow(_ row: PopupRow, of control: UIScript.Control, in bounds: Rectangle, isPicked: Bool, isHighlighted: Bool) {
+        let theme = self.theme(for: control.name)
+        let style = resolvedStyle(for: control)
+        let fontSize = style?.fontSize ?? theme.textSizes.body
+        let isFilled = isHighlighted && !row.isDisabled
+        if isFilled {
+            theme.fillRectangle(bounds, theme.menuHighlight)
+        } else if isHighlighted {
+            theme.outlineRectangle(bounds, theme.accent)
+        }
+        let color = isFilled ? theme.menuHighlightedText : row.isDisabled ? theme.secondaryText : (style?.textColor ?? theme.text)
+        let top = Int(clamping: bounds.y + PopupList.rowMargin)
+        let tickRoom = Float(fontSize) + PopupList.tickGap
+        var left = bounds.x + PopupList.rowPadding
+        var right = bounds.x + bounds.width - PopupList.rowPadding
+        if isPicked {
+            theme.drawCheck(at: Vector2(x: left, y: Float(top) + (Float(fontSize) / 2)), size: Float(fontSize), color: color)
+        }
+        left += tickRoom
+        if let figure = row.figure {
+            let figureColor = isFilled || row.isDisabled ? color : row.figureStyle.flatMap { resolvedStyles[$0]?.textColor } ?? color
+            let x = right - Float(theme.textWidth(of: figure, size: fontSize))
+            theme.drawText(figure, x: Int(clamping: x), y: top, size: fontSize, color: figureColor)
+            right = x - PopupList.figureGap
+        }
+        theme.drawText(theme.fitted(row.title, size: fontSize, in: right - left), x: Int(clamping: left), y: top, size: fontSize, color: color)
+        if let detail = row.detail {
+            let size = theme.textSizes.tooltip
+            theme.drawText(
+                theme.fitted(detail, size: size, in: right - left),
+                x: Int(clamping: left),
+                y: top + fontSize + Int(PopupList.detailGap),
+                size: size,
+                color: isFilled ? color : theme.secondaryText
+            )
+        }
     }
 
     private func drawButton(_ control: UIScript.Control, in bounds: Rectangle) {

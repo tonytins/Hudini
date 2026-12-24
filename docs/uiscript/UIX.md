@@ -446,7 +446,11 @@ A `<Popup>` shows one choice, and opens a list to pick another, such as a level 
 - Picking a different row reports `selected` with its index and name. Picking the same one, or the host setting it,
   reports nothing.
 - A disabled row is shown and can't be picked. A popup with no rows is disabled.
-- The list closes when its button is hidden or disabled, or left without rows.
+- While it's open, the list takes all input. A press beside it only closes it, and never reaches what's underneath,
+  the game included.
+- With the keyboard, which a press gives it, the up and down arrows and Space open it. The arrows, Page Up, Page Down,
+  Home, End, and a letter move through the rows, Enter or Space picks, and Escape or Tab closes it.
+- The list closes when its button is hidden or disabled, or left without rows, or its window leaves the front.
 - In a [form](#forms), its pick isn't among the submitted texts. The host reads it by name.
 
 A reader from before refuses `<Popup>` as an unknown element. That's deliberate: a choice that isn't shown can't be made.
@@ -1001,7 +1005,7 @@ The format leaves to the host everything about live data and drawing. A host:
 ### Hudini
 
 Hudini reads version 1, all of this spec but submenus, which it refuses (`UIScriptError.unsupportedSubmenu`) until it
-shows them. It reads and lays out a `<Popup>`, but doesn't draw it or open it for the player yet. A host can also read a game's windows with an [appearance](../UISCRIPT.md#appearances): a separate
+shows them. A host can also read a game's windows with an [appearance](../UISCRIPT.md#appearances): a separate
 document of images, styles, fonts, themes, and scroll bar art they share, which a window uses by name without
 declaring. It isn't part of this spec, and no element of it appears in a window. [UISCRIPT.md](../UISCRIPT.md) says
 how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files into the same model.

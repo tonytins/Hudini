@@ -393,18 +393,42 @@ public final class WindowManager {
         }?.frame
     }
 
-    /// Returns whether `point` is over a showing window. While `hasModal` is true, the game behind
-    /// should ignore the pointer wherever it is.
+    /// Returns whether `point` is over a showing window, so the game behind should ignore it. While
+    /// `hasModal` is true, the game should ignore the pointer wherever it is.
+    ///
+    /// Every point counts while a popup's list is open, and for the frame that closed it: a click
+    /// beside the list only closes it, wherever it lands.
     public func contains(_ point: Vector2) -> Bool {
-        window(at: point) != nil
+        tookInput || hasOpenPopup || window(at: point) != nil
     }
+
+    /// Whether the front window has a popup's list open, which takes all input until it closes. Update
+    /// the manager before a ``MenuBar`` or anything else while it is, and leave them out that frame.
+    public var hasOpenPopup: Bool {
+        frontWindow?.view?.openPopup != nil
+    }
+
+    /// Whether a popup's list took the last ``update()``'s input, the frame it opened or closed
+    /// included. A host that closes a window on Escape checks it first, so the Escape that closes a
+    /// list doesn't close the window too.
+    public private(set) var tookInput = false
 
     /// Handles this frame's input: brings a pressed window to the front, unless a modal window is
     /// open, then updates the window in front. While that's a sheet, its parent's title bar still
     /// drags, minimizes, and closes. Each event goes to its window's handler, and all of them are
     /// returned in order.
+    ///
+    /// While the window in front has a popup's list open, the list takes all of it instead: a press
+    /// elsewhere only closes the list.
     @discardableResult
     public func update() -> [Event] {
+        tookInput = hasOpenPopup
+        if tookInput, let front = frontWindow, let bounds = bounds(of: front) {
+            return deliver(front.updateWindow(in: bounds), from: front)
+        }
+        defer {
+            tookInput = hasOpenPopup
+        }
         let pointer = GetMousePosition()
         let isPressed = IsMouseButtonPressed(MouseButton.left)
         if isPressed {
@@ -491,13 +515,16 @@ public final class WindowManager {
     }
 
     /// Draws the showing windows from back to front. A modal window that dims what's behind it draws
-    /// its theme's `overlay` over the whole screen first.
+    /// its theme's `overlay` over the whole screen first. A popup's open list goes over them all.
     public func draw() {
         for entry in entries where !entry.isMinimized {
             if entry.dimsBehind {
                 DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), entry.frame.theme.overlay)
             }
             entry.frame.draw(in: bounds(of: entry))
+        }
+        if let front = frontWindow, let bounds = bounds(of: front) {
+            front.drawPopup(in: bounds)
         }
     }
 

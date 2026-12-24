@@ -57,9 +57,11 @@ struct PopupList {
     static let rowPadding: Float = 8
     /// The least room between a row's words and its figure.
     static let figureGap: Float = 16
+    /// The room between the picked row's tick and the words.
+    static let tickGap: Float = 6
     /// The room above a row's words and below them.
-    private static let rowMargin: Float = 4
-    private static let detailGap: Float = 2
+    static let rowMargin: Float = 4
+    static let detailGap: Float = 2
 
     /// The sizes the list is laid out with.
     struct Metrics {
@@ -68,6 +70,11 @@ struct PopupList {
         var barWidth: Float
         /// Returns a text's width at a size.
         var width: (_ text: String, _ size: Int) -> Int
+
+        /// The room at a row's left for the picked row's tick.
+        var tickRoom: Float {
+            Float(titleSize) + PopupList.tickGap
+        }
     }
 
     /// Where an open list is, and how much of it shows.
@@ -82,6 +89,16 @@ struct PopupList {
         var isScrolling: Bool
         var barWidth: Float
         var rowCount: Int
+
+        /// Where the rows are scrolled to, for the scroll bar.
+        var position: ScrollBar.Position {
+            ScrollBar.Position(first: first, last: rowCount - shownCount, shown: shownCount)
+        }
+
+        /// The row under a point, or `nil` for none.
+        func row(at point: Vector2) -> Int? {
+            visibleRows.first { rowBounds($0).map { CheckCollisionPointRec(point, $0) } ?? false }
+        }
 
         /// The rows in view.
         var visibleRows: Range<Int> {
@@ -124,15 +141,74 @@ struct PopupList {
         pickedName.flatMap { name in rows.firstIndex { $0.name == name } }
     }
 
-    /// Readies the list to open: the picked row is highlighted and in view, or the first.
-    mutating func prepareToOpen() {
-        highlighted = pickedIndex
+    // The part of a row the wheel has turned past, so a trackpad's small steps add up.
+    private var pendingWheelRows: Float = 0
+    private static let rowsPerWheelNotch: Float = 2
+
+    /// Readies the list to open with the picked row highlighted and in view.
+    ///
+    /// - Parameter highlightsFirst: Whether the first row is highlighted when nothing's picked, for a
+    ///   list opened from the keyboard.
+    mutating func prepareToOpen(highlightsFirst: Bool = false) {
+        highlighted = pickedIndex ?? (highlightsFirst ? 0 : nil)
         firstRow = pickedIndex ?? 0
+        pendingWheelRows = 0
     }
 
     /// Forgets the highlight once the list closes.
     mutating func close() {
         highlighted = nil
+    }
+
+    /// Highlights a row, scrolling the list just far enough to show it.
+    mutating func highlight(_ index: Int, in layout: Layout) {
+        guard rows.indices.contains(index) else {
+            return
+        }
+        highlighted = index
+        firstRow = min(max(layout.first, index - layout.shownCount + 1), index)
+    }
+
+    /// Scrolls to put a row at the top, or as near as the list's end allows.
+    mutating func scroll(toRow row: Int) {
+        firstRow = max(0, row)
+    }
+
+    /// Scrolls by a wheel reading. Positive values go up, as raylib's do.
+    mutating func scroll(byWheel movement: Float, in layout: Layout) {
+        guard movement.isFinite else {
+            return
+        }
+        pendingWheelRows += movement * Self.rowsPerWheelNotch
+        let whole = pendingWheelRows.rounded(.towardZero)
+        pendingWheelRows -= whole
+        firstRow = max(0, min(layout.first - Int(clamping: whole), layout.position.last))
+    }
+
+    /// Moves the highlight for a key: a row, a page, to an end, or to the next row whose title starts
+    /// with a letter. It stops at the ends, and disabled rows take it too, so their reason can be read.
+    mutating func move(_ key: PopupInput.Key, in layout: Layout) {
+        let last = rows.count - 1
+        let page = max(1, layout.shownCount - 1)
+        let target: Int? = switch key {
+        case .up: (highlighted ?? rows.count) - 1
+        case .down: (highlighted ?? -1) + 1
+        case .pageUp: (highlighted ?? 0) - page
+        case .pageDown: (highlighted ?? 0) + page
+        case .home: 0
+        case .end: last
+        case let .character(character): next(startingWith: character)
+        case .pick, .close: nil
+        }
+        if let target {
+            highlight(max(0, min(target, last)), in: layout)
+        }
+    }
+
+    private func next(startingWith character: Character) -> Int? {
+        let start = (highlighted ?? -1) + 1
+        let letter = character.lowercased()
+        return rows.indices.map { (start + $0) % rows.count }.first { rows[$0].title.lowercased().hasPrefix(letter) }
     }
 
     /// How tall every row is: two lines when any row has a detail, or one.
@@ -149,7 +225,7 @@ struct PopupList {
             let figure = row.figure.map { Self.figureGap + Float(metrics.width($0, metrics.titleSize)) } ?? 0
             return Float(max(title, detail)) + figure
         }.max() ?? 0
-        return widest + (Self.rowPadding * 2) + (Self.padding * 2)
+        return widest + metrics.tickRoom + (Self.rowPadding * 2) + (Self.padding * 2)
     }
 
     /// Places the open list by its button: under it, above it when there's only room there, or as near
@@ -193,5 +269,54 @@ struct PopupList {
             barWidth: metrics.barWidth,
             rowCount: rows.count
         )
+    }
+}
+
+/// One frame of input for an open popup list, read from raylib by ``current()`` or made by a test.
+struct PopupInput {
+    enum Key: Equatable {
+        case up, down, pageUp, pageDown, home, end
+        /// Enter or Space.
+        case pick
+        /// Escape or Tab.
+        case close
+        case character(Character)
+    }
+
+    var pointer = Vector2.zero
+    var isPressed = false
+    var isDown = false
+    var wheel: Float = 0
+    var time: Double = 0
+    var keys: [Key] = []
+
+    private static let namedKeys: [(KeyboardKey, Key)] = [
+        (.up, .up), (.down, .down), (.pageUp, .pageUp), (.pageDown, .pageDown), (.home, .home), (.end, .end),
+        (.enter, .pick), (.kpEnter, .pick), (.space, .pick), (.escape, .close), (.tab, .close),
+    ]
+
+    /// Reads this frame's input. It empties raylib's queue of typed characters, so what's typed at the
+    /// list never lands in a text field afterward.
+    @MainActor
+    static func current() -> PopupInput {
+        var input = PopupInput(
+            pointer: GetMousePosition(),
+            isPressed: IsMouseButtonPressed(.left),
+            isDown: IsMouseButtonDown(.left),
+            wheel: GetMouseWheelMove(),
+            time: GetTime()
+        )
+        for (key, named) in namedKeys {
+            let repeats = named != .pick && named != .close
+            if IsKeyPressed(key) || (repeats && IsKeyPressedRepeat(key)) {
+                input.keys.append(named)
+            }
+        }
+        while let character = GetCharPressed() {
+            if character != " " {
+                input.keys.append(.character(Character(character)))
+            }
+        }
+        return input
     }
 }
