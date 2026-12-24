@@ -6,6 +6,10 @@ import Raylib
 /// that needs to know what's shown and where to click without reading pixels. It's made from the
 /// same reads a host uses, such as ``UIView/text(named:)`` and ``UIView/isDisabled(named:)``, so it
 /// never disagrees with them. Hudini only makes it: writing it anywhere is the game's choice.
+///
+/// Its places are in the screen's pixels, where a click goes, even with the interface drawn larger. Take
+/// it inside ``InterfaceScale/apply(_:)`` for that, and give one of your own
+/// ``InterfaceScale/pixels(under:)``.
 public struct ControlSnapshot: Equatable, Sendable {
     /// What a control is: one of a document's elements, written as its element is with a
     /// lowercase first letter, or a part of a window's frame.
@@ -221,6 +225,11 @@ extension UIView {
     /// aren't listed, since they take no input. The title field is the frame's, so a
     /// ``WindowFrame`` lists it.
     public func snapshot(at origin: Vector2) -> [ControlSnapshot] {
+        controlSnapshots(at: origin).map(\.inPixels)
+    }
+
+    // The same, in the interface's units.
+    fileprivate func controlSnapshots(at origin: Vector2) -> [ControlSnapshot] {
         script.controls.map { control in
             snapshot(of: control, at: origin)
         }
@@ -269,7 +278,12 @@ extension WindowFrame {
     ///
     /// ``WindowManager/snapshot()`` adds whether the window is in front, minimized, or modal.
     public func snapshot(in bounds: Rectangle) -> WindowSnapshot {
-        WindowSnapshot(title: displayedTitle.text, bounds: bounds, controls: frameSnapshot(in: bounds) + viewSnapshot(in: bounds))
+        let controls = frameSnapshot(in: bounds) + viewSnapshot(in: bounds)
+        return WindowSnapshot(
+            title: displayedTitle.text,
+            bounds: InterfaceScale.current.pixels(under: bounds),
+            controls: controls.map(\.inPixels)
+        )
     }
 
     private func frameSnapshot(in bounds: Rectangle) -> [ControlSnapshot] {
@@ -367,7 +381,34 @@ extension WindowFrame {
             return []
         }
         let content = viewBounds(in: bounds)
-        return view.snapshot(at: Vector2(x: content.x, y: content.y))
+        return view.controlSnapshots(at: Vector2(x: content.x, y: content.y))
+    }
+}
+
+extension ControlSnapshot {
+    /// This snapshot with its places in the screen's pixels rather than the interface's units.
+    @MainActor
+    fileprivate var inPixels: ControlSnapshot {
+        let scale = InterfaceScale.current
+        guard scale != .normal else {
+            return self
+        }
+        return ControlSnapshot(
+            name: name,
+            kind: kind,
+            bounds: scale.pixels(under: bounds),
+            visibleBounds: scale.pixels(under: visibleBounds),
+            text: text,
+            value: value,
+            rows: rows,
+            visibleRows: visibleRows.map { Row(index: $0.index, text: $0.text, bounds: scale.pixels(under: $0.bounds)) },
+            rowCount: rowCount,
+            selectedRow: selectedRow,
+            isShown: isShown,
+            isDisabled: isDisabled,
+            isSelected: isSelected,
+            isFocused: isFocused
+        )
     }
 }
 

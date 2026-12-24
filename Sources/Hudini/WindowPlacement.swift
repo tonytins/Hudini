@@ -17,6 +17,9 @@ final class WindowPlacement {
 
     private var grab: Vector2 = Vector2()
 
+    // The scale and the area the window was last placed in.
+    private var home: (factor: Float, area: Rectangle)?
+
     /// Creates a placement for a window whose title bar is the given height.
     init(titleBarHeight: Int) {
         precondition(titleBarHeight > 0, "titleBarHeight must be positive")
@@ -28,7 +31,7 @@ final class WindowPlacement {
 
     /// Returns the window's current bounds, using `initialOrigin` until it is moved.
     func bounds(size: Vector2, initialOrigin: Vector2) -> Rectangle {
-        let position = keep(position ?? initialOrigin, size)
+        let position = keep(position ?? initialOrigin, size, in: currentArea)
         return Rectangle(x: position.x, y: position.y, width: size.x, height: size.y)
     }
 
@@ -55,8 +58,52 @@ final class WindowPlacement {
         guard isDragging else {
             return
         }
-        position = keep(point - grab, windowSize)
+        position = keep(point - grab, windowSize, in: currentArea)
         isDragging = isHeld
+    }
+
+    /// Moves the window along when the interface's scale has changed since the last call, so it keeps its
+    /// place in the area rather than ending up past its edge. One that hung past an edge still does.
+    ///
+    /// - Parameters:
+    ///   - size: The window's size.
+    ///   - initialOrigin: Where it is until it's moved.
+    func followScale(size: Vector2, initialOrigin: Vector2) {
+        let now = (factor: InterfaceScale.current.factor, area: currentArea)
+        defer {
+            home = now
+        }
+        guard let home, home.factor != now.factor, !isDragging else {
+            return
+        }
+        let old = keep(position ?? initialOrigin, size, in: home.area)
+        let x = Self.shifted(old.x, size: size.x, from: (home.area.x, home.area.width), to: (now.area.x, now.area.width))
+        let y = Self.shifted(old.y, size: size.y, from: (home.area.y, home.area.height), to: (now.area.y, now.area.height))
+        // Rounding at a larger scale would add up, as the room there is smaller: trying each size and
+        // going back would leave the window somewhere else.
+        position = now.factor == 1 ? Vector2(x: x.rounded(), y: y.rounded()) : Vector2(x: x, y: y)
+    }
+
+    /// Where a window goes along one axis when the area it's in changes size.
+    ///
+    /// One that was wholly inside keeps its share of the room around it, so one in the middle stays there
+    /// and one against an edge stays against it. One that no longer fits starts at the area's start. One
+    /// hanging past an edge shows as much of itself as it did.
+    static func shifted(
+        _ position: Float,
+        size: Float,
+        from old: (start: Float, length: Float),
+        to new: (start: Float, length: Float)
+    ) -> Float {
+        let offset = position - old.start
+        let room = old.length - size
+        guard room > 0, offset >= 0 else {
+            return new.start + offset
+        }
+        guard offset <= room else {
+            return new.start + new.length - (old.length - offset)
+        }
+        return new.start + offset / room * max(0, new.length - size)
     }
 
     /// The area the window is kept in: `area`, or the screen without one.
@@ -67,8 +114,7 @@ final class WindowPlacement {
     // The title bar stays inside the area, top to bottom, with at least `reachableWidth` of it
     // showing across, so the rest of the window may hang past the sides and the bottom. An area
     // too small for that pins the window to its top-left corner.
-    private func keep(_ position: Vector2, _ size: Vector2) -> Vector2 {
-        let area = currentArea
+    private func keep(_ position: Vector2, _ size: Vector2, in area: Rectangle) -> Vector2 {
         let reach = min(Self.reachableWidth, size.x)
         let left = area.x + reach - size.x
         let right = max(area.x, area.x + area.width - reach)

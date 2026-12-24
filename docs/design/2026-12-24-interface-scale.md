@@ -1,6 +1,6 @@
 # Interface scale
 
-**Status:** approved 2026-12-24. Phases 1 and 2 are built. **Date:** 2026-12-24.
+**Status:** approved 2026-12-24. Phases 1 to 3 are built. **Date:** 2026-12-24.
 
 `InterfaceScale` draws the whole interface larger, for people who can't read small text and for dense screens.
 
@@ -35,6 +35,10 @@ and buttons. CityLimits has over 800 placed controls, and a second set of them i
   any scale with the same font.
 - **Edges land on whole pixels.** Lines of one thickness come out the same wherever they fall, so at 125% a thin line is
   always 1 pixel, and at 150% always 2. Gaps and sizes can differ by a pixel instead, which shows far less.
+- **Windows keep their place when the scale changes.** One in the middle stays there, one against an edge stays against
+  it, and one dragged past an edge shows as much as it did. Going back to a size puts them back where they were, unless
+  one had no room at the other size.
+- **Snapshots are in the screen's pixels**, where a click goes, when they're taken inside `apply`.
 - **The pointer is `scale.pointer`**, and `GetMousePosition` still gives the screen's. raylib has a mouse scale that would
   have changed both, but it can't be read back, and raylib sets it itself for high-DPI windows on Windows and X11.
   Changing it would have put clicks in the wrong place there.
@@ -43,6 +47,8 @@ and buttons. CityLimits has over 800 placed controls, and a second set of them i
 
 - `scale.pointer` and `scale.screenSize` in place of raylib's, for what belongs to the interface.
 - `scale.pixels(under:)` for its own `BeginScissorMode`, and for drawing with a camera in a region.
+- A `workArea` in the new scale's units, before the next update.
+- `scale.pixels(under:)` for the places in a `ControlSnapshot` it makes itself.
 - Fonts, for sharp text. `resource.scaled(by: scale)` in its `loadFont` asks for the larger size. When the scale
   changes, set each `theme` made with the new fonts, call `reloadFonts(_:)` on each view, and then unload the old ones.
 - `SetTextureFilter(texture, .bilinear)` on pictures it draws at sizes such as 125%. raylib's own setting repeats some
@@ -57,5 +63,5 @@ Make room. An 800×600 window at 150% has 533×400 to fit the interface in, so a
 
 - [x] Phase 1: The scale: drawing, pointer, clipping, and screen size
 - [x] Phase 2: Sharp lines, fonts, and pictures
-- [ ] Phase 3: Snapshots, and windows left off the screen when the size changes
+- [x] Phase 3: Snapshots, and windows left off the screen when the size changes
 - [ ] Phase 4: A Text size setting in the city demo, and docs

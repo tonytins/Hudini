@@ -172,6 +172,7 @@ public final class WindowManager {
         } else {
             entries.insert(entry, at: entries.firstIndex { $0.isModal } ?? entries.endIndex)
         }
+        window.followScale(from: entry.start)
         unfocusIfBehind(oldFront)
     }
 
@@ -370,15 +371,15 @@ public final class WindowManager {
     }
 
     /// Returns a snapshot of every open window, minimized ones included, from back to front, in
-    /// the order of ``windows``. See ``ControlSnapshot`` for what a snapshot is for.
+    /// the order of ``windows``. See ``ControlSnapshot`` for what a snapshot is for, and take it inside
+    /// ``InterfaceScale/apply(_:)`` like everything else.
     public func snapshot() -> [WindowSnapshot] {
         let front = frontWindow
         return entries.map { entry in
-            let bounds = bounds(of: entry)
-            let window = entry.frame.snapshot(in: bounds)
+            let window = entry.frame.snapshot(in: bounds(of: entry))
             return WindowSnapshot(
                 title: window.title,
-                bounds: bounds,
+                bounds: window.bounds,
                 isFront: entry.frame === front,
                 isMinimized: entry.isMinimized,
                 isModal: entry.isModal,
@@ -429,8 +430,15 @@ public final class WindowManager {
     ///
     /// While the window in front has a popup's list open, the list takes all of it instead: a press
     /// elsewhere only closes the list.
+    ///
+    /// When the ``InterfaceScale`` has changed since the last update, each window first moves to keep its
+    /// place in the ``workArea``, so set that for the new scale before this.
     @discardableResult
     public func update() -> [Event] {
+        // A sheet goes where its parent does.
+        for entry in entries where entry.parent == nil {
+            entry.frame.followScale(from: entry.start)
+        }
         listTookInput = hasOpenPopup
         tookInput = listTookInput
         defer {

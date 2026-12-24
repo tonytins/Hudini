@@ -243,6 +243,12 @@ public final class WindowFrame {
         }
     }
 
+    /// Moves the window along with a new ``InterfaceScale``, from its saved position or `start`.
+    func followScale(from start: Vector2) {
+        let bounds = place(at: start)
+        placement.followScale(size: Vector2(x: bounds.width, y: bounds.height), initialOrigin: start)
+    }
+
     /// The area the window is kept in: `workArea`, or the screen without one.
     var currentWorkArea: Rectangle {
         placement.currentArea
