@@ -202,6 +202,7 @@ enum UIScriptParser {
         // The element that gave the window or panel, so a second of either reports both names.
         var windowElement: Element?
         var panelEdge: UIScript.PanelEdge?
+        var panelStyle: String?
         // The first title bar, tab, sidebar, or pane element, which a panel refuses wherever it
         // appears.
         var firstWindowOnlyElement: Element?
@@ -209,6 +210,7 @@ enum UIScriptParser {
         var strings: [String: UIScript.StringResource] = [:]
         var styles: [String: UIScript.Style] = [:]
         var visuals: [UIScript.Visual] = []
+        var boxes: [UIScript.Box] = []
         var controls: [UIScript.Control] = []
         var toolbarItems: [UIScript.ToolbarItem] = []
         var titleField: UIScript.TitleField?
@@ -231,7 +233,7 @@ enum UIScriptParser {
         var firstContentElement: Element?
         var ignoredAttributes = rootReader.unusedAttributes()
 
-        // Reads a visual, control, stack, or form, directly under the root or inside `container`, a
+        // Reads a visual, box, control, stack, or form, directly under the root or inside `container`, a
         // tab, pane, form, stack, or grid, and returns its name. A form holds what a tab does, except
         // another form, and so does a stack. A grid holds the controls in its cells, which follow it
         // in `controls` and take `cellSize` for their size. `stackDepth` counts the stacks around it.
@@ -245,6 +247,18 @@ enum UIScriptParser {
             defer { ignoredAttributes += reader.unusedAttributes() }
             let isInGrid = cellSize != nil
             let isInStack = stackDepth > 0 && !isInGrid
+            // A box goes behind a stack or grid, not in it.
+            if element.name == "Box" {
+                if let container, isInGrid || isInStack {
+                    throw UIScriptError.invalidChild(element.name, parent: container.name, line: element.line)
+                }
+                let box = try makeBox(reader, line: element.line)
+                if let child = element.children.first {
+                    throw UIScriptError.unexpectedNesting(child.name, line: child.line)
+                }
+                boxes.append(box)
+                return box.name
+            }
             if isInStack {
                 for attribute in Self.positionAttributes where reader.string(attribute) != nil {
                     throw UIScriptError.placedStackContent(
@@ -361,6 +375,7 @@ enum UIScriptParser {
                 if element.name == "Panel" {
                     window = try makePanelWindow(reader)
                     panelEdge = try makePanelEdge(reader)
+                    panelStyle = reader.string("style")
                 } else if element.name == "StatusItem" {
                     // A status item that's a button has no size. `width` and `height` size a
                     // panel, which Hudini doesn't open, so they're left unread and listed.
@@ -497,9 +512,11 @@ enum UIScriptParser {
             requiredFeatures: requiredFeatures,
             window: window,
             panelEdge: panelEdge,
+            panelStyle: panelStyle,
             resources: UIScript.Resources(images: images, strings: strings),
             styles: styles,
             visuals: visuals,
+            boxes: boxes,
             controls: controls,
             toolbarItems: toolbarItems,
             titleField: titleField,
@@ -774,6 +791,34 @@ enum UIScriptParser {
 
     // A control in a grid takes none of these: the grid places it in a cell.
     private static let placementAttributes = positionAttributes + ["width", "height"]
+
+    /// Reads a box, which has a frame of its own, or a stack to go around and never both.
+    private static func makeBox(_ reader: AttributeReader, line: Int) throws -> UIScript.Box {
+        let name = try reader.requiredString("name")
+        // Refused rather than ignored: the box would show on every tab or pane.
+        if reader.string("tab") != nil {
+            throw UIScriptError.tabAttributeOnControl(owner: name, line: line)
+        }
+        if reader.string("pane") != nil {
+            throw UIScriptError.paneAttributeOnForm(form: name, line: line)
+        }
+        let style = reader.string("style")
+        guard let around = reader.string("around") else {
+            guard reader.string("padding") == nil else {
+                throw reader.missing("around")
+            }
+            return UIScript.Box(name: name, style: style, frame: try makeFrame(reader), around: nil, padding: 0)
+        }
+        for attribute in placementAttributes where reader.string(attribute) != nil {
+            throw reader.conflicting("around", attribute)
+        }
+        let padding = try reader.number("padding") ?? 0
+        guard padding >= 0 else {
+            throw reader.invalid("padding", reader.string("padding") ?? "")
+        }
+        let frame = UIScript.Frame(x: 0, y: 0, width: nil, height: nil, edgeOffsets: nil)
+        return UIScript.Box(name: name, style: style, frame: frame, around: around, padding: padding)
+    }
 
     private static let stackAxes: [String: UIScript.Stack.Axis] = ["VStack": .vertical, "HStack": .horizontal]
 

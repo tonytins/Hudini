@@ -26,7 +26,7 @@
   <Style name="dim" textColor="secondaryText" fontSize="body"/>
   <Style name="small" textColor="secondaryText" fontSize="caption"/>
 
-  <!-- A list, paler than the window it's in. -->
+  <!-- A list, or a box behind what belongs together, paler than the window it's in. -->
   <Style name="list" backgroundColor="inputBackground"/>
 
   <!-- The zones' letters, in their colors. -->
@@ -37,6 +37,9 @@
   <!-- Buttons. primary is a window's way on. -->
   <Style name="button" textColor="text" highlightedTextColor="accent" selectedTextColor="accent" disabledTextColor="#6B7A93" backgroundColor="inputBackground" borderColor="border" fontSize="body"/>
   <Style name="primary" textColor="#FFFFFF" highlightedTextColor="#C6DDEC" disabledTextColor="#9FB6C8" backgroundColor="accent" borderColor="accent" fontSize="body"/>
+
+  <!-- The status bar's background. -->
+  <Style name="bar" backgroundColor="panel" borderColor="border"/>
 
   <!-- The status bar's funds, a button that's only its words. -->
   <Style name="barFunds" textColor="text" highlightedTextColor="accent" backgroundColor="#00000000" borderColor="#00000000" font="bold" fontSize="body"/>

@@ -23,6 +23,7 @@ form layout.
 - Forms that Enter, a button, or a double-click submits as one, with their fields' text
 - Grids that lay out controls in cells of one size, such as a palette of buttons,
   with buttons the host can draw itself
+- Boxes that group what belongs together, and follow a stack as its words change
 - Stacks that lay out rows and columns by their words, with text that wraps or
   shortens, and pictures from the game's own data
 - Appearances: one document holding the images, styles, fonts, scroll bar art, and light and dark themes a game's windows share, which any window can override

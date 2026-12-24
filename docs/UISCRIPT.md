@@ -281,12 +281,30 @@ theme changes. A game reading colors out of its own document gets what was writt
 as hex from `Style`'s plain properties, and everything, roles included, from
 `Style.resolved(in:)`.
 
+### Boxes
+
+A `<Box>` is a filled, outlined rectangle behind everything else. The format's rules
+are in [UIScript Extended](uiscript/UIX.md#boxes). In Swift:
+
+- The document's boxes are in `UIScript.boxes`, apart from its controls, so they aren't
+  in a snapshot.
+- `setHidden(_:named:)`, `setBounds(_:named:)`, and `bounds(named:at:)` take a box's
+  name. `setBounds` on a box around a stack stops it following the stack.
+- A style with no colors draws the box in the theme's `inputBackground` and `border`.
+
+The CityLimits demo's
+[`city/opinion.uix`](../Demo/Sources/hudini-demo/Resources/city/opinion.uix) puts one
+around what someone says.
+
 ### Panels
 
 A panel's `UIScript` has a `panelEdge`, which is `nil` for a window, and its size is
 in `window`. Stretch the view with `setWindowSize(_:)`, then
 `panelOrigin(onScreen:x:)` gives where to update and draw it against its edge. A
 panel's view isn't wrapped in a `WindowFrame`.
+
+With a `style`, in `panelStyle`, the view fills the panel and draws a line along the
+side that faces the game. Without one, draw its background yourself first.
 
 ### Menus
 
@@ -690,6 +708,8 @@ PearOS opens a window for Inbox's message.
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2026-12-24:** `<Box>`, read into `UIScript.boxes`, and `style` on `<Panel>`, read into
+  `panelStyle`. `UIView` draws both.
 - **2026-12-22:** `ControlSnapshot.visibleRows` says which of a list's rows are in view,
   and where, so a tool can click one.
 - **2026-12-22, breaking:** `<VStack>` and `<HStack>`, read into `UIScript.stacks`, and

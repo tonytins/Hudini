@@ -106,11 +106,17 @@ and the status bar along CityLimits'.
 | `width`, `height` | Yes | The panel's size, as a window's. Both must be positive. |
 | `minWidth`, `minHeight` | No | The smallest size the panel lays out at, as a window's. Give both or neither. |
 | `edge` | Yes | `top` or `bottom`, in lowercase: the edge of the screen the panel is pinned to. |
+| `style` | No | The name of a `<Style>` for its background. |
 
 Controls lay out in a panel as they do in a window, and edge offsets measure from the panel's size, or the size the
 host gives it, such as the screen's width. A panel stretched across the screen uses `minWidth` so its anchored
 controls don't run into each other on a narrow one. A reader that ignores `minWidth` and `minHeight` lays the panel
 out at any size, which is plainer but still shows it.
+
+With a `style`, the panel is filled with its `backgroundColor`, and a line in its `borderColor` runs along the side
+that faces the game. The other sides are against the screen, so they have no line, and the corners are square. Without
+one, the host draws whatever is behind the panel. A reader from before ignores `style` and leaves the background to the
+host, as it does for any panel. A `<Window>` takes no `style`, since its frame draws its background.
 
 Rules:
 
@@ -272,7 +278,7 @@ A host that implements styles:
 
 ## Position and size
 
-Visuals and controls share these attributes:
+Visuals, boxes, and controls share these attributes:
 
 | Attribute | Required | Value |
 | --- | --- | --- |
@@ -301,6 +307,45 @@ A host may give any visual or button a picture of its own by name, in place of t
 fit, keeping its shape. A button's text doesn't draw while it has one.
 
 A reader from before pictures refuses a visual without `image`, saying the attribute is missing.
+
+## Boxes
+
+A **box** is a filled, outlined rectangle behind everything else, which shows what belongs together: the pale ground
+under a group of figures, or behind what someone says.
+
+```xml
+<Box name="figures" x="12" y="12" width="396" height="106" style="pale"/>
+
+<Box name="speech" around="words" padding="8" style="pale"/>
+<VStack name="words" x="100" y="20" width="184">
+  <Text name="plea" overflow="wrap"/>
+</VStack>
+```
+
+| Attribute | Required | Value |
+| --- | --- | --- |
+| `name` | Yes | What a host shows, hides, and places it by. |
+| `style` | No | The name of a `<Style>`, whose `backgroundColor` and `borderColor` it's drawn in. Without them, it takes the host's color for editable fields, and its border. |
+| `around` | No | The name of a [stack](#stacks) to go around, in place of a position and size. |
+| `padding` | No | Only with `around`: the room between the stack and the box's edges, 0 or more, which defaults to `0`. |
+
+A box without `around` takes the [position and size](#position-and-size) attributes, and needs a `width` and `height`.
+
+Rules:
+
+- Boxes are drawn before every visual and control, in document order, wherever they're written.
+- A box takes no input. A click or the wheel reaches what's on it as if it weren't there, though it still counts as part
+  of the interface, so a click on it doesn't reach the game.
+- With `around`, the box follows the stack as its words and contents change. It's hidden while the stack is, or while
+  the stack has no height. A position, size, or edge offset beside `around` refuses the document, as does `padding`
+  without it.
+- A box sits in `<UIScript>`, a tab, a pane, or a form, never in a stack or grid, and holds nothing. It takes no `tab` or
+  `pane`. Any of them refuses the document.
+
+`<Box>` goes inside an interface, in a window or a panel. [`<Panel>`](#panel) says where a whole interface sits on the
+screen.
+
+A reader from before refuses a box as an unknown element.
 
 ## Controls
 
@@ -943,6 +988,10 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
+- **2026-12-24:** `<Box>`, a filled, outlined rectangle behind everything else, with a place of its own or `around` a
+  stack. A reader from before refuses it as an unknown element; `version` stays `1`.
+- **2026-12-24:** `style` on `<Panel>`, for its background and the line along the side that faces the game. A reader
+  from before ignores it and lists it, and the host draws the background; `version` stays `1`.
 - **2026-12-22:** `<VStack>` and `<HStack>`, which place what they hold in a column or row, sized by its words. A
   reader from before refuses them as unknown elements; `version` stays `1`.
 - **2026-12-22:** `image` is optional on `<Visual>`, for a picture the host supplies. A reader from before refuses a

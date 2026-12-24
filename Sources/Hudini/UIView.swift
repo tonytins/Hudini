@@ -328,6 +328,9 @@ public final class UIView {
         for visual in script.visuals {
             sizes[visual.name] = size(of: visual.frame, image: visual.image)
         }
+        for box in script.boxes {
+            sizes[box.name] = size(of: box.frame, image: nil)
+        }
         for control in script.controls {
             sizes[control.name] = size(of: control.frame, image: control.image)
         }
@@ -422,20 +425,34 @@ public final class UIView {
         }
     }
 
-    /// Returns where a control, visual, or stack is on the screen, including any size taken from an image.
+    /// Returns where a control, visual, box, or stack is on the screen, including any size taken from an image.
     ///
     /// A host can use it to handle input in a region.
     ///
     /// - Parameters:
-    ///   - name: The control's, visual's, or stack's name.
+    ///   - name: The control's, visual's, box's, or stack's name.
     ///   - origin: The view's top-left corner.
     /// - Returns: Its screen bounds, or `nil` when nothing has this name.
     public func bounds(named name: String, at origin: Vector2) -> Rectangle? {
-        guard let frame = script.control(named: name)?.frame ?? script.visual(named: name)?.frame
-            ?? script.stack(named: name)?.frame else {
+        guard let frame = frame(named: name) else {
             return nil
         }
+        if boundsOverrides[name] == nil, let box = script.box(named: name), let around = box.around,
+           let stack = bounds(named: around, at: origin) {
+            return Rectangle(
+                x: stack.x - box.padding,
+                y: stack.y - box.padding,
+                width: stack.width + (box.padding * 2),
+                height: stack.height + (box.padding * 2)
+            )
+        }
         return screenRectangle(for: frame, named: name, at: origin)
+    }
+
+    // The frame the document gives something it places.
+    private func frame(named name: String) -> UIScript.Frame? {
+        script.control(named: name)?.frame ?? script.visual(named: name)?.frame ?? script.box(named: name)?.frame
+            ?? script.stack(named: name)?.frame
     }
 
     private func screenRectangle(
@@ -545,7 +562,7 @@ public final class UIView {
     ///
     /// - Parameter margin: The room to leave at the bottom, in pixels.
     public func fittingHeight(margin: Float = 0) -> Float {
-        let names = script.controls.map(\.name) + script.visuals.map(\.name)
+        let names = script.controls.map(\.name) + script.visuals.map(\.name) + script.boxes.map(\.name)
         let bottoms = names.filter { isShown($0) && !isAnchoredToBottom($0) }
             .compactMap { bounds(named: $0, at: .zero) }
             .map { $0.y + $0.height }
@@ -558,9 +575,11 @@ public final class UIView {
         guard boundsOverrides[name] == nil else {
             return false
         }
-        let frame = script.control(named: name)?.frame ?? script.visual(named: name)?.frame ?? script.stack(named: name)?.frame
-        if frame?.edgeOffsets?.bottom != nil {
+        if frame(named: name)?.edgeOffsets?.bottom != nil {
             return true
+        }
+        if let around = script.box(named: name)?.around {
+            return isAnchoredToBottom(around)
         }
         return containedIn[name].map { isAnchoredToBottom($0.container) } ?? false
     }
@@ -585,18 +604,18 @@ public final class UIView {
         }
     }
 
-    /// Places a control or visual within the view, replacing its document position, size, and
+    /// Places a control, visual, or box within the view, replacing its document position, size, and
     /// edge offsets.
     ///
     /// Some `.uis` controls leave these for game code to set, and ``UIScript/setting(named:)``
     /// may hold the values to use.
     ///
     /// Something in a stack leaves it, and what's after it moves up. A stack takes the position and
-    /// width, and stays as tall as its contents need.
+    /// width, and stays as tall as its contents need. A box around a stack stops following it.
     ///
     /// - Parameters:
     ///   - bounds: The new bounds, relative to the view's corner.
-    ///   - name: The control's or visual's name.
+    ///   - name: The control's, visual's, box's, or stack's name.
     public func setBounds(_ bounds: Rectangle, named name: String) {
         if boundsOverrides[name] != bounds {
             boundsOverrides[name] = bounds
@@ -775,13 +794,17 @@ public final class UIView {
     /// `origin`.
     ///
     /// Use this to keep a click on the interface from also reaching the game
-    /// behind it. A background the host draws itself is not part of the view.
+    /// behind it. Boxes count, and so does the whole of a panel whose document gives it a style. A
+    /// background the host draws itself is not part of the view.
     ///
     /// - Parameters:
     ///   - point: The point to test, in screen coordinates.
     ///   - origin: The view's top-left corner.
     public func containsPoint(_ point: Vector2, origin: Vector2) -> Bool {
-        let names = script.controls.map(\.name) + script.visuals.map(\.name)
+        if script.panelStyle != nil, CheckCollisionPointRec(point, panelBounds(at: origin)) {
+            return true
+        }
+        let names = script.controls.map(\.name) + script.visuals.map(\.name) + script.boxes.map(\.name)
         return names.contains { name in
             guard isShown(name), let bounds = bounds(named: name, at: origin) else {
                 return false
@@ -790,7 +813,7 @@ public final class UIView {
         }
     }
 
-    /// Shows or hides a control or visual. A hidden one takes no input and draws nothing.
+    /// Shows or hides a control, visual, or box. A hidden one takes no input and draws nothing.
     ///
     /// Hiding something in a stack closes up the room it had. Hiding a container, a grid, stack,
     /// tab, pane, or form, hides everything it holds, though
@@ -798,7 +821,7 @@ public final class UIView {
     ///
     /// - Parameters:
     ///   - isHidden: Whether to hide it.
-    ///   - name: The name of a control, visual, stack, tab, pane, or form.
+    ///   - name: The name of a control, visual, box, stack, tab, pane, or form.
     public func setHidden(_ isHidden: Bool, named name: String) {
         guard isHidden != hiddenNames.contains(name) else {
             return
@@ -824,10 +847,14 @@ public final class UIView {
     ///
     /// Something in a container also needs the container shown, and a place in it: a grid's
     /// control is hidden once its cell falls outside a grid that a resize or
-    /// ``setBounds(_:named:)`` shrank.
+    /// ``setBounds(_:named:)`` shrank. A box around a stack needs the stack shown, with something in
+    /// it, so it never shows as an empty frame.
     func isShown(_ name: String) -> Bool {
         guard !hiddenNames.contains(name), !switchedOffNames.contains(name) else {
             return false
+        }
+        if boundsOverrides[name] == nil, let around = script.box(named: name)?.around {
+            return isShown(around) && (bounds(named: around, at: .zero)?.height ?? 0) > 0
         }
         guard let (containerName, placement) = placement(of: name) else {
             return true
@@ -1469,7 +1496,8 @@ public final class UIView {
         return .toggled(control: name, isOn: isOn)
     }
 
-    /// Draws the visible visuals, then the visible controls in document order, later ones on top.
+    /// Draws a panel's background when its document styles one, then the visible boxes, then the
+    /// visuals, then the controls, each in document order, later ones on top.
     ///
     /// - Parameters:
     ///   - origin: The view's top-left corner.
@@ -1479,6 +1507,15 @@ public final class UIView {
         at origin: Vector2,
         drawRegion: (_ name: String, _ bounds: Rectangle) -> Void = { _, _ in }
     ) {
+        drawPanel(at: origin)
+        for box in script.boxes where isShown(box.name) {
+            guard let bounds = bounds(named: box.name, at: origin) else {
+                continue
+            }
+            let style = box.style.flatMap { resolvedStyles[$0] }
+            theme.fillRectangle(bounds, style?.backgroundColor ?? theme.inputBackground)
+            theme.outlineRectangle(bounds, style?.borderColor ?? theme.border)
+        }
         for visual in script.visuals where isShown(visual.name) {
             let bounds = screenRectangle(for: visual.frame, named: visual.name, at: origin)
             if let picture = pictures[visual.name] {
@@ -1516,6 +1553,29 @@ public final class UIView {
                 break
             }
         }
+    }
+
+    private func panelBounds(at origin: Vector2) -> Rectangle {
+        Rectangle(x: origin.x, y: origin.y, width: windowSize.x, height: windowSize.y)
+    }
+
+    /// Where a panel's line goes: along the side that faces the game, since the others are against
+    /// the screen.
+    static func panelLine(of bounds: Rectangle, edge: UIScript.PanelEdge) -> Rectangle {
+        let y = edge == .bottom ? bounds.y : bounds.y + bounds.height - 1
+        return Rectangle(x: bounds.x, y: y, width: bounds.width, height: 1)
+    }
+
+    // The background of a panel whose document gives it a style, with square corners to meet the
+    // screen's.
+    private func drawPanel(at origin: Vector2) {
+        guard let edge = script.panelEdge, let name = script.panelStyle else {
+            return
+        }
+        let bounds = panelBounds(at: origin)
+        let style = resolvedStyles[name]
+        DrawRectangleRec(bounds, style?.backgroundColor ?? theme.panel)
+        DrawRectangleRec(Self.panelLine(of: bounds, edge: edge), style?.borderColor ?? theme.border)
     }
 
     /// Draws the tooltip of the control the pointer has rested on, if any.

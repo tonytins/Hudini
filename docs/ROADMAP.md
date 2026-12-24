@@ -332,6 +332,21 @@ are.
 - [x] Show them in the CityLimits demo: a list of who's waiting opens a petition, and an
   advisor's opinion opens over it. Checked with clicks on Linux.
 
+## Caracal — Choices, keys, and room to read
+
+CityLimits went looking for friction and for who it leaves out, and found what only
+Hudini can fix: a list to pick from inside a window, playing without a mouse, and
+larger text. The [design note](design/2026-12-24-popup-and-box.md) covers the first two
+items.
+
+- [x] Put a `<Box>` behind what belongs together, with a place of its own or around a
+  stack, and let a `<Panel>` draw its own background. The CityLimits demo's city panel,
+  opinions, and status bar use them, checked on Linux.
+- [ ] Pick from a pop-up list, which can leave its window.
+- [ ] Give a window a default and a cancel button, and move between controls with Tab.
+- [ ] Scroll a page of controls.
+- [ ] Draw the whole interface larger, for people who can't read small text.
+
 ## Later
 
 Pinned, not scheduled. What a game asks for goes first.

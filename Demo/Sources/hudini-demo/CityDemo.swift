@@ -1095,9 +1095,6 @@ final class CityDemo {
         overview.draw(at: overviewOrigin) { _, bounds in
             drawMinimap(in: bounds)
         }
-        let statusBounds = panelBounds(status, at: statusOrigin)
-        DrawRectangleRec(statusBounds, theme.panel)
-        DrawLine(0, Int(statusBounds.y), Int(statusBounds.width), Int(statusBounds.y), theme.border)
         status.draw(at: statusOrigin) { _, bounds in
             drawTicker(in: bounds)
         }

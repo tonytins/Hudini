@@ -43,6 +43,10 @@ public struct UIScript: Sendable {
     /// bar and doesn't resize by a grip, so don't wrap its view in a ``WindowFrame``.
     public let panelEdge: PanelEdge?
 
+    /// The style a `<Panel>` draws its background with, or `nil` when it leaves that to the host, as
+    /// a window does to its ``WindowFrame``.
+    public let panelStyle: String?
+
     /// Named image and localized-string references.
     public let resources: Resources
 
@@ -51,6 +55,9 @@ public struct UIScript: Sendable {
 
     /// Named decorative visuals drawn independently of controls.
     public let visuals: [Visual]
+
+    /// The boxes behind everything else, in document order, which is the order they're drawn in.
+    public let boxes: [Box]
 
     /// The controls in document order.
     public let controls: [Control]
@@ -164,9 +171,11 @@ public struct UIScript: Sendable {
         requiredFeatures: [String],
         window: Window,
         panelEdge: PanelEdge? = nil,
+        panelStyle: String? = nil,
         resources: Resources,
         styles: [String: Style],
         visuals: [Visual],
+        boxes: [Box] = [],
         controls: [Control],
         toolbarItems: [ToolbarItem] = [],
         titleField: TitleField? = nil,
@@ -185,9 +194,11 @@ public struct UIScript: Sendable {
         self.requiredFeatures = requiredFeatures
         self.window = window
         self.panelEdge = panelEdge
+        self.panelStyle = panelStyle
         self.resources = resources
         self.styles = styles
         self.visuals = visuals
+        self.boxes = boxes
         self.controls = controls
         self.toolbarItems = toolbarItems
         self.titleField = titleField
@@ -208,7 +219,8 @@ public struct UIScript: Sendable {
     /// refuse.
     func inheriting(_ appearance: Appearance) -> UIScript {
         var styles = self.styles
-        for name in Set(controls.compactMap(\.style)) where styles[name] == nil {
+        let usedStyles = controls.compactMap(\.style) + boxes.compactMap(\.style) + [panelStyle].compactMap { $0 }
+        for name in Set(usedStyles) where styles[name] == nil {
             styles[name] = appearance.styles[name]
         }
 
@@ -234,9 +246,11 @@ public struct UIScript: Sendable {
             requiredFeatures: requiredFeatures,
             window: window,
             panelEdge: panelEdge,
+            panelStyle: panelStyle,
             resources: Resources(images: images, strings: resources.strings, fonts: fonts),
             styles: styles,
             visuals: visuals,
+            boxes: boxes,
             controls: controls,
             toolbarItems: toolbarItems,
             titleField: titleField,
@@ -268,6 +282,11 @@ public struct UIScript: Sendable {
         visuals.first { $0.name == name }
     }
 
+    /// Returns the box with this name, or `nil` when there is none.
+    public func box(named name: String) -> Box? {
+        boxes.first { $0.name == name }
+    }
+
     /// Returns the stack with this name, or `nil` when there is none.
     public func stack(named name: String) -> Stack? {
         stacks.first { $0.name == name }
@@ -297,7 +316,7 @@ public struct UIScript: Sendable {
         }
         try Self.validate(images: resources.images, styles: styles)
         try validateUniqueNames(
-            visuals.map(\.name) + controls.map(\.name) + toolbarItems.map(\.name)
+            visuals.map(\.name) + boxes.map(\.name) + controls.map(\.name) + toolbarItems.map(\.name)
                 + [titleField?.name, sidebar?.name].compactMap { $0 }
                 + tabs.map(\.name) + forms.map(\.name) + stacks.map(\.name) + (sidebar?.panes.map(\.name) ?? [])
                 + menus.flatMap { [$0.name] + $0.items.map(\.name) }
@@ -311,6 +330,12 @@ public struct UIScript: Sendable {
             try validate(stack: stack, isStacked: stacked.contains(stack.name))
         }
 
+        if let panelStyle {
+            try validateReference(panelStyle, in: styles, owner: "Panel", property: "style")
+        }
+        for box in boxes {
+            try validate(box: box)
+        }
         for visual in visuals {
             if let image = visual.image {
                 try validateReference(image, in: resources.images, owner: visual.name, property: "image")
@@ -463,6 +488,21 @@ public struct UIScript: Sendable {
             default: throw UIScriptError.tabWithSeveralItems(tab.name)
             }
         }
+    }
+
+    // A box has a size of its own or takes one from the stack it's around.
+    private func validate(box: Box) throws {
+        if let style = box.style {
+            try validateReference(style, in: styles, owner: box.name, property: "style")
+        }
+        if let around = box.around {
+            guard stack(named: around) != nil else {
+                throw UIScriptError.unknownReference(owner: box.name, property: "around", reference: around)
+            }
+        } else if box.frame.width == nil || box.frame.height == nil {
+            throw UIScriptError.missingSize(owner: box.name)
+        }
+        try validate(frame: box.frame, owner: box.name)
     }
 
     // The outermost stack's width comes from the document, since it's what the rest divide up.
@@ -1137,6 +1177,28 @@ public struct UIScript: Sendable {
 
         /// Whether the visual stays hidden until the host shows it.
         public let isInitiallyHidden: Bool
+    }
+
+    /// A filled, outlined rectangle behind everything else in its document, which groups what's on it.
+    ///
+    /// It takes no input, so clicks and the wheel reach what's on it as if it weren't there.
+    public struct Box: Sendable {
+        /// The stable document-local name.
+        public let name: String
+
+        /// The name of a style in `styles`, whose background and border the box is drawn in, or `nil`
+        /// for the theme's.
+        public let style: String?
+
+        /// The box's position, size, and resize offsets. One that's around a stack has no size here.
+        public let frame: Frame
+
+        /// The name of the stack the box is drawn around and follows, or `nil` when it has a frame of
+        /// its own.
+        public let around: String?
+
+        /// The room between the stack and the box's edges, in pixels.
+        public let padding: Float
     }
 
     /// A supported control category.

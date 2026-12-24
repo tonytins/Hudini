@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- The status bar, a panel along the screen's bottom. The host stretches it to the screen's width,
-     never below minWidth, and its controls follow by their edge offsets. The host draws the news
+     never below minWidth, and its controls follow by their edge offsets. Its style draws the bar, with
+     a line along its top. The host draws the news
      ticker into its region. -->
 <UIScript version="1">
-  <Panel width="1024" height="48" minWidth="640" minHeight="48" edge="bottom"/>
+  <Panel width="1024" height="48" minWidth="640" minHeight="48" edge="bottom" style="bar"/>
 
   <Button name="pause" x="8" y="4" width="28" height="20" style="button" text="||"/>
   <Button name="normal" x="38" y="4" width="28" height="20" style="button" text="&gt;"/>
