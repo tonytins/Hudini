@@ -441,7 +441,8 @@ A `<Popup>` shows one choice, and opens a list to pick another, such as a level 
   title, and any of a smaller second line, a figure at its right, such as a price, and a style for the figure's color.
 - Its button shows the picked row's title, or `placeholder` while nothing's picked.
 - The list opens under its button. Without room there it opens above, and without room above either, as near as fits.
-  It isn't held to its window, but stays in the part of the screen the host gives it, and scrolls when it's taller.
+  It isn't held to its window, but stays in the part of the screen the host gives it. Past a dozen rows, or fewer when
+  that part is short, it scrolls.
 - It's as wide as its widest row, and never narrower than its button or wider than the room it has.
 - Picking a different row reports `selected` with its index and name. Picking the same one, or the host setting it,
   reports nothing.

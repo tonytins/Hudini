@@ -32,7 +32,7 @@ view.setPicked("volunteers", named: "watchLevel")
   same row again reports nothing.
 - **It opens under its button.** Without room there it opens above, and without room above either, as near as fits.
 - **It's as wide as its widest row**, never narrower than its button or wider than the work area. Longer text is
-  shortened. A list taller than the work area scrolls.
+  shortened. A list of more than 12 rows scrolls, or of fewer when the work area is short.
 - **It draws over everything**, past its window's edge, and stays inside the work area.
 - **It takes all input while open.** A click elsewhere only closes it, so it never also presses what's underneath or
   builds on the map. Nothing under it lights up or shows a tooltip.

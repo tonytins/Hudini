@@ -233,14 +233,14 @@ private func list(count: Int) -> PopupList {
     #expect(list.rowHeight(metrics) == 30)
 }
 
-@Test func aListTallerThanItsAreaScrollsToItsPick() {
+@Test func aLongListShowsTwelveRowsAndScrollsToItsPick() {
     var list = list(count: 50)
     list.pickedName = "20"
     list.prepareToOpen()
     let placed = layout(list, by: rectangle(50, 40, 20, 20))
-    #expect(placed.isScrolling && placed.shownCount == 14)
-    #expect(placed.visibleRows == 20..<34)
-    #expect(placed.bounds.height == 288)
+    #expect(placed.isScrolling && placed.shownCount == 12)
+    #expect(placed.visibleRows == 20..<32)
+    #expect(placed.bounds.height == 248)
     // 30 for the words, 18 for the tick, 24 for the edges, and 15 for the scroll bar, which the rows stop short of.
     #expect(placed.bounds.width == 87)
     #expect(placed.rowBounds(20)?.width == 64)
@@ -248,7 +248,19 @@ private func list(count: Int) -> PopupList {
 
     list.pickedName = "49"
     list.prepareToOpen()
-    #expect(layout(list, by: rectangle(50, 40, 20, 20)).visibleRows == 36..<50)
+    #expect(layout(list, by: rectangle(50, 40, 20, 20)).visibleRows == 38..<50)
+}
+
+@Test func onlyAListPastTwelveRowsIsCapped() {
+    let button = rectangle(50, 0, 20, 20)
+    #expect(!layout(list(count: 12), by: button, in: nil).isScrolling)
+    #expect(layout(list(count: 13), by: button, in: nil).isScrolling)
+}
+
+@Test func aShortAreaShowsFewerThanTwelve() {
+    // Five rows and the edges fill 108.
+    let placed = layout(list(count: 50), by: rectangle(50, 0, 20, 20), in: rectangle(0, 0, 400, 110))
+    #expect(placed.shownCount == 5 && placed.bounds.height == 108)
 }
 
 @Test func aTinyAreaStillShowsARow() {
@@ -400,12 +412,12 @@ private func moved(_ list: PopupList, _ keys: PopupInput.Key...) -> (highlighted
 
 @Test func theHighlightStopsAtTheEndsAndStaysInView() {
     let long = list(count: 50)
-    #expect(moved(long, .up) == (49, 36..<50))
-    #expect(moved(long, .down, .up) == (0, 0..<14))
-    #expect(moved(long, .home, .pageDown) == (13, 0..<14))
-    #expect(moved(long, .home, .pageDown, .down) == (14, 1..<15))
-    #expect(moved(long, .end, .down) == (49, 36..<50))
-    #expect(moved(long, .end, .pageUp, .up) == (35, 35..<49))
+    #expect(moved(long, .up) == (49, 38..<50))
+    #expect(moved(long, .down, .up) == (0, 0..<12))
+    #expect(moved(long, .home, .pageDown) == (11, 0..<12))
+    #expect(moved(long, .home, .pageDown, .down) == (12, 1..<13))
+    #expect(moved(long, .end, .down) == (49, 38..<50))
+    #expect(moved(long, .end, .pageUp, .up) == (37, 37..<49))
 }
 
 @Test func aLetterGoesToTheNextRowThatStartsWithIt() {
@@ -428,8 +440,8 @@ private func moved(_ list: PopupList, _ keys: PopupInput.Key...) -> (highlighted
     #expect(turn(-1) == 2)
     #expect(turn(-0.25) == 2)
     #expect(turn(-0.25) == 3)
-    #expect(turn(-1000) == 36)
-    #expect(turn(1) == 34)
+    #expect(turn(-1000) == 38)
+    #expect(turn(1) == 36)
     #expect(turn(1000) == 0)
     #expect(turn(.nan) == 0)
 }

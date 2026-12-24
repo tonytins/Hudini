@@ -63,6 +63,10 @@ struct PopupList {
     static let rowMargin: Float = 4
     static let detailGap: Float = 2
 
+    /// The most rows shown at once. A longer list scrolls, rather than filling the screen and covering
+    /// its own button.
+    static let maximumShownRows = 12
+
     /// The sizes the list is laid out with.
     struct Metrics {
         var titleSize: Int
@@ -240,9 +244,9 @@ struct PopupList {
         let rowHeight = rowHeight(metrics)
         let edges = Self.padding * 2
         // Even an area too short for one row shows one, so the list can still be used.
-        var fitting = rows.count
+        var fitting = Self.maximumShownRows
         if let area {
-            fitting = max(1, Int(clamping: ((area.height - edges) / rowHeight).rounded(.down)))
+            fitting = max(1, min(fitting, Int(clamping: ((area.height - edges) / rowHeight).rounded(.down))))
         }
         let shownCount = min(rows.count, fitting)
         let isScrolling = shownCount < rows.count
