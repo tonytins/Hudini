@@ -342,7 +342,9 @@ items.
 - [x] Put a `<Box>` behind what belongs together, with a place of its own or around a
   stack, and let a `<Panel>` draw its own background. The CityLimits demo's city panel,
   opinions, and status bar use them, checked on Linux.
-- [ ] Pick from a pop-up list, which can leave its window.
+- [x] Pick from a pop-up list, which can leave its window, with the mouse or the keyboard.
+  The CityLimits demo's ordinances have levels to pick, checked with clicks and keys on
+  Linux.
 - [ ] Give a window a default and a cancel button, and move between controls with Tab.
 - [ ] Scroll a page of controls.
 - [ ] Draw the whole interface larger, for people who can't read small text.

@@ -22,7 +22,8 @@
 //   - DemandWindow, HelpWindow, and CityPanelWindow stay open beside the map and minimize to a row
 //     of icons the host draws above the status bar. The help window resizes by its grip. The city
 //     panel's title is the city's name, edited in place, and its toolbar items switch its tabs
-//     with no code of the demo's. The demand window draws its chart into a region, through its
+//     with no code of the demo's. Its ordinances' levels are pop-up lists, which it fills each frame,
+//     so a level opens up once the city is big enough for it. The demand window draws its chart into a region, through its
 //     frame's drawRegion.
 //
 // Its look is CityLimits', from city/appearance.xml: pale blue windows in Figtree, bold for what
@@ -30,7 +31,8 @@
 //
 // Scenes for screenshots: city (windows open, help minimized), citybudget (the budget open),
 // cityconfirm (a confirm stacked over the budget), cityordinances (the city panel on its
-// Ordinances tab, with two passed), and citypetition (a petition, with an advisor asked).
+// Ordinances tab, with two passed), citylevels (the same, with an ordinance's list of levels open), and
+// citypetition (a petition, with an advisor asked).
 
 import Foundation
 import Hudini
@@ -722,11 +724,45 @@ final class HelpWindow {
 
 /// The city's name, edited in its title, with tabs for its figures, its ordinances, and its
 /// neighbours, as CityLimits' city panel has. The document's tabs switch themselves, so the panel
-/// only fills in figures and toggles ordinances.
+/// only fills in figures, and the levels its pop-up lists offer.
 final class CityPanelWindow {
-    /// Each ordinance's checkbox and what it costs a year.
+    /// How far an ordinance goes, and what that does and costs a year.
+    private struct Level {
+        let name: String
+        let title: String
+        let effect: String
+        let cost: Int
+        /// The people a city needs before it can be picked.
+        var population = 0
+    }
+
+    /// An ordinance's checkbox, and its levels, of which the first starts picked. One with a single
+    /// level has nothing to pick.
+    private struct Ordinance {
+        let name: String
+        let levels: [Level]
+
+        var popup: String { name + "Level" }
+    }
+
     private static let ordinances = [
-        ("curfew", 120), ("rationing", 80), ("clinics", 450), ("carpools", 200),
+        Ordinance(name: "curfew", levels: [
+            Level(name: "curfew", title: "Curfew", effect: "", cost: 120),
+        ]),
+        Ordinance(name: "rationing", levels: [
+            Level(name: "lawns", title: "Lawns", effect: "Water use -5%", cost: 80),
+            Level(name: "oddDays", title: "Odd days", effect: "Water use -15%", cost: 140),
+            Level(name: "emergency", title: "Emergency", effect: "Water use -40%, and nobody is happy", cost: 260),
+        ]),
+        Ordinance(name: "clinics", levels: [
+            Level(name: "weekdays", title: "Weekdays", effect: "Health +5%", cost: 450),
+            Level(name: "everyDay", title: "Every day", effect: "Health +10%", cost: 800),
+            Level(name: "allHours", title: "Round the clock", effect: "Health +20%", cost: 1_500, population: 500),
+        ]),
+        Ordinance(name: "carpools", levels: [
+            Level(name: "main", title: "Main road", effect: "Traffic -4%", cost: 200),
+            Level(name: "every", title: "Every road", effect: "Traffic -9%", cost: 520),
+        ]),
     ]
 
     let frame: WindowFrame
@@ -739,7 +775,10 @@ final class CityPanelWindow {
         frame.showsMinimizeButton = true
         self.city = city
         view.setText(city.name, named: "cityName")
-        showOrdinanceCost()
+        for ordinance in Self.ordinances {
+            view.setPicked(ordinance.levels[0].name, named: ordinance.popup)
+        }
+        showOrdinances()
     }
 
     /// Whether the player is typing in the panel, so keys shouldn't reach the game.
@@ -756,8 +795,8 @@ final class CityPanelWindow {
                 } else {
                     city.name = name
                 }
-            case .view(.toggled):
-                showOrdinanceCost()
+            case .view(.toggled), .view(.selected):
+                showOrdinances()
             default:
                 handleCloseAndMinimize(event, of: frame, in: windows)
             }
@@ -769,6 +808,7 @@ final class CityPanelWindow {
         view.setText(grouped(city.population), named: "population")
         view.setText(grouped(city.zonedCount), named: "zones")
         view.setText(grouped(city.count(.road)), named: "roads")
+        showLevels()
     }
 
     /// Switches to the Ordinances tab with `passed` passed, as a scene shows it.
@@ -777,12 +817,47 @@ final class CityPanelWindow {
         for name in passed {
             view.setSelected(true, named: name)
         }
-        showOrdinanceCost()
+        showOrdinances()
     }
 
-    private func showOrdinanceCost() {
-        let passed = Self.ordinances.filter { view.isSelected(named: $0.0) }
-        let cost = passed.reduce(0) { $0 + $1.1 }
+    /// Opens an ordinance's list of levels as a click on it does, for a scene.
+    func openLevels(of name: String) {
+        guard let button = view.bounds(named: name + "Level", at: .zero) else {
+            fail("city/citypanel.uix has no level for \(name)")
+        }
+        _ = view.pressButton(at: Vector2(x: button.x + 1, y: button.y + 1), origin: .zero)
+    }
+
+    // Filled every frame, since a level opens up once the city is big enough. The same rows as before
+    // cost nothing.
+    private func showLevels() {
+        for ordinance in Self.ordinances where ordinance.levels.count > 1 {
+            view.setRows(ordinance.levels.map { level in
+                let isLocked = city.population < level.population
+                return PopupRow(
+                    name: level.name,
+                    title: level.title,
+                    detail: isLocked ? "Needs \(grouped(level.population)) people" : level.effect,
+                    figure: "-$\(grouped(level.cost))",
+                    figureStyle: "cost",
+                    isDisabled: isLocked
+                )
+            }, named: ordinance.popup)
+        }
+    }
+
+    private func pickedLevel(of ordinance: Ordinance) -> Level {
+        let picked = view.picked(named: ordinance.popup)
+        return ordinance.levels.first { $0.name == picked } ?? ordinance.levels[0]
+    }
+
+    // What each ordinance costs at its level, and all those passed together.
+    private func showOrdinances() {
+        for ordinance in Self.ordinances {
+            view.setText("-$\(grouped(pickedLevel(of: ordinance).cost))", named: ordinance.name + "Cost")
+        }
+        let passed = Self.ordinances.filter { view.isSelected(named: $0.name) }
+        let cost = passed.reduce(0) { $0 + pickedLevel(of: $1).cost }
         view.setText(
             passed.isEmpty ? "No ordinances passed" : "\(passed.count) passed, costing $\(grouped(cost)) a year",
             named: "ordinanceCost"
@@ -864,7 +939,8 @@ final class CityDemo {
     }
 
     /// Runs the demo until the player leaves or the window closes. A `scene` sets up what a
-    /// screenshot shows: city, citybudget, cityconfirm, cityordinances, or citypetition.
+    /// screenshot shows: city, citybudget, cityconfirm, cityordinances, citylevels, or
+    /// citypetition.
     func run(scene: String?, screenshot: String?) -> CityDemoEnding {
         SetWindowTitle("Hudini Demo - CityLimits Style")
         setUp(scene: scene)
@@ -900,6 +976,13 @@ final class CityDemo {
         case "cityordinances":
             windows.minimize(help.frame)
             cityPanel.showOrdinances(passing: ["curfew", "clinics"])
+        case "citylevels":
+            windows.minimize(help.frame)
+            cityPanel.showOrdinances(passing: ["rationing", "clinics"])
+            // Only the front window's list shows, and the lists are otherwise filled on the first frame.
+            windows.bringToFront(cityPanel.frame)
+            cityPanel.show(city)
+            cityPanel.openLevels(of: "clinics")
         case "citypetition":
             windows.minimize(help.frame)
             meet.open(in: windows, at: Vector2(x: 40, y: 500))
@@ -1008,7 +1091,8 @@ final class CityDemo {
             city.apply(tool, square.x, square.y)
         }
 
-        if IsKeyPressed(.escape), !windows.hasModal, !wasTyping {
+        // The Escape that closes an open list isn't also asking to leave.
+        if IsKeyPressed(.escape), !windows.hasModal, !windows.tookInput, !wasTyping {
             confirm.ask("Leave the City", "Go back to the demo menu? The city isn't saved.", in: windows) { [unowned self] isYes in
                 isLeaving = isYes
             }

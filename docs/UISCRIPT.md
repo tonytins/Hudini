@@ -216,9 +216,15 @@ view.setPicked("low", named: "level")
 - `focusedPopup` is the popup the arrows and Space open, as `focusedCheckbox` is for
   Space. A game that uses those keys leaves them alone while it's set.
 - One list is open at a time, whichever view it's in, and nothing under it lights up.
+- The button shows a pick at once. A game that may refuse it, or has to ask a server,
+  calls `setPicked` with what really holds.
 - A row's `figureStyle` can name any style in the document or its appearance. Only the
   style's text color is used.
 - A snapshot lists a popup's rows, and where those in view are while it's open.
+
+The CityLimits demo's Ordinances tab,
+[`city/citypanel.uix`](../Demo/Sources/hudini-demo/Resources/city/citypanel.uix), has
+three.
 
 ### Forms
 

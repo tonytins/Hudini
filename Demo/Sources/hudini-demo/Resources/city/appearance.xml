@@ -23,6 +23,7 @@
   <Style name="heading" textColor="text" font="bold" fontSize="body"/>
   <Style name="value" textColor="text" font="bold" fontSize="body"/>
   <Style name="figure" textColor="text" fontSize="body"/>
+  <Style name="cost" textColor="#96101A" fontSize="body"/>
   <Style name="dim" textColor="secondaryText" fontSize="body"/>
   <Style name="small" textColor="secondaryText" fontSize="caption"/>
 

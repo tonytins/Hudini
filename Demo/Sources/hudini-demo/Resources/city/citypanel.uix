@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- The city panel. Its title is the city's name, edited in place, and its toolbar items switch
      its tabs, as CityLimits' does: the city's figures, its ordinances, and its neighbours. The
-     tabs switch themselves, and the ordinances are checkboxes; the game only adds up what's passed
-     and fills in the figures. The boxes are only the pale ground behind them. -->
+     tabs switch themselves, and the ordinances are checkboxes, some with a level to pick from a
+     pop-up list; the game fills the lists, adds up what's passed, and fills in the figures. The boxes are only the pale ground behind them. -->
 <UIScript version="1">
   <Window width="420" height="180"/>
 
@@ -24,13 +24,20 @@
   </Tab>
 
   <Tab name="ordinances">
-    <Box name="ordinanceList" x="12" y="12" width="396" height="76" style="list"/>
-    <Checkbox name="curfew" x="24" y="18" width="180" height="26" text="Youth curfew"/>
-    <Checkbox name="rationing" x="218" y="18" width="180" height="26" text="Water rationing"/>
-    <Checkbox name="clinics" x="24" y="52" width="180" height="26" text="Free clinics"/>
-    <Checkbox name="carpools" x="218" y="52" width="180" height="26" text="Carpool lanes"/>
-    <Text name="ordinanceCost" x="12" y="100" width="396" height="14" style="value"/>
-    <Text name="ordinanceNote" x="12" y="150" width="396" height="14" style="dim" text="Click an ordinance to pass or repeal it."/>
+    <Box name="ordinanceList" x="12" y="12" width="396" height="109" style="list"/>
+    <Checkbox name="curfew" x="24" y="18" width="170" height="22" text="Youth curfew"/>
+    <Text name="curfewCost" x="340" y="22" width="56" height="14" style="cost" alignment="right"/>
+    <Checkbox name="rationing" x="24" y="43" width="170" height="22" text="Water rationing"/>
+    <Popup name="rationingLevel" x="204" y="43" width="132" height="22" style="button"/>
+    <Text name="rationingCost" x="340" y="47" width="56" height="14" style="cost" alignment="right"/>
+    <Checkbox name="clinics" x="24" y="68" width="170" height="22" text="Free clinics"/>
+    <Popup name="clinicsLevel" x="204" y="68" width="132" height="22" style="button"/>
+    <Text name="clinicsCost" x="340" y="72" width="56" height="14" style="cost" alignment="right"/>
+    <Checkbox name="carpools" x="24" y="93" width="170" height="22" text="Carpool lanes"/>
+    <Popup name="carpoolsLevel" x="204" y="93" width="132" height="22" style="button"/>
+    <Text name="carpoolsCost" x="340" y="97" width="56" height="14" style="cost" alignment="right"/>
+    <Text name="ordinanceCost" x="12" y="130" width="396" height="14" style="value"/>
+    <Text name="ordinanceNote" x="12" y="152" width="396" height="14" style="dim" text="Check an ordinance to pass it, and pick how far it goes."/>
   </Tab>
 
   <Tab name="neighbours">

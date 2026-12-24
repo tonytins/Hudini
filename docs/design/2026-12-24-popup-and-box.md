@@ -1,6 +1,6 @@
 # Pop-up lists and boxes
 
-**Status:** approved 2026-12-24. Phases 1 to 3 are built. **Date:** 2026-12-24.
+**Status:** approved 2026-12-24. Built. **Date:** 2026-12-24.
 
 `<Popup>` is a button that shows one choice and opens a list to pick another. `<Box>` is a filled, outlined
 rectangle behind everything else. `<Panel>` gains a `style`, and both work in one as they do in a window.
@@ -90,7 +90,7 @@ panel's `style`, and draws no background unless the host does. Documents without
   with them
 - [x] Phase 2: `<Popup>` read, laid out, and tested without a window
 - [x] Phase 3: Drawing, mouse, and keyboard, through `WindowManager`
-- [ ] Phase 4: Ordinance levels in the CityLimits demo, checked on Linux, and a note to CityLimits on switching over
+- [x] Phase 4: Ordinance levels in the CityLimits demo, checked on Linux, and a note to CityLimits on switching over
 
 ## Left out
 

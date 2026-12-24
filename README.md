@@ -366,7 +366,8 @@ root, run it with `swift run --package-path Demo hudini-demo`, or skip the menu 
   the city, a confirm window stacks over it, an advisor's opinion opens as a sheet over
   a petition picked from a list while the city goes on, and the city, demand, and help windows
   stay open and minimize to icons. The city window's City, Ordinances, and Neighbours
-  tabs switch from its toolbar by themselves. Each window is a small class with its
+  tabs switch from its toolbar by themselves, and pop-up lists pick how far an ordinance
+  goes. Each window is a small class with its
   own handler.
 - **PearOS:** a pretend desktop with a global menu bar. PearOS's own menus come
   first, then the menus of the window in front, read from its document: Notes, whose
