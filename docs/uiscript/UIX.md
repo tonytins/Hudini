@@ -6,7 +6,7 @@ from that model, supplying the live data, actions, images, and localized text. T
 only. It extends Maxis' original UIScript format (`.uis`), described in [UIS.md](UIS.md).
 
 This is the official spec, and Hudini keeps it. Hudini's reader, a Swift interface library for raylib games, follows
-it; [UISCRIPT.md](../UISCRIPT.md) covers its Swift API, and [UIS.md](UIS.md) its reader for Maxis' `.uis` files. See
+it; [the documentation site](https://tonytins.github.io/Hudini/documentation/hudini/) covers its Swift API, and [UIS.md](UIS.md) its reader for Maxis' `.uis` files. See
 [Readers](#readers) for what it doesn't read yet.
 
 The spec text is in the public domain under [CC0](../LICENSE), so anyone may implement it.
@@ -1125,9 +1125,9 @@ The format leaves to the host everything about live data and drawing. A host:
 ### Hudini
 
 Hudini reads version 1, all of this spec but submenus, which it refuses (`UIScriptError.unsupportedSubmenu`) until it
-shows them. A host can also read a game's windows with an [appearance](../UISCRIPT.md#appearances): a separate
+shows them. A host can also read a game's windows with an [appearance](https://tonytins.github.io/Hudini/documentation/hudini/themes-and-appearances/): a separate
 document of images, styles, fonts, themes, and scroll bar art they share, which a window uses by name without
-declaring. It isn't part of this spec, and no element of it appears in a window. [UISCRIPT.md](../UISCRIPT.md) says
+declaring. It isn't part of this spec, and no element of it appears in a window. [The documentation site](https://tonytins.github.io/Hudini/documentation/hudini/) says
 how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files into the same model.
 
 ## Change log

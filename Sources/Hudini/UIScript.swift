@@ -6,7 +6,7 @@ import Raylib
 /// UIScript documents describe presentation. The host game remains responsible
 /// for control state, actions, and resolving image and localized-string data.
 /// Hudini keeps the UIScript Extended format's spec, in `docs/uiscript/UIX.md`, and
-/// reads all of it but submenus. See `docs/UISCRIPT.md` for how a host uses it, and
+/// reads all of it but submenus. See <doc:Using-Controls> for how a game uses it, and
 /// `docs/uiscript/UIS.md` for the original `.uis` format Hudini also reads.
 public struct UIScript: Sendable {
     /// The newest document version this reader understands.

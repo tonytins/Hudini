@@ -12,11 +12,28 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# name.png or name.jpg | snippet or scene | which one | what to do first, with xdotool (snippets only) | crop
+# name.png or name.jpg | snippet or scene | which one | what to do first (snippets only) | crop
+# Actions run in order: move X Y, from the window's corner, click BUTTON, key NAME, and type WORD.
 # A crop is ImageMagick's, WIDTHxHEIGHT+X+Y, from the top left. Leave it out to keep the whole picture.
 pictures=(
     "getting-started.png|snippet|GettingStarted|"
-    "getting-started-welcome.png|snippet|GettingStarted|type --delay 60 Maya; key Return"
+    "getting-started-welcome.png|snippet|GettingStarted|type Maya; key Return"
+    "frame-loop.png|snippet|FrameLoop|move 420 150; click 1; move 470 260; click 1; move 330 300; click 1; move 560 200; click 1; move 560 80; click 1"
+    "in-code.png|snippet|InCode|"
+    "controls.png|snippet|Controls|"
+    "controls-popup.png|snippet|Controls|move 300 170; click 1; move 300 240"
+    "forms.png|snippet|Forms|key Tab; type secret"
+    "layout.png|snippet|Layout|"
+    "panels-live.png|snippet|Panels|"
+    "panels-build.png|snippet|Panels|move 50 228; click 1; move 500 60"
+    "windows.png|snippet|Windows|move 280 260; click 1"
+    "menus.png|snippet|Menus|move 110 12; click 1; move 130 40"
+    "good-interface.png|snippet|GoodInterface|"
+    "themes.png|snippet|Themes|"
+    "keyboard.png|snippet|Keyboard|key Tab; key Tab; key Tab"
+    "larger-text.png|snippet|LargerText|"
+    "larger-text-200.png|snippet|LargerText|key 4"
+    "drawing-parts.png|snippet|DrawingParts|"
     "demo-menu.png|scene|menu||640x480+192+144"
     "demo-sims.png|scene|live|"
     "demo-city.png|scene|citybudget|"
@@ -31,6 +48,18 @@ export DISPLAY=":${DISPLAY_NUMBER:-98}"
 fail() {
     echo "$*" >&2
     exit 1
+}
+
+# A click or a key is held for a few frames, since a program that looks once a frame can miss a quick one.
+act() {
+    case ${1:-} in
+    "") ;;
+    move) xdotool mousemove --window "$window" "$2" "$3" ;;
+    click) xdotool mousedown "$2" sleep 0.1 mouseup "$2" ;;
+    key) xdotool keydown "$2" sleep 0.1 keyup "$2" ;;
+    type) xdotool type --delay 60 "$2" ;;
+    *) fail "Unknown action: $*" ;;
+    esac
 }
 
 for tool in Xvfb xdpyinfo xdotool import convert; do
@@ -81,8 +110,7 @@ for picture in "${wanted[@]}"; do
         kill -0 "$app" 2>/dev/null || fail "$file: $which stopped: $(cat "$work/log")"
         xdotool windowfocus "$window"
         while read -r action; do
-            # Unquoted, since it's a command and its arguments.
-            [[ -z $action ]] || xdotool $action
+            act $action
             sleep 0.3
         done < <(tr ';' '\n' <<<"$actions")
         import -window "$window" "$shot"
@@ -94,7 +122,7 @@ for picture in "${wanted[@]}"; do
     # A blank picture is one color.
     [[ $(identify -format %k "$shot") -gt 8 ]] || fail "$file came out blank."
     [[ -z $crop ]] || convert "$shot" -crop "$crop" +repage "$shot"
-    convert "$shot" -strip -quality 90 "$out/$file"
+    convert "$shot" -strip -define png:exclude-chunks=date,time -quality 90 "$out/$file"
     echo "$file $(($(stat -c %s "$out/$file") / 1024)) KB"
 done
 

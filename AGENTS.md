@@ -156,10 +156,14 @@ If none of these environments are available, stop and say so.
 Describe only what works today.
 
 - `docs/uiscript/UIX.md` when the `.uix` format changes, `docs/uiscript/UIS.md` when the `.uis` format or how
-  Hudini reads it changes, and `docs/UISCRIPT.md` when how Hudini reads or shows a document changes.
+  Hudini reads it changes, and the guide that covers it, with a line in the change log of `docs/UISCRIPT.md`, when how
+  Hudini reads or shows a document changes.
 - `docs/ROADMAP.md`: tick what landed, with what checked it.
-- `README.md` when a feature or the setup changes, and the DocC catalogue with the public API.
-- A guide's Swift comes from a file in `Snippets`, shown with `@Snippet`, so it can't stop compiling unnoticed. Its
+- `README.md` when a feature or the setup changes. It keeps the pitch, the installation, and one example, and the rest
+  goes in a guide in `Hudini.docc/Articles`, and the DocC catalogue with the public API.
+- A guide's Swift comes from a file in `Snippets`, shown with `@Snippet`, so it can't stop compiling unnoticed.
+  Short pieces that need the game around them can stay in the guide. `GuideTests` reads every XML example,
+  and keeps lines to the 76 characters the site shows. Its
   pictures come from `Scripts/docs-pictures.sh`: retake them when what they show changes, and keep them under 2 MB in all.
 - This file when the layout or the rules change.
 

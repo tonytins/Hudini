@@ -7,6 +7,7 @@ UIScript describes a game interface: its window, resources, styles, and controls
 - **[UIX.md](UIX.md)** specifies UIScript Extended, Hudini's XML form (`.uix`) that takes the same ideas further.
   Hudini keeps this spec and reads all of it but submenus.
 
-Hudini reads both forms into one model. [UIScript in Hudini](../UISCRIPT.md) says how a Swift host uses them.
+Hudini reads both forms into one model. [The documentation site](https://tonytins.github.io/Hudini/documentation/hudini/)
+says how a game uses them.
 
 Both spec texts are in the public domain under [CC0](../LICENSE), so anyone may implement them.

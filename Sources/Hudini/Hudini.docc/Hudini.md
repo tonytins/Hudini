@@ -14,7 +14,9 @@ short document, hand it to Hudini, and get back what the player did.
 ![A city game: a map under a palette of tools, a status bar, and a budget window in front that leads with what the city makes each month.](demo-city)
 
 - **New to Hudini?** <doc:Getting-Started> takes you from an empty package to a window that answers.
-- **Looking for something?** The types are grouped below by what they're for.
+- **Building something?** The guides below go through controls, windows, looks, and more. Two are
+  worth reading early: <doc:How-a-Frame-Works> and <doc:Designing-a-Good-Interface>.
+- **Looking for a type?** They're grouped at the end by what they're for.
 
 ### How it fits into your game
 
@@ -53,20 +55,54 @@ rest is up to the game. These are all from Hudini's demo.
 }
 
 The document format has a [specification](https://github.com/tonytins/Hudini/blob/main/docs/uiscript/UIX.md)
-of its own, and [UIScript in Hudini](https://github.com/tonytins/Hudini/blob/main/docs/UISCRIPT.md)
-says how a game uses each part of it.
+of its own, with every element, attribute, and rule.
 
 ## Topics
 
-### Essentials
+### Start Here
 
 - <doc:Getting-Started>
+- <doc:How-a-Frame-Works>
+- <doc:Which-Parts-to-Use>
+
+### Writing Documents
+
+- <doc:Using-Controls>
+- <doc:Asking-With-Forms>
+- <doc:Laying-Things-Out>
+- <doc:Panels-Tabs-and-Panes>
+
+### Working With Windows
+
+- <doc:Managing-Windows>
+- <doc:Menus-and-Status-Items>
+
+### Choosing a Look
+
+- <doc:Designing-a-Good-Interface>
+- <doc:Themes-and-Appearances>
+- <doc:Using-Fonts>
+
+### Making It Work for Everyone
+
+- <doc:Working-Without-a-Mouse>
+- <doc:Making-Text-Larger>
+
+### Going Further
+
+- <doc:Drawing-Your-Own-Parts>
+- <doc:Reading-UIS-Files>
+- <doc:Testing-With-Snapshots>
+- <doc:When-Something-Goes-Wrong>
+
+### Essential Types
+
 - ``UIScript``
 - ``UIView``
 - ``WindowFrame``
 - ``WindowManager``
 
-### Look
+### Themes and Fonts
 
 - ``InterfaceTheme``
 - ``Appearance``

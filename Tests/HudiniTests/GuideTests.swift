@@ -1,0 +1,88 @@
+import Foundation
+import Testing
+@testable import Hudini
+
+// The guides' Swift is compiled from Snippets. Their XML is read here, so an example that Hudini refuses,
+// or an attribute it ignores, doesn't reach a reader.
+
+nonisolated private let guides: [URL] = {
+    let folder = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Sources/Hudini/Hudini.docc/Articles")
+    let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+    return files.filter { $0.pathExtension == "md" }.sorted { $0.path < $1.path }
+}()
+
+nonisolated private func xmlExamples(in text: String) -> [String] {
+    text.components(separatedBy: "```xml\n").dropFirst().compactMap { $0.components(separatedBy: "\n```").first }
+}
+
+@Test func theGuidesHaveXMLExamples() throws {
+    let count = try guides.map { xmlExamples(in: try String(contentsOf: $0, encoding: .utf8)).count }.reduce(0, +)
+    #expect(count > 0)
+}
+
+@Test(arguments: guides)
+func hudiniReadsEveryXMLExample(in guide: URL) throws {
+    for example in xmlExamples(in: try String(contentsOf: guide, encoding: .utf8)) {
+        if example.hasPrefix("<Appearance") {
+            let appearance = try Appearance(data: Data(example.utf8))
+            #expect(appearance.ignoredAttributes.isEmpty, "\(example)")
+            continue
+        }
+        // A piece of a document is read in a window of its own.
+        let document = example.hasPrefix("<UIScript")
+            ? example
+            : "<UIScript version=\"1\"><Window width=\"640\" height=\"480\"/>\(example)</UIScript>"
+        let script = try UIScript(data: Data(document.utf8))
+        #expect(script.ignoredAttributes.isEmpty, "\(example)")
+    }
+}
+
+// A code box on the site is 76 characters wide on a laptop, and the rest of a line is out of sight.
+@Test(arguments: guides)
+func theCodeInAGuideFitsItsPage(in guide: URL) throws {
+    var isCode = false
+    for line in try String(contentsOf: guide, encoding: .utf8).components(separatedBy: "\n") {
+        if line.hasPrefix("```") {
+            isCode.toggle()
+        } else if isCode, !line.contains("https://") {
+            #expect(line.count <= 76, "\(line)")
+        }
+    }
+}
+
+@Test func theCodeInSnippetsFitsItsPage() throws {
+    let folder = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Snippets")
+    let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        .filter { $0.pathExtension == "swift" }
+    #expect(!files.isEmpty)
+    for file in files {
+        var slice: String?
+        var lines: [String] = []
+        func checkSlice() {
+            let indent = lines.filter { !$0.allSatisfy(\.isWhitespace) }.map { $0.prefix { $0 == " " }.count }.min() ?? 0
+            for line in lines {
+                #expect(line.count - indent <= 76, "\(file.lastPathComponent), \(slice ?? ""): \(line)")
+            }
+            lines = []
+        }
+        for line in try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n") {
+            let words = line.trimmingCharacters(in: .whitespaces)
+            guard words.hasPrefix("// snippet.") else {
+                if slice != nil {
+                    lines.append(line)
+                }
+                continue
+            }
+            let name = String(words.dropFirst("// snippet.".count))
+            checkSlice()
+            // DocC keeps a slice going through hidden code, which then ends up on the page.
+            #expect(name != "hide" || slice == nil, "\(file.lastPathComponent) hides code inside \(slice ?? "")")
+            slice = ["end", "hide", "show"].contains(name) ? nil : name
+        }
+        checkSlice()
+    }
+}

@@ -44,6 +44,6 @@ The format's specs stay in `docs/uiscript`, since other programs read the format
 ## Phases
 
 - [x] Phase 1: Scaffolding. The introduction, topic groups, snippets, the picture script, and Getting Started.
-- [ ] Phase 2: Guides. The rest of the articles, with the README and `UISCRIPT.md` trimmed.
+- [x] Phase 2: Guides. The rest of the articles, with the README and `UISCRIPT.md` trimmed.
 - [ ] Phase 3: Tutorial. The lemonade stand, and the check that builds it.
 - [ ] Phase 4: Samples and reference. The demos' pages, and examples on the main types.

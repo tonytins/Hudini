@@ -386,8 +386,9 @@ Every type is documented, but nothing takes a newcomer from an empty package to 
 - [x] Give the site an introduction with pictures, group every type and the main types' members by
   what they're for, and write [Getting Started](https://tonytins.github.io/Hudini/documentation/hudini/getting-started/).
   Its code compiles with the library, and the guide was followed in a fresh package.
-- [ ] Move the guides from the README and [UISCRIPT.md](UISCRIPT.md) to the site, and add the ones
-  that are missing.
+- [x] Move the guides from the README and [UISCRIPT.md](UISCRIPT.md) to the site, and add the ones
+  that are missing. Their programs compile with the library and ran on Linux, where the pictures come
+  from, and a test reads every XML example.
 - [ ] Teach Hudini with a tutorial that builds a lemonade stand, whose every step is compiled.
 - [ ] Give each demo a page that says what it teaches, and the main types examples.
 

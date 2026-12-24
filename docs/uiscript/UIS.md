@@ -81,38 +81,11 @@ A tag that isn't one of these is reported in `conversionNotes` and skipped.
 
 ## Reading `.uis` in Hudini
 
-A `.uis` file relies on game code for much of its meaning, so the reader is more forgiving than the XML reader. Only
-broken syntax throws, such as an unclosed tag or an unmatched `<End>`. Everything else is reported, and hosts should
-check both lists:
-
-- `conversionNotes` lists tags and values with no faithful equivalent, such as a reference to an undefined image or a
-  control with no size.
-- `ignoredAttributes` lists attributes the model has no place for, such as `tracking` or `opaque`.
-
-A control's colors and font become a `<Style>` named after it. Names ignore case, as they do in real files, and `id`
+[Reading .uis Files](https://tonytins.github.io/Hudini/documentation/hudini/reading-uis-files/) shows how a game
+reads one, gets at its settings, and supplies its text. In short: only broken syntax throws, such as an unclosed tag or
+an unmatched `<End>`, and everything else without an equivalent is listed in `conversionNotes` or `ignoredAttributes`. A
+control's colors and font become a `<Style>` named after it. Names ignore case, as they do in real files, and `id`
 becomes `legacyID`. `AddTextEdit` and the other controls map to the elements listed under [Tags](#tags).
-
-### Settings
-
-Game code gives `SetControlProperties` entries their meaning. They hold alternate art, animation frames, and
-positions that code applies when it needs them, so nothing from one draws until the host asks. Show a visual or
-region with `setHidden(false, named:)`, and read anything else from the setting:
-
-```swift
-let setting = script.setting(named: "PanelPosition") // Names ignore case.
-let position = setting?.position
-let columns = setting?.number("pageSize")
-let colors = setting?.numbers("normal") // A tuple such as (255,249,157).
-```
-
-Three names make elements as well as settings:
-
-- `DialogSize` with a `size` becomes the `<Window>`. Without one, the window fits the sizes the file states, which
-  leaves out any size that comes from an image.
-- A setting with an `image` that's defined and a `position` also becomes a hidden `<Visual>`.
-- A setting with a `position` and a `size` also becomes a hidden `<Region>`.
-
-### What gets reported
 
 Lists and text areas show their own scroll bars, so a `.uis` slider or scroll button placed beside one, which TSO's
 game code connected to it, reads as an ordinary slider or button that scrolls nothing. Hide it by name with

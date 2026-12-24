@@ -38,7 +38,9 @@ while isOpen, !WindowShouldClose() {
         switch event {
         case let .view(.submittedForm(form: "player", texts: texts)):
             let name = texts["playerName"] ?? ""
-            let greeting = name.isEmpty ? "What should we call you?" : "Welcome, \(name)!"
+            let greeting = name.isEmpty
+                ? "What should we call you?"
+                : "Welcome, \(name)!"
             view.setText(greeting, named: "greeting")
         case .closeRequested:
             isOpen = false
