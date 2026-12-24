@@ -351,7 +351,9 @@ items.
 - [x] Move between controls with Tab, press buttons, and choose from lists with the arrows. Checked
   with keys on Linux, in the CityLimits demo's budget, questions, and petitions. See the
   [design note](design/2026-12-24-tab-between-controls.md).
-- [ ] Scroll a page of controls. See the [design note](design/2026-12-24-scrolling-pages.md).
+- [x] Scroll a page of controls, with the wheel, its bar, or the keyboard. The CityLimits
+  demo's settings are one, checked with clicks, the wheel, and keys on Linux. See the
+  [design note](design/2026-12-24-scrolling-pages.md).
 - [ ] Draw the whole interface larger, for people who can't read small text.
 
 ## Later

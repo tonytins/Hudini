@@ -348,6 +348,13 @@ with no code of the game's. In Swift:
   while it's wholly out of view. If your drawing calls raylib's `BeginScissorMode`, that
   replaces the page's clipping until your closure returns, so keep it inside the page yourself.
 
+A page in a window that resizes takes edge offsets on all four sides, and a stack on it
+takes `edgeOffsetLeft` and `edgeOffsetRight`, so what's on it makes room for the bar by
+itself. When the page reaches the window's right edge, use an `edgeOffsetRight` of 1 on the
+`<Scroll>`, or its bar covers the window's outline. The CityLimits demo's settings,
+[`city/settings.uix`](../Demo/Sources/hudini-demo/Resources/city/settings.uix), are built
+this way.
+
 ### Grids
 
 A `<Grid>` lays out the controls inside it in cells of one size, `cellWidth` by

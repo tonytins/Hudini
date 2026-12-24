@@ -25,14 +25,17 @@
 //     with no code of the demo's. Its ordinances' levels are pop-up lists, which it fills each frame,
 //     so a level opens up once the city is big enough for it. The demand window draws its chart into a region, through its
 //     frame's drawRegion.
+//   - SettingsWindow (city/settings.uix) stays open too. Its page is longer than the window, so it's in a
+//     <Scroll>, which scrolls with no code of the demo's. The demo reads the choices each frame, so
+//     they show at once.
 //
 // Its look is CityLimits', from city/appearance.xml: pale blue windows in Figtree, bold for what
 // matters, and the accent only for what can be clicked.
 //
 // Scenes for screenshots: city (windows open, help minimized), citybudget (the budget open),
 // cityconfirm (a confirm stacked over the budget), cityordinances (the city panel on its
-// Ordinances tab, with two passed), citylevels (the same, with an ordinance's list of levels open), and
-// citypetition (a petition, with an advisor asked).
+// Ordinances tab, with two passed), citylevels (the same, with an ordinance's list of levels open),
+// citypetition (a petition, with an advisor asked), and citysettings (the settings, partway down).
 
 import Foundation
 import Hudini
@@ -727,6 +730,113 @@ final class HelpWindow {
     }
 }
 
+/// What the player chose in the settings window.
+struct CitySettings {
+    /// How fast the headlines go by. Its raw value is its row's name in the pop-up list.
+    enum NewsSpeed: String, CaseIterable {
+        case slow, normal, fast
+
+        var pixelsPerSecond: Float {
+            switch self {
+            case .slow: 30
+            case .normal: 60
+            case .fast: 120
+            }
+        }
+    }
+
+    var showsLetters = true
+    var showsLines = true
+    var showsSquare = true
+    var showsNews = true
+    var newsSpeed = NewsSpeed.normal
+    var headline = ""
+    /// How long a month lasts at normal speed, in seconds.
+    var monthLength: Float = 1.5
+    var asksBeforeLeaving = true
+}
+
+/// The settings, on a page that scrolls. The view holds the choices, so the demo asks for them each
+/// frame, and what's typed counts without waiting for Enter.
+final class SettingsWindow {
+    let frame: WindowFrame
+    private let view: UIView
+    private let confirm: ConfirmWindow
+
+    init(theme: InterfaceTheme, confirm: ConfirmWindow) {
+        view = makeCityView(loadCityScript(named: "settings"), theme: theme)
+        frame = WindowFrame(view: view, title: "Settings")
+        frame.showsMinimizeButton = true
+        self.confirm = confirm
+        view.setRows(CitySettings.NewsSpeed.allCases.map { speed in
+            PopupRow(name: speed.rawValue, title: speed.rawValue.capitalized)
+        }, named: "speed")
+        show(CitySettings())
+    }
+
+    /// What's chosen now.
+    var settings: CitySettings {
+        CitySettings(
+            showsLetters: view.isSelected(named: "letters"),
+            showsLines: view.isSelected(named: "lines"),
+            showsSquare: view.isSelected(named: "square"),
+            showsNews: view.isSelected(named: "ticker"),
+            newsSpeed: view.picked(named: "speed").flatMap(CitySettings.NewsSpeed.init) ?? .normal,
+            headline: view.text(named: "headline") ?? "",
+            monthLength: view.value(named: "month") ?? 1.5,
+            asksBeforeLeaving: view.isSelected(named: "asks")
+        )
+    }
+
+    /// Whether the player is typing a headline, so keys shouldn't reach the game.
+    var isTyping: Bool {
+        view.focusedControl == "headline"
+    }
+
+    func open(in windows: WindowManager, at start: Vector2? = nil) {
+        windows.open(frame, at: start) { [unowned self, unowned windows] event in
+            switch event {
+            case .view(.pressed(control: "defaults")):
+                confirm.ask("Default Settings", "Put every setting back as it was, your own headline included?", in: windows) { [unowned self] isYes in
+                    if isYes {
+                        show(CitySettings())
+                    }
+                }
+            case .view(.pressed(control: "done")):
+                windows.close(frame)
+            case .view(.toggled), .view(.changed):
+                showDetails()
+            default:
+                handleCloseAndMinimize(event, of: frame, in: windows)
+            }
+        }
+    }
+
+    /// Scrolls down to a setting, for a scene.
+    func scroll(to name: String) {
+        view.scrollIntoView(name)
+    }
+
+    private func show(_ settings: CitySettings) {
+        view.setSelected(settings.showsLetters, named: "letters")
+        view.setSelected(settings.showsLines, named: "lines")
+        view.setSelected(settings.showsSquare, named: "square")
+        view.setSelected(settings.showsNews, named: "ticker")
+        view.setPicked(settings.newsSpeed.rawValue, named: "speed")
+        view.setText(settings.headline, named: "headline")
+        view.setValue(settings.monthLength, named: "month")
+        view.setSelected(settings.asksBeforeLeaving, named: "asks")
+        showDetails()
+    }
+
+    // The month's length in words, and the news settings only while there's news.
+    private func showDetails() {
+        let seconds = settings.monthLength
+        view.setText(seconds == 1 ? "1 second" : "\(seconds.formatted()) seconds", named: "monthValue")
+        view.setHidden(!settings.showsNews, named: "newsDetails")
+    }
+}
+
 /// The city's name, edited in its title, with tabs for its figures, its ordinances, and its
 /// neighbours, as CityLimits' city panel has. The document's tabs switch themselves, so the panel
 /// only fills in figures, and the levels its pop-up lists offer.
@@ -906,6 +1016,7 @@ final class CityDemo {
     private let cityPanel: CityPanelWindow
     private let petition: PetitionWindow
     private let meet: MeetWindow
+    private let settingsWindow: SettingsWindow
 
     private var tool = Tool.residential
     private var speed = 1
@@ -939,13 +1050,14 @@ final class CityDemo {
         cityPanel = CityPanelWindow(theme: theme, city: city)
         petition = PetitionWindow(theme: theme)
         meet = MeetWindow(theme: theme, petition: petition)
+        settingsWindow = SettingsWindow(theme: theme, confirm: confirm)
         choose(.residential)
         setSpeed(1)
     }
 
     /// Runs the demo until the player leaves or the window closes. A `scene` sets up what a
-    /// screenshot shows: city, citybudget, cityconfirm, cityordinances, citylevels, or
-    /// citypetition.
+    /// screenshot shows: city, citybudget, cityconfirm, cityordinances, citylevels,
+    /// citypetition, or citysettings.
     func run(scene: String?, screenshot: String?) -> CityDemoEnding {
         SetWindowTitle("Hudini Demo - CityLimits Style")
         setUp(scene: scene)
@@ -993,6 +1105,10 @@ final class CityDemo {
             meet.open(in: windows, at: Vector2(x: 40, y: 500))
             petition.open(row: 0, in: windows, at: Vector2(x: 380, y: 250))
             petition.ask("planner", in: windows)
+        case "citysettings":
+            windows.minimize(help.frame)
+            settingsWindow.open(in: windows, at: Vector2(x: 380, y: 270))
+            settingsWindow.scroll(to: "monthRow")
         default:
             windows.minimize(help.frame)
         }
@@ -1069,7 +1185,7 @@ final class CityDemo {
         keepWindowsAboveStatusBar()
         let pointer = GetMousePosition()
         let isPressed = IsMouseButtonPressed(.left)
-        let wasTyping = cityPanel.isTyping
+        let wasTyping = cityPanel.isTyping || settingsWindow.isTyping
         let isOverWindow = windows.contains(pointer)
         // Looked up before the windows change, since a restored window's icon is gone by the time the
         // map asks whether the press was on one.
@@ -1098,22 +1214,32 @@ final class CityDemo {
 
         // The Escape that closes an open list or answers a window isn't also asking to leave.
         if IsKeyPressed(.escape), !windows.hasModal, !windows.tookInput, !wasTyping {
-            confirm.ask("Leave the City", "Go back to the demo menu? The city isn't saved.", in: windows) { [unowned self] isYes in
-                isLeaving = isYes
-            }
+            leave()
         }
 
         // Every modal window pauses the city, as in CityLimits.
-        let monthLength: Float? = windows.hasModal ? nil : [nil, 1.5, 0.5][speed]
+        let settings = settingsWindow.settings
+        let monthLength: Float? = windows.hasModal ? nil : [nil, settings.monthLength, settings.monthLength / 3][speed]
         if let monthLength {
             monthClock += GetFrameTime()
             while monthClock >= monthLength {
                 monthClock -= monthLength
                 city.advanceMonth()
             }
-            tickerOffset += GetFrameTime() * 60
+            tickerOffset += GetFrameTime() * settings.newsSpeed.pixelsPerSecond
         }
         showCity()
+    }
+
+    // Asks first, unless the player chose not to be.
+    private func leave() {
+        guard settingsWindow.settings.asksBeforeLeaving else {
+            isLeaving = true
+            return
+        }
+        confirm.ask("Leave the City", "Go back to the demo menu? The city isn't saved.", in: windows) { [unowned self] isYes in
+            isLeaving = isYes
+        }
     }
 
     private func updateHUD() {
@@ -1128,6 +1254,7 @@ final class CityDemo {
             case "openDemand": demand.open(in: windows)
             case "openHelp": help.open(in: windows)
             case "openPetitions": meet.open(in: windows)
+            case "openSettings": settingsWindow.open(in: windows)
             default: break
             }
         }
@@ -1197,22 +1324,23 @@ final class CityDemo {
     }
 
     private func drawMap() {
+        let settings = settingsWindow.settings
         for y in 0..<City.height {
             for x in 0..<City.width {
                 let tile = city.tile(x, y)
                 let left = Int(Float(x) * Self.tileSize)
                 let top = Int(Float(y) * Self.tileSize)
                 DrawRectangle(left, top, Int(Self.tileSize), Int(Self.tileSize), tile.color)
-                if tile.isZone || tile == .road || tile == .park {
+                if settings.showsLines, tile.isZone || tile == .road || tile == .park {
                     DrawRectangleLines(left, top, Int(Self.tileSize), Int(Self.tileSize), Color(r: 0, g: 0, b: 0, a: 60))
                 }
-                if let letter = tile.letter {
+                if settings.showsLetters, let letter = tile.letter {
                     theme.drawText(letter, x: Int(left) + 5, y: Int(top) + 3, size: 10, color: Color(r: 20, g: 24, b: 30, a: 255))
                 }
             }
         }
         let pointer = GetMousePosition()
-        if !windows.hasModal, !windows.contains(pointer), !isOverHUD(pointer), let square = tile(at: pointer) {
+        if settings.showsSquare, !windows.hasModal, !windows.contains(pointer), !isOverHUD(pointer), let square = tile(at: pointer) {
             DrawRectangleLinesEx(
                 Rectangle(x: Float(square.x) * Self.tileSize, y: Float(square.y) * Self.tileSize, width: Self.tileSize, height: Self.tileSize),
                 2,
@@ -1236,7 +1364,13 @@ final class CityDemo {
     }
 
     private func drawTicker(in bounds: Rectangle) {
-        let text = Self.headlines.joined(separator: "   *   ") + "   *   "
+        let settings = settingsWindow.settings
+        guard settings.showsNews else {
+            return
+        }
+        let own = settings.headline.trimmingCharacters(in: .whitespaces)
+        let headlines = own.isEmpty ? Self.headlines : [own] + Self.headlines
+        let text = headlines.joined(separator: "   *   ") + "   *   "
         let size = theme.textSizes.body
         let width = Float(max(1, theme.textWidth(of: text, size: size)))
         let start = bounds.x - tickerOffset.truncatingRemainder(dividingBy: width)

@@ -1,6 +1,6 @@
 # Scrolling pages
 
-**Status:** approved 2026-12-24. Phases 1 to 3 of 4 are built. **Date:** 2026-12-24.
+**Status:** approved 2026-12-24. Built. **Date:** 2026-12-24.
 
 `<Scroll>` is a page of controls longer than the room it has.
 
@@ -58,4 +58,4 @@ once a control.
 - [x] Phase 1: Read and lay out `<Scroll>`
 - [x] Phase 2: Draw it, with clipping and the bar
 - [x] Phase 3: Wheel, mouse, and keyboard
-- [ ] Phase 4: A settings window in the city demo, and docs
+- [x] Phase 4: A settings window in the city demo, and docs

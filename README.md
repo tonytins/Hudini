@@ -26,6 +26,7 @@ form layout.
 - Grids that lay out controls in cells of one size, such as a palette of buttons,
   with buttons the host can draw itself
 - Pop-up lists to pick from, which can leave their window and work from the keyboard
+- Pages of controls longer than their window, which scroll with the wheel, a bar, or the keyboard
 - Boxes that group what belongs together, and follow a stack as its words change
 - Stacks that lay out rows and columns by their words, with text that wraps or
   shortens, and pictures from the game's own data

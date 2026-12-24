@@ -8,5 +8,6 @@
   <Button name="openCity" x="8" y="152" width="60" height="22" style="button" text="City"/>
   <Button name="openDemand" x="72" y="152" width="64" height="22" style="button" text="Demand"/>
   <Button name="openHelp" x="140" y="152" width="60" height="22" style="button" text="Help"/>
-  <Button name="openPetitions" x="8" y="178" width="192" height="22" style="button" text="Petitions"/>
+  <Button name="openPetitions" x="8" y="178" width="94" height="22" style="button" text="Petitions"/>
+  <Button name="openSettings" x="106" y="178" width="94" height="22" style="button" text="Settings"/>
 </UIScript>
