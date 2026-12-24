@@ -816,9 +816,15 @@ public final class UIView {
         popups[name]?.pickedName = row
     }
 
-    /// Whether a popup's list took the last ``update(at:)``'s input, the frame it opened or closed
-    /// included, so a host knows an Escape or a click was the list's.
+    /// Whether the last ``update(at:)``'s input was the view's alone: a popup's list had it, the frame it
+    /// opened or closed included, or Enter or Escape went to a form's `default` or `cancel` button. A
+    /// host checks it before acting on a key or click itself.
     public private(set) var tookInput = false
+
+    /// Clears ``tookInput``, for a frame whose input never reaches the view.
+    func forgetInput() {
+        tookInput = false
+    }
 
     // The view whose list was opened last, so nothing under an open list lights up, whichever view or
     // window it's in. It's weak, so a view that goes away takes its list along.
@@ -1367,15 +1373,25 @@ public final class UIView {
     ///
     /// While a popup's list is open, it takes all of the input, wherever the pointer is. A host with
     /// other views updates only this one while ``openPopup`` is set, or uses a ``WindowManager``.
+    ///
+    /// Enter and Escape press the `default` and `cancel` buttons of the document's forms, so with
+    /// several views and no ``WindowManager``, update only the one that has the player's attention.
     public func update(at origin: Vector2) -> [Event] {
+        update(at: origin, takesFormKeys: true)
+    }
+
+    /// Updates as ``update(at:)`` does, leaving Enter and Escape alone when they're someone else's this
+    /// frame, such as a title being edited.
+    func update(at origin: Vector2, takesFormKeys: Bool) -> [Event] {
         tookInput = openPopup != nil
         if tookInput {
             hovered = nil
             pendingTooltip = nil
             return updatePopup(.current(), at: origin)
         }
+        var usedKey = false
         defer {
-            tookInput = openPopup != nil
+            tookInput = usedKey || openPopup != nil
         }
         var events: [Event] = []
         let pointer = GetMousePosition()
@@ -1424,6 +1440,15 @@ public final class UIView {
                 events.append(event)
             }
             _ = textAreas[control.name]?.update(in: bounds)
+        }
+        if takesFormKeys, openPopup == nil {
+            for (key, isDown) in [
+                (FormKey.enter, IsKeyPressed(.enter) || IsKeyPressed(.kpEnter)), (.escape, IsKeyPressed(.escape)),
+            ] where isDown {
+                let (wasUsed, event) = pressFormKey(key, typingIn: typingIn)
+                usedKey = usedKey || wasUsed
+                events += [event].compactMap { $0 }
+            }
         }
         if let typingIn {
             keepFocus(in: typingIn, after: events)
@@ -1694,15 +1719,57 @@ public final class UIView {
                 return nil
             }
             guard control.type == .checkbox else {
-                if let form = formsByControl[control.name], form.submit == control.name {
-                    return submitForm(form)
-                }
-                return .pressed(control: control.name)
+                return press(control.name)
             }
             focusedCheckbox = control.name
             return toggleCheckbox(control.name)
         }
         return nil
+    }
+
+    // Presses a button that isn't disabled, which submits its form if it's the form's `submit`.
+    private func press(_ button: String) -> Event? {
+        if let form = formsByControl[button], form.submit == button {
+            return submitForm(form)
+        }
+        return .pressed(control: button)
+    }
+
+    /// A key that presses a form's button.
+    enum FormKey {
+        case enter, escape
+    }
+
+    /// The button a key presses now, or `nil` for none: the one named by the form of the control with the
+    /// keyboard, or else the only one shown. With more than one shown and none of them in use, the key
+    /// does nothing rather than guess.
+    func button(for key: FormKey) -> String? {
+        func button(of form: UIScript.Form) -> String? {
+            let name = key == .enter ? form.defaultButton : form.cancelButton
+            return name.flatMap { isShown($0) ? $0 : nil }
+        }
+        let focused = focusedTextControl ?? focusedSlider ?? focusedCheckbox ?? focusedPopup
+        if let form = focused.flatMap({ formsByControl[$0] }), let own = button(of: form) {
+            return own
+        }
+        let shown = script.forms.compactMap(button)
+        return shown.count == 1 ? shown[0] : nil
+    }
+
+    /// Presses the button for a key. Enter is left to a text field or area that has the keyboard.
+    ///
+    /// - Parameters:
+    ///   - key: The key.
+    ///   - typingIn: The field or area that had the keyboard when the frame began.
+    /// - Returns: Whether the key was used, which a disabled button does without an event, and the event.
+    func pressFormKey(_ key: FormKey, typingIn: String? = nil) -> (wasUsed: Bool, event: Event?) {
+        if key == .enter, typingIn != nil {
+            return (false, nil)
+        }
+        guard let button = button(for: key) else {
+            return (false, nil)
+        }
+        return (true, disabledNames.contains(button) ? nil : press(button))
     }
 
     /// Submits a text field's form, or the field by itself when it's in none, as Enter does.
@@ -1804,6 +1871,7 @@ public final class UIView {
                 drawImage(named: image, state: .normal, in: bounds)
             }
         }
+        let defaultButton = button(for: .enter)
         for control in script.controls where isShown(control.name) {
             let bounds = screenRectangle(for: control.frame, named: control.name, at: origin)
             switch control.type {
@@ -1813,7 +1881,7 @@ public final class UIView {
                 theme.fillRectangle(bounds, resolvedStyle(for: control)?.backgroundColor ?? theme.panel)
                 drawText(of: control, in: bounds, inset: Self.textInset)
             case .button:
-                drawButton(control, in: bounds)
+                drawButton(control, in: bounds, isDefault: control.name == defaultButton)
             case .checkbox:
                 drawCheckbox(control, in: bounds)
             case .popup:
@@ -2186,7 +2254,9 @@ public final class UIView {
         }
     }
 
-    private func drawButton(_ control: UIScript.Control, in bounds: Rectangle) {
+    // The button Enter presses has a thicker outline in the accent, unless the document gave it a look of
+    // its own with a style or image.
+    private func drawButton(_ control: UIScript.Control, in bounds: Rectangle, isDefault: Bool) {
         let state = buttonState(of: control, in: bounds)
         if drawButton?(control.name, bounds, state) == true {
             return
@@ -2210,7 +2280,11 @@ public final class UIView {
             drawImage(named: image, state: state, in: bounds)
         } else {
             theme.fillRectangle(bounds, style?.backgroundColor ?? theme.panel)
-            theme.outlineRectangle(bounds, style?.borderColor ?? theme.border)
+            if isDefault, control.style == nil, state != .disabled {
+                theme.outlineRectangle(bounds, theme.accent, thickness: 2)
+            } else {
+                theme.outlineRectangle(bounds, style?.borderColor ?? theme.border)
+            }
         }
         guard var label = labels[control.name] else {
             return

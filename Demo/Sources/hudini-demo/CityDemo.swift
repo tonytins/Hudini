@@ -1091,7 +1091,7 @@ final class CityDemo {
             city.apply(tool, square.x, square.y)
         }
 
-        // The Escape that closes an open list isn't also asking to leave.
+        // The Escape that closes an open list or answers a window isn't also asking to leave.
         if IsKeyPressed(.escape), !windows.hasModal, !windows.tookInput, !wasTyping {
             confirm.ask("Leave the City", "Go back to the demo menu? The city isn't saved.", in: windows) { [unowned self] isYes in
                 isLeaving = isYes

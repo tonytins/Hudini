@@ -613,7 +613,16 @@ public final class WindowFrame {
     /// toolbar items keeps the edit, so an item such as Go can act on what was typed, which the
     /// view's ``UIView/text(named:)`` returns. Escape or a click anywhere else puts the old text back. raylib
     /// also closes the window on Escape by default, so call `SetExitKey(.null)` after `InitWindow`.
+    ///
+    /// Enter and Escape press the `default` and `cancel` buttons of the document's forms, except while
+    /// the title is being edited.
     public func updateWindow(in bounds: Rectangle) -> [Event] {
+        updateWindow(in: bounds, takesFormKeys: true)
+    }
+
+    /// Updates as ``updateWindow(in:)`` does, leaving Enter and Escape alone in the window's content when
+    /// they were pressed before it came to the front.
+    func updateWindow(in bounds: Rectangle, takesFormKeys: Bool) -> [Event] {
         guard let view else {
             preconditionFailure("updateWindow(in:) needs a frame made with init(view:)")
         }
@@ -623,6 +632,9 @@ public final class WindowFrame {
         if view.openPopup != nil {
             return view.update(at: corner).map(Event.view)
         }
+        view.forgetInput()
+        // An edit that ends this frame still had the key that ended it.
+        let wasEditingTitle = isEditingTitle
         if hasMenuBar {
             let picked = updateMenuBar(.current(), in: bounds)
             if menuBar?.tookInput == true {
@@ -655,7 +667,8 @@ public final class WindowFrame {
         }
         // Worked out again, since a resize above may have moved it.
         let placed = viewBounds(in: bounds)
-        events += view.update(at: Vector2(x: placed.x, y: placed.y)).map(Event.view)
+        events += view.update(at: Vector2(x: placed.x, y: placed.y), takesFormKeys: takesFormKeys && !wasEditingTitle)
+            .map(Event.view)
         return events
     }
 

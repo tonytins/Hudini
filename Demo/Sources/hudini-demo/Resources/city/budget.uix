@@ -20,6 +20,8 @@
   <Text name="upkeep" x="12" y="118" width="296" height="14" style="figure"/>
   <Text name="balance" x="12" y="138" width="296" height="14" style="value"/>
 
-  <Button name="reset" x="12" y="176" width="90" height="26" style="button" text="Reset"/>
-  <Button name="done" x="218" y="176" width="90" height="26" style="primary" text="Done"/>
+  <Form name="actions" default="done" cancel="done">
+    <Button name="reset" x="12" y="176" width="90" height="26" style="button" text="Reset"/>
+    <Button name="done" x="218" y="176" width="90" height="26" style="primary" text="Done"/>
+  </Form>
 </UIScript>

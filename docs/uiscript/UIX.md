@@ -601,13 +601,18 @@ them all at once.
 | --- | --- | --- |
 | `name` | Yes | The name its submission reports. |
 | `submit` | No | The `<Button>` in the form that submits it. Without one, only the keyboard and lists do. |
+| `default` | No | The `<Button>` in the form that Enter presses. See [Enter and Escape](#enter-and-escape). |
+| `cancel` | No | The `<Button>` in the form that Escape presses. |
 | `clears` | No | `true` or `false`, which defaults to `false`: whether submitting empties the form's text, as a chat does. |
 
 Rules:
 
 - A form holds controls, visuals, and stacks, and sits in `<UIScript>`, a tab, or a pane. A form in a form, a grid, or a
   stack, or one that holds anything else, refuses the document.
-- `submit` names a button in the form, or in one of its grids or stacks. Anything else refuses the document.
+- `submit`, `default`, and `cancel` each name a button in the form, or in one of its grids or stacks. Anything else
+  refuses the document. They can name the same one.
+- A form in a `<Panel>` takes no `default` or `cancel`, which refuse the document: a panel is always there, so it would
+  take the keys from the game.
 - Forms only nest. A form takes no `tab` or `pane`, and a control in one takes no `pane`: any of them refuses the
   document.
 - Positions in a form are the window's content's, as for any control: a form is a set of controls, not a box. It draws
@@ -631,6 +636,32 @@ always has.
 
 A reader from before refuses `<Form>` as an unknown element. That's deliberate: ignoring it would leave a button that
 submits nothing.
+
+### Enter and Escape
+
+`default` and `cancel` name the buttons Enter and Escape press, so a window can be answered from the keyboard:
+
+```xml
+<Form name="question" default="keep" cancel="keep">
+  <Button name="delete" x="12" y="80" width="90" height="26" text="Delete"/>
+  <Button name="keep" x="110" y="80" width="90" height="26" text="Keep"/>
+</Form>
+```
+
+- The key does what a click on the button does: it reports `pressed`, or submits the form if it's the `submit` button.
+- A window can have several forms. The key goes to the form of the control with the keyboard, and otherwise to the only
+  such button that's shown. With several shown and none of their forms in use, it does nothing.
+- Enter in a text field or text area is still theirs. Escape cancels while someone's typing, too.
+- An open menu or [popup](#popups) and a title being edited take both keys first.
+- Only the window in front answers. A disabled button uses the key up and reports nothing, and a hidden one is passed
+  over.
+- The host marks the default button when the document gives it no `style` or `image`. A styled one looks as its style
+  says, so style it as the one to press.
+
+Don't make a button that loses work the `default`. Leave both off a window that stays open beside a game that uses
+those keys.
+
+A reader from before ignores both and lists them: the buttons still work, and the keys do nothing.
 
 ## Title bar
 
@@ -1016,6 +1047,8 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
+- **2026-12-24:** `default` and `cancel` on `<Form>`, the buttons Enter and Escape press. A reader from before ignores
+  them and lists them, and the keys do nothing; `version` stays `1`.
 - **2026-12-24:** `<Popup>`, a button that opens a list the host fills, reporting `selected` with the row's name. A
   reader from before refuses it as an unknown element; `version` stays `1`.
 - **2026-12-24:** `<Box>`, a filled, outlined rectangle behind everything else, with a place of its own or `around` a

@@ -520,14 +520,26 @@ public struct UIScript: Sendable {
         try validate(frame: stack.frame, owner: stack.name)
     }
 
-    // A form's `submit` names a button it holds, itself or in one of its grids or stacks.
+    // A form's `submit`, `default`, and `cancel` each name a button it holds, itself or in one of its grids or stacks.
     private func validateForms() throws {
         for form in forms {
-            guard let submit = form.submit else {
-                continue
+            let names = form.controlNames(in: self)
+            func isOwnButton(_ name: String) -> Bool {
+                names.contains(name) && control(named: name)?.type == .button
             }
-            guard form.controlNames(in: self).contains(submit), control(named: submit)?.type == .button else {
+            if let submit = form.submit, !isOwnButton(submit) {
                 throw UIScriptError.invalidFormSubmit(form: form.name, submit: submit)
+            }
+            for (attribute, button) in [("default", form.defaultButton), ("cancel", form.cancelButton)] {
+                guard let button else {
+                    continue
+                }
+                guard panelEdge == nil else {
+                    throw UIScriptError.formKeyInPanel(form: form.name, attribute: attribute)
+                }
+                guard isOwnButton(button) else {
+                    throw UIScriptError.invalidFormButton(form: form.name, attribute: attribute, button: button)
+                }
             }
         }
     }
@@ -1314,12 +1326,34 @@ public struct UIScript: Sendable {
         /// The name of the button in the form that submits it, or `nil` for none.
         public let submit: String?
 
+        /// The name of the button in the form that Enter presses, or `nil` for none.
+        public let defaultButton: String?
+
+        /// The name of the button in the form that Escape presses, or `nil` for none.
+        public let cancelButton: String?
+
         /// Whether submitting the form empties its text fields and text areas, as a chat does.
         public let clears: Bool
 
         /// The names of the controls and visuals the form holds, in document order. A grid's own
         /// controls are in its ``Grid/contents``, and a stack's in its ``Stack/contents``.
         public let contents: [String]
+
+        init(
+            name: String,
+            submit: String?,
+            defaultButton: String? = nil,
+            cancelButton: String? = nil,
+            clears: Bool,
+            contents: [String]
+        ) {
+            self.name = name
+            self.submit = submit
+            self.defaultButton = defaultButton
+            self.cancelButton = cancelButton
+            self.clears = clears
+            self.contents = contents
+        }
 
         /// The names of what the form holds, with what its grids and stacks hold after each of them.
         func controlNames(in script: UIScript) -> [String] {
@@ -1644,6 +1678,13 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
     /// A form's `submit` doesn't name a button in the form.
     case invalidFormSubmit(form: String, submit: String)
 
+    /// A form's `default` or `cancel` doesn't name a button in the form.
+    case invalidFormButton(form: String, attribute: String, button: String)
+
+    /// A form in a panel has a `default` or `cancel`. A panel is always there, so it would take Enter or
+    /// Escape from the game.
+    case formKeyInPanel(form: String, attribute: String)
+
     /// A control has `tab`. Tabs only nest: their controls go inside the `Tab`.
     case tabAttributeOnControl(owner: String, line: Int)
 
@@ -1842,6 +1883,10 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
             "UIScript line \(line): '\(form)' has 'pane'. Put it inside the 'Pane' instead."
         case let .invalidFormSubmit(form, submit):
             "Form '\(form)' submits with '\(submit)', which isn't a button in the form."
+        case let .invalidFormButton(form, attribute, button):
+            "Form '\(form)' has '\(button)' as its \(attribute), which isn't a button in the form."
+        case let .formKeyInPanel(form, attribute):
+            "Form '\(form)' has a \(attribute), which only a window's form takes. In a panel it would take the key from the game."
         case let .tabAttributeOnControl(owner, line):
             "UIScript line \(line): '\(owner)' has 'tab'. A tab holds its controls, so put it inside the 'Tab'."
         case let .tabWithoutItem(tab):

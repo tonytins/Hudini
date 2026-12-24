@@ -249,6 +249,24 @@ case let .submittedForm(form: "joinForm", texts: texts):
   checkbox with `isSelected(named:)`.
 - A secure field's text is the real text, so keep `texts` out of a log.
 
+A form's `default` and `cancel` name the buttons Enter and Escape press, which report as a
+click on them does, so a window's handler needs nothing new. The rules are in
+[UIScript Extended](uiscript/UIX.md#enter-and-escape). In Swift:
+
+- A game that acts on Enter or Escape itself checks `tookInput` after updating, on
+  `WindowManager` or `UIView`, so one key doesn't do two things:
+  `if IsKeyPressed(.escape), !windows.tookInput`. It doesn't cover typing, so for Enter also
+  check that no view's `focusedTextControl` was set before the update.
+- A window that comes to the front between updates leaves that frame's keys alone, so the
+  Enter that opened it doesn't answer it too.
+- Call `SetExitKey(.null)` after `InitWindow`, or raylib quits the game on Escape.
+- Without a `WindowManager`, every view that's updated takes the keys. Update only the one
+  the player is answering.
+
+The CityLimits demo's confirm window,
+[`city/confirm.uix`](../Demo/Sources/hudini-demo/Resources/city/confirm.uix), answers No
+to both.
+
 ### Stacks
 
 `<VStack>` and `<HStack>` place what they hold in a column or row, so a window whose
@@ -751,6 +769,9 @@ including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
 - **2026-12-24:** `<Box>`, read into `UIScript.boxes`, and `style` on `<Panel>`, read into
   `panelStyle`. `UIView` draws both.
+- **2026-12-24:** `default` and `cancel` on `<Form>`, read into `Form.defaultButton` and
+  `Form.cancelButton`. `tookInput` covers them. `UIScriptError` gains
+  `invalidFormButton` and `formKeyInPanel`.
 - **2026-12-24, breaking:** `<Popup>`, with `PopupRow` and `UIView.setRows(_:named:)`.
   `WindowManager` and `UIView` gain `tookInput`. `UIScript.ControlType` and `ControlSnapshot.Kind`
   each gain a case, so a `switch` that lists them all needs it.

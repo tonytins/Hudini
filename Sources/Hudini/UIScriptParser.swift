@@ -313,6 +313,8 @@ enum UIScriptParser {
                 forms.append(UIScript.Form(
                     name: name,
                     submit: reader.string("submit"),
+                    defaultButton: reader.string("default"),
+                    cancelButton: reader.string("cancel"),
                     clears: try reader.boolean("clears") ?? false,
                     contents: contents
                 ))

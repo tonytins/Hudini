@@ -399,7 +399,7 @@ public final class WindowManager {
     /// Every point counts while a popup's list is open, and for the frame that closed it: a click
     /// beside the list only closes it, wherever it lands.
     public func contains(_ point: Vector2) -> Bool {
-        tookInput || hasOpenPopup || window(at: point) != nil
+        listTookInput || hasOpenPopup || window(at: point) != nil
     }
 
     /// Whether the front window has a popup's list open, which takes all input until it closes. Update
@@ -408,10 +408,17 @@ public final class WindowManager {
         frontWindow?.view?.openPopup != nil
     }
 
-    /// Whether a popup's list took the last ``update()``'s input, the frame it opened or closed
-    /// included. A host that closes a window on Escape checks it first, so the Escape that closes a
-    /// list doesn't close the window too.
+    /// Whether the last ``update()``'s input was the front window's alone: a popup's list had it, the
+    /// frame it opened or closed included, or Enter or Escape went to a form's `default` or `cancel`
+    /// button. A host that closes a window on Escape checks it first, so one Escape doesn't do both.
     public private(set) var tookInput = false
+
+    // Whether that was a popup's list, whose clicks are kept from the game wherever they land.
+    private var listTookInput = false
+
+    // The window in front when the last update ended. One that came to the front since then doesn't take
+    // this frame's Enter or Escape, which may be what opened it.
+    private weak var lastFront: WindowFrame?
 
     /// Handles this frame's input: brings a pressed window to the front, unless a modal window is
     /// open, then updates the window in front. While that's a sheet, its parent's title bar still
@@ -422,12 +429,13 @@ public final class WindowManager {
     /// elsewhere only closes the list.
     @discardableResult
     public func update() -> [Event] {
-        tookInput = hasOpenPopup
-        if tookInput, let front = frontWindow, let bounds = bounds(of: front) {
-            return deliver(front.updateWindow(in: bounds), from: front)
-        }
+        listTookInput = hasOpenPopup
+        tookInput = listTookInput
         defer {
-            tookInput = hasOpenPopup
+            lastFront = frontWindow
+        }
+        if listTookInput, let front = frontWindow, let bounds = bounds(of: front) {
+            return deliver(front.updateWindow(in: bounds), from: front)
         }
         let pointer = GetMousePosition()
         let isPressed = IsMouseButtonPressed(MouseButton.left)
@@ -448,7 +456,10 @@ public final class WindowManager {
         guard frontWindow === front, let bounds = bounds(of: front) else {
             return events
         }
-        return events + deliver(front.updateWindow(in: bounds), from: front)
+        let reported = front.updateWindow(in: bounds, takesFormKeys: front === lastFront)
+        listTookInput = hasOpenPopup
+        tookInput = front.view?.tookInput == true
+        return events + deliver(reported, from: front)
     }
 
     /// Applies a press at `point` to what works on a window while its sheet is open: either one's

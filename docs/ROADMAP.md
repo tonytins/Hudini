@@ -345,7 +345,10 @@ items.
 - [x] Pick from a pop-up list, which can leave its window, with the mouse or the keyboard.
   The CityLimits demo's ordinances have levels to pick, checked with clicks and keys on
   Linux.
-- [ ] Give a window a default and a cancel button, and move between controls with Tab.
+- [x] Name a form's default and cancel buttons, which Enter and Escape press. The
+  CityLimits demo's questions, budget, and opinions have them, checked with keys on Linux.
+  See the [design note](design/2026-12-24-default-and-cancel-buttons.md).
+- [ ] Move between controls with Tab.
 - [ ] Scroll a page of controls.
 - [ ] Draw the whole interface larger, for people who can't read small text.
 
