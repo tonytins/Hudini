@@ -304,7 +304,7 @@ struct PopupInput {
     @MainActor
     static func current() -> PopupInput {
         var input = PopupInput(
-            pointer: GetMousePosition(),
+            pointer: InterfaceScale.current.pointer,
             isPressed: IsMouseButtonPressed(.left),
             isDown: IsMouseButtonDown(.left),
             wheel: GetMouseWheelMove(),

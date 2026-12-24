@@ -238,7 +238,7 @@ public final class TextArea: FormLayoutControl {
     func update(in bounds: Rectangle, wheel: Float, isInReach: Bool = true) -> Bool {
         self.bounds = bounds
         prepareLines(for: bounds)
-        let mouse = GetMousePosition()
+        let mouse = InterfaceScale.current.pointer
         let barTookPointer = updateScrollBar(
             in: bounds,
             pointer: mouse,

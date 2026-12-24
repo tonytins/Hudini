@@ -440,7 +440,7 @@ public final class WindowManager {
         if listTookInput, let front = frontWindow, let bounds = bounds(of: front) {
             return deliver(front.updateWindow(in: bounds), from: front)
         }
-        let pointer = GetMousePosition()
+        let pointer = InterfaceScale.current.pointer
         let isPressed = IsMouseButtonPressed(MouseButton.left)
         if isPressed {
             focusWindow(at: pointer)
@@ -535,7 +535,7 @@ public final class WindowManager {
     public func draw() {
         for entry in entries where !entry.isMinimized {
             if entry.dimsBehind {
-                DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), entry.frame.theme.overlay)
+                DrawRectangleRec(InterfaceScale.current.screenBounds, entry.frame.theme.overlay)
             }
             entry.frame.draw(in: bounds(of: entry))
         }

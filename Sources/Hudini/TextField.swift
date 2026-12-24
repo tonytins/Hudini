@@ -241,7 +241,7 @@ public final class TextField: FormLayoutControl {
             return false
         }
         if IsMouseButtonPressed(MouseButton.left) {
-            isFocused = isInReach && CheckCollisionPointRec(GetMousePosition(), bounds)
+            isFocused = isInReach && CheckCollisionPointRec(InterfaceScale.current.pointer, bounds)
         }
         guard isFocused else {
             return false

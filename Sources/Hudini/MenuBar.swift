@@ -103,7 +103,7 @@ public final class MenuBar {
         @MainActor
         public static func current() -> Input {
             var input = Input(
-                pointer: GetMousePosition(),
+                pointer: InterfaceScale.current.pointer,
                 isPressed: IsMouseButtonPressed(.left),
                 isControlHeld: IsKeyDown(.leftControl) || IsKeyDown(.rightControl),
                 isAltHeld: IsKeyDown(.leftAlt) || IsKeyDown(.rightAlt),

@@ -170,7 +170,7 @@ public final class TextList {
     @discardableResult
     public func update(in bounds: Rectangle) -> Event? {
         let event = update(in: bounds, wheel: GetMouseWheelMove())
-        if CheckCollisionPointRec(GetMousePosition(), bounds), !IsMouseButtonPressed(MouseButton.left), !scrollBar.isHeld {
+        if CheckCollisionPointRec(InterfaceScale.current.pointer, bounds), !IsMouseButtonPressed(MouseButton.left), !scrollBar.isHeld {
             if IsKeyPressed(KeyboardKey.pageUp) {
                 scroll(byLines: visibleLineCount)
             } else if IsKeyPressed(KeyboardKey.pageDown) {
@@ -185,7 +185,7 @@ public final class TextList {
     /// whose scrolling page cuts it off there.
     func update(in bounds: Rectangle, wheel: Float, isInReach: Bool = true) -> Event? {
         prepareLines(for: bounds)
-        let mouse = GetMousePosition()
+        let mouse = InterfaceScale.current.pointer
         let tookPointer = updateScrollBar(
             in: bounds,
             pointer: mouse,

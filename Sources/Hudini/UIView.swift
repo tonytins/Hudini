@@ -919,7 +919,7 @@ public final class UIView {
     /// Where the pointer is for drawing what it lights up: far away while any view's list is open, or
     /// while it's outside the scrolling page being drawn.
     static var drawingPointer: Vector2 {
-        let pointer = GetMousePosition()
+        let pointer = InterfaceScale.current.pointer
         let isOutside = Clip.room.map { !CheckCollisionPointRec(pointer, $0) } ?? false
         return popupHolder?.openPopup != nil || isOutside ? Vector2(x: -1_000_000, y: -1_000_000) : pointer
     }
@@ -1067,7 +1067,7 @@ public final class UIView {
         let width = openPopupWidth ?? popup.naturalWidth(metrics)
         openPopupWidth = width
         let screen = IsWindowReady()
-            ? Rectangle(x: 0, y: 0, width: Float(GetScreenWidth()), height: Float(GetScreenHeight())) : nil
+            ? InterfaceScale.current.screenBounds : nil
         return popup.layout(by: button, in: popupArea ?? screen, naturalWidth: width, metrics: metrics)
     }
 
@@ -1811,7 +1811,7 @@ public final class UIView {
             tookInput = usedKey || openPopup != nil
         }
         var events: [Event] = []
-        let pointer = GetMousePosition()
+        let pointer = InterfaceScale.current.pointer
         let isPressed = IsMouseButtonPressed(MouseButton.left)
         let isOnPageBar = updatePageBar(
             pointer: pointer, isPressed: isPressed, isDown: IsMouseButtonDown(MouseButton.left), time: GetTime(), origin: origin
@@ -2579,6 +2579,7 @@ public final class UIView {
                 drawProgressBar(control, in: bounds)
             case .region:
                 drawRegion(control.name, bounds)
+                InterfaceScale.restore()
                 Clip.restore()
             case .grid:
                 // A grid draws nothing of its own: its controls draw in their cells.
@@ -2675,7 +2676,7 @@ public final class UIView {
             textWidth: Float(theme.textWidth(of: text, size: theme.textSizes.tooltip)),
             textHeight: Float(theme.textSizes.tooltip),
             below: anchor,
-            screen: Vector2(x: Float(GetScreenWidth()), y: Float(GetScreenHeight()))
+            screen: InterfaceScale.current.screenSize
         )
         theme.fillRectangle(bounds, theme.panel)
         theme.outlineRectangle(bounds, theme.border)
@@ -2942,7 +2943,7 @@ public final class UIView {
             }
         }
         if let geometry = popupScrollBar.geometry(in: list, position: layout.position) {
-            popupScrollBar.draw(geometry, position: layout.position, theme: theme, pointer: GetMousePosition())
+            popupScrollBar.draw(geometry, position: layout.position, theme: theme, pointer: InterfaceScale.current.pointer)
         }
     }
 
@@ -2991,6 +2992,7 @@ public final class UIView {
         let state = buttonState(of: control, in: bounds)
         if let drawButton {
             let isDrawn = drawButton(control.name, bounds, state)
+            InterfaceScale.restore()
             Clip.restore()
             if isDrawn {
                 return

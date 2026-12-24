@@ -4,16 +4,19 @@ import Raylib
 /// page. raylib clips to one rectangle at a time, and ending one ends them all.
 @MainActor
 enum Clip {
+    // In the screen's pixels, so one still holds if a game draws at another scale inside it.
     private static var rooms: [Rectangle] = []
 
     /// The part of the screen drawing is kept to, or `nil` when it's kept to none.
     static var room: Rectangle? {
-        rooms.last
+        let factor = InterfaceScale.current.factor
+        return rooms.last.map { Rectangle(x: $0.x / factor, y: $0.y / factor, width: $0.width / factor, height: $0.height / factor) }
     }
 
     /// Keeps drawing inside `room`, and inside the room around it, until the matching ``end()``.
     static func begin(_ room: Rectangle) {
-        rooms.append(Self.room.map { shared(by: $0, room) } ?? room)
+        let pixels = InterfaceScale.current.pixels(under: room)
+        rooms.append(rooms.last.map { shared(by: $0, pixels) } ?? pixels)
         apply()
     }
 
@@ -46,14 +49,14 @@ enum Clip {
     }
 
     private static func apply() {
-        guard let room else {
+        guard let pixels = rooms.last else {
             return
         }
         BeginScissorMode(
-            Int(clamping: room.x),
-            Int(clamping: room.y),
-            max(0, Int(clamping: room.width)),
-            max(0, Int(clamping: room.height))
+            Int(clamping: pixels.x),
+            Int(clamping: pixels.y),
+            max(0, Int(clamping: pixels.width)),
+            max(0, Int(clamping: pixels.height))
         )
     }
 }

@@ -39,7 +39,7 @@ public final class NoticePanel {
         let size = Vector2(x: Float(Self.width), y: Float(height))
         return frame.place(
             size: size,
-            at: Vector2(x: (Float(GetScreenWidth()) - size.x) / 2, y: (Float(GetScreenHeight()) - size.y) / 2)
+            at: (InterfaceScale.current.screenSize - size) / 2
         )
     }
 
@@ -72,7 +72,7 @@ public final class NoticePanel {
         if !isOpen || frame.followPointer(in: bounds) {
             return false
         }
-        let closed = IsKeyPressed(KeyboardKey.enter) || IsKeyPressed(KeyboardKey.kpEnter) || IsKeyPressed(KeyboardKey.escape) || (IsMouseButtonPressed(MouseButton.left) && CheckCollisionPointRec(GetMousePosition(), Self.buttonBounds(bounds))) || frame.update(in: bounds) == .close
+        let closed = IsKeyPressed(KeyboardKey.enter) || IsKeyPressed(KeyboardKey.kpEnter) || IsKeyPressed(KeyboardKey.escape) || (IsMouseButtonPressed(MouseButton.left) && CheckCollisionPointRec(InterfaceScale.current.pointer, Self.buttonBounds(bounds))) || frame.update(in: bounds) == .close
         isOpen = !closed
         return closed
     }
@@ -91,7 +91,7 @@ public final class NoticePanel {
             y += lineHeight
         }
         let button = Self.buttonBounds(bounds)
-        let hovered = CheckCollisionPointRec(GetMousePosition(), button)
+        let hovered = CheckCollisionPointRec(InterfaceScale.current.pointer, button)
         theme.fillRectangle(button, hovered ? theme.border : theme.panel)
         theme.outlineRectangle(button, theme.accent)
         let textX = Int(clamping: button.x + Float((Self.buttonWidth - theme.textWidth(of: Self.buttonText, size: theme.textSizes.body)) / 2))

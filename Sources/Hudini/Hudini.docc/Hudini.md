@@ -80,6 +80,7 @@ The format's details, and which parts of the UIScript spec Hudini reads, are in
 
 - ``InterfaceTheme``
 - ``Appearance/Theme``
+- ``InterfaceScale``
 
 ### World View
 

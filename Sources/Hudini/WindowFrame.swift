@@ -521,7 +521,7 @@ public final class WindowFrame {
     /// For a window nothing else drags: starts a drag on a press on the bar, and moves the window
     /// while the button is held. Returns whether the window is being dragged.
     public func followPointer(in bounds: Rectangle) -> Bool {
-        let mouse = GetMousePosition()
+        let mouse = InterfaceScale.current.pointer
         if !isDragging, IsMouseButtonPressed(MouseButton.left) {
             _ = beginDragging(at: mouse, within: bounds)
         }
@@ -576,7 +576,7 @@ public final class WindowFrame {
     /// Escape cancels a title edit. raylib also closes the window on Escape by default, so call
     /// `SetExitKey(.null)` after `InitWindow` when titles are editable.
     public func update(in bounds: Rectangle) -> WindowFrame.Action? {
-        let mouse = GetMousePosition()
+        let mouse = InterfaceScale.current.pointer
         let pressed = IsMouseButtonPressed(MouseButton.left)
         if isEditingTitle {
             return updateEdit(bounds, mouse, pressed)
@@ -645,7 +645,7 @@ public final class WindowFrame {
             _ = followPointer(in: bounds)
         }
         var events: [Event] = []
-        let pointer = GetMousePosition()
+        let pointer = InterfaceScale.current.pointer
         var gripHasPointer = false
         if IsMouseButtonPressed(MouseButton.left) {
             if beginResizing(at: pointer, in: bounds) {

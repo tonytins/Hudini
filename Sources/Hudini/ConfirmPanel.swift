@@ -48,11 +48,12 @@ public final class ConfirmPanel {
 
     /// The panel's screen bounds.
     public var bounds: Rectangle {
-        frame.place(
+        let screen = InterfaceScale.current.screenSize
+        return frame.place(
             size: Vector2(x: Float(Self.width), y: Float(height)),
             at: Vector2(
-                x: Float((GetScreenWidth() - Self.width) / 2),
-                y: Float((GetScreenHeight() - height) / 2)
+                x: ((screen.x - Float(Self.width)) / 2).rounded(.towardZero),
+                y: ((screen.y - Float(height)) / 2).rounded(.towardZero)
             )
         )
     }
@@ -110,7 +111,7 @@ public final class ConfirmPanel {
         guard isOpen else {
             return
         }
-        DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), theme.overlay)
+        DrawRectangleRec(InterfaceScale.current.screenBounds, theme.overlay)
         let bounds = bounds
         frame.draw(in: bounds)
         var y = Int(clamping: bounds.y) + WindowFrame.titleHeight + 12
@@ -118,7 +119,7 @@ public final class ConfirmPanel {
             theme.drawText(line, x: Int(clamping: bounds.x) + Self.padding, y: y, size: theme.textSizes.body, color: theme.secondaryText)
             y += lineHeight
         }
-        let mouse = GetMousePosition()
+        let mouse = InterfaceScale.current.pointer
         ConfirmPanel.drawButton(confirmBounds(), confirmTitle, mouse, theme: theme)
         ConfirmPanel.drawButton(cancelBounds(), cancelTitle, mouse, theme: theme)
     }
@@ -136,7 +137,7 @@ public final class ConfirmPanel {
         guard IsMouseButtonPressed(MouseButton.left) else {
             return .pending
         }
-        let mouse = GetMousePosition()
+        let mouse = InterfaceScale.current.pointer
         if CheckCollisionPointRec(mouse, confirmBounds()) {
             return .confirmed
         }

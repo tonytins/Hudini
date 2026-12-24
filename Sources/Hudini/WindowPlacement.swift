@@ -61,7 +61,7 @@ final class WindowPlacement {
 
     /// The area the window is kept in: `area`, or the screen without one.
     var currentArea: Rectangle {
-        area ?? Rectangle(x: 0, y: 0, width: Float(GetScreenWidth()), height: Float(GetScreenHeight()))
+        area ?? InterfaceScale.current.screenBounds
     }
 
     // The title bar stays inside the area, top to bottom, with at least `reachableWidth` of it
