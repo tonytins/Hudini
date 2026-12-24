@@ -185,6 +185,29 @@ Hudini draws a plain box and check from the theme, or the document's `image` and
 window's checkboxes match. As with a slider, the game sees Space too, so one that uses
 it checks that `focusedCheckbox` is `nil` first.
 
+### Popups
+
+The game fills a `<Popup>` and says what's picked, by name. The format's rules are in
+[UIScript Extended](uiscript/UIX.md#popups). Hudini doesn't draw one yet: see
+[Not yet supported](#not-yet-supported).
+
+```swift
+view.setRows([
+    PopupRow(name: "low", title: "Low", detail: "Crime -5", figure: "-$2"),
+    PopupRow(name: "high", title: "High", detail: "Needs 5,000 people", isDisabled: true),
+], named: "level")
+view.setPicked("low", named: "level")
+```
+
+- Setting the same rows every frame costs nothing. What's picked is kept by name, even
+  while no row has it, so the pick can be set before the rows.
+- `rows(named:)`, `picked(named:)`, and `text(named:)`, the picked row's title, read them
+  back. `openPopup` names the popup whose list is open, and `closePopup()` closes it.
+- An open list stays in `popupArea`, or on the screen while that's `nil`.
+- A row's `figureStyle` can name any style in the document or its appearance. Only the
+  style's text color is used.
+- A snapshot lists a popup's rows, and where those in view are while it's open.
+
 ### Forms
 
 A `<Form>` sends its controls together. Enter in one of its text fields, its `submit`
@@ -699,6 +722,9 @@ copying and cutting take the whole text. Typing in a text area reports no event.
 Hudini doesn't draw slider images, which `.uis` sliders name and the view replaces
 with a plain track and thumb.
 
+A `<Popup>` is read, holds its rows and pick, and lays its list out, but isn't drawn and
+takes no input yet, so don't use one in a game's window.
+
 Menus have no submenus yet, though the spec has them. A status item is a button,
 as the spec says; a host can open its own panel from its press, as the demo's
 PearOS opens a window for Inbox's message.
@@ -710,6 +736,9 @@ including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
 - **2026-12-24:** `<Box>`, read into `UIScript.boxes`, and `style` on `<Panel>`, read into
   `panelStyle`. `UIView` draws both.
+- **2026-12-24, breaking:** `<Popup>`, with `PopupRow` and `UIView.setRows(_:named:)`,
+  read and laid out but not drawn yet. `UIScript.ControlType` and `ControlSnapshot.Kind`
+  each gain a case, so a `switch` that lists them all needs it.
 - **2026-12-22:** `ControlSnapshot.visibleRows` says which of a list's rows are in view,
   and where, so a tool can click one.
 - **2026-12-22, breaking:** `<VStack>` and `<HStack>`, read into `UIScript.stacks`, and

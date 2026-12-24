@@ -38,6 +38,7 @@ public final class UIView {
         didSet {
             shownTexts = [:]
             layouts = nil
+            openPopupWidth = nil
             resolvedStyles = Self.resolve(script.styles, in: theme)
             for control in script.controls {
                 let style = resolvedStyle(for: control)
@@ -96,6 +97,12 @@ public final class UIView {
     private let textures: [String: Texture2D]
     // The pictures the host supplies, which draw in place of the document's images.
     private var pictures: [String: Texture2D] = [:]
+    // Each popup's rows and pick, by name, and what it shows while nothing's picked.
+    private var popups: [String: PopupList] = [:]
+    private let popupPlaceholders: [String: String]
+    // The open list's width with its words whole, kept until its rows or the theme change.
+    private var openPopupWidth: Float?
+    private let popupBarWidth: Float
     private let sizes: [String: Vector2]
     private let tooltips: [String: String]
     private var values: [String: Float]
@@ -232,6 +239,8 @@ public final class UIView {
         }
 
         var labels: [String: String] = [:]
+        var popups: [String: PopupList] = [:]
+        var popupPlaceholders: [String: String] = [:]
         var lists: [String: TextList] = [:]
         var textFields: [String: TextField] = [:]
         var textAreas: [String: TextArea] = [:]
@@ -298,6 +307,9 @@ public final class UIView {
                     isReadOnly: control.isReadOnly,
                     follows: control.follows
                 )
+            case .popup:
+                popups[control.name] = PopupList()
+                popupPlaceholders[control.name] = resolved(control.placeholder)
             case .slider, .progressBar, .region, .grid:
                 break
             }
@@ -357,6 +369,8 @@ public final class UIView {
             return menu
         }
         self.lists = lists
+        self.popups = popups
+        self.popupPlaceholders = popupPlaceholders
         containers = script.containers
         containedIn = containers.reduce(into: [:]) { result, entry in
             for (index, name) in entry.value.contents.enumerated() {
@@ -377,6 +391,7 @@ public final class UIView {
         self.sizes = sizes
         // The appearance's scroll bar art, from the same textures as any image. A part whose
         // image couldn't be loaded is drawn from the theme, and the image is in missingImages.
+        var popupBarWidth = ScrollBar.defaultWidth
         if let bar = script.scrollBar {
             func image(_ name: String?) -> ScrollBar.Art.Image? {
                 guard let name, let texture = textures[name], let resource = script.resources.images[name] else {
@@ -395,6 +410,7 @@ public final class UIView {
             )
             // Packed art sets the bar's width itself, from the images that loaded.
             let width = art.isPacked ? art.packedWidth : bar.width
+            popupBarWidth = width
             for list in lists.values {
                 list.useScrollBar(width: width, art: art)
             }
@@ -402,6 +418,7 @@ public final class UIView {
                 area.useScrollBar(width: width, art: art)
             }
         }
+        self.popupBarWidth = popupBarWidth
         tooltips = script.controls.reduce(into: [:]) { result, control in
             if let name = control.tooltip, let text = strings[name] {
                 result[control.name] = text
@@ -549,6 +566,7 @@ public final class UIView {
         if newSize != windowSize {
             windowSize = newSize
             layouts = nil
+            closeUnusablePopup()
         }
     }
 
@@ -620,6 +638,7 @@ public final class UIView {
         if boundsOverrides[name] != bounds {
             boundsOverrides[name] = bounds
             layouts = nil
+            closeUnusablePopup()
         }
     }
 
@@ -689,12 +708,16 @@ public final class UIView {
     }
 
     /// Returns the text of a text, formatted text, button, checkbox, text field, or text area control, or of
-    /// the document's title field, or `nil` when it has none.
+    /// the document's title field, or `nil` when it has none. A popup's is its picked row's title, or its
+    /// placeholder while nothing's picked.
     ///
     /// Typing in a text area reports no event, so read its text here when the host needs it. While
     /// the title field is being edited, this is what has been typed so far.
     public func text(named name: String) -> String? {
-        textFields[name]?.text ?? textAreas[name]?.text ?? labels[name]
+        if let popup = popups[name] {
+            return popup.pickedIndex.map { popup.rows[$0].title } ?? popupPlaceholders[name]
+        }
+        return textFields[name]?.text ?? textAreas[name]?.text ?? labels[name]
     }
 
     /// Replaces the text of a text, formatted text, button, checkbox, text field, or text area control, or of
@@ -732,6 +755,117 @@ public final class UIView {
             labels[name] = text
         default:
             break
+        }
+    }
+
+    // MARK: Popups
+
+    /// The popup whose list is open, or `nil` for none. One is open at a time.
+    public private(set) var openPopup: String?
+
+    /// The part of the screen an open list stays in, such as what a menu bar leaves, or `nil` for the
+    /// whole screen.
+    public var popupArea: Rectangle?
+
+    /// Returns a popup's rows, or `nil` when no popup has this name.
+    public func rows(named name: String) -> [PopupRow]? {
+        popups[name]?.rows
+    }
+
+    /// Fills a popup's list. This is cheap enough to call every frame, and reports no event.
+    ///
+    /// What's picked stays picked by its name, even while no row has it. An open list stays open, unless
+    /// `rows` is empty: a popup with nothing to pick can't open. Other controls and unknown names are
+    /// left alone.
+    ///
+    /// - Parameters:
+    ///   - rows: The rows, top to bottom. When two have the same name, a pick shows the first.
+    ///   - name: The popup's name.
+    public func setRows(_ rows: [PopupRow], named name: String) {
+        guard let popup = popups[name], popup.rows != rows else {
+            return
+        }
+        popups[name]?.rows = rows
+        if openPopup == name {
+            openPopupWidth = nil
+            closeUnusablePopup()
+        }
+    }
+
+    /// Returns the name of a popup's picked row, or `nil` when nothing's picked or no popup has this
+    /// name.
+    public func picked(named name: String) -> String? {
+        popups[name]?.pickedName
+    }
+
+    /// Picks a popup's row, which its button then shows, and reports no event.
+    ///
+    /// It can be set before the rows. While no row has the name, the button shows its placeholder.
+    ///
+    /// - Parameters:
+    ///   - row: The row's name, or `nil` to pick nothing.
+    ///   - name: The popup's name.
+    public func setPicked(_ row: String?, named name: String) {
+        popups[name]?.pickedName = row
+    }
+
+    /// Opens a popup's list, closing any other. Does nothing when it's hidden, disabled, or has no
+    /// rows, or no popup has this name.
+    func open(popupNamed name: String) {
+        guard openPopup != name, canOpen(name) else {
+            return
+        }
+        closePopup()
+        popups[name]?.prepareToOpen()
+        openPopup = name
+    }
+
+    /// Closes the open list, if any, and picks nothing.
+    public func closePopup() {
+        if let openPopup {
+            popups[openPopup]?.close()
+        }
+        openPopup = nil
+        openPopupWidth = nil
+    }
+
+    private func canOpen(_ name: String) -> Bool {
+        popups[name]?.rows.isEmpty == false && isShown(name) && !disabledNames.contains(name)
+    }
+
+    // Closes the open list once its button can't be used.
+    private func closeUnusablePopup() {
+        if let openPopup, !canOpen(openPopup) {
+            closePopup()
+        }
+    }
+
+    /// Where the open list is for a view whose corner is at `origin`, or `nil` when none is open.
+    func openPopupLayout(at origin: Vector2) -> PopupList.Layout? {
+        guard let name = openPopup, let popup = popups[name], let button = bounds(named: name, at: origin) else {
+            return nil
+        }
+        let theme = self.theme(for: name)
+        let metrics = PopupList.Metrics(
+            titleSize: script.control(named: name).flatMap { resolvedStyle(for: $0) }?.fontSize ?? theme.textSizes.body,
+            detailSize: theme.textSizes.tooltip,
+            barWidth: popupBarWidth,
+            width: { theme.textWidth(of: $0, size: $1) }
+        )
+        let width = openPopupWidth ?? popup.naturalWidth(metrics)
+        openPopupWidth = width
+        let screen = IsWindowReady()
+            ? Rectangle(x: 0, y: 0, width: Float(GetScreenWidth()), height: Float(GetScreenHeight())) : nil
+        return popup.layout(by: button, in: popupArea ?? screen, naturalWidth: width, metrics: metrics)
+    }
+
+    /// The rows in view in a popup's list and where they are, or `nil` when it isn't open.
+    func openRowBounds(named name: String, at origin: Vector2) -> [(index: Int, bounds: Rectangle)]? {
+        guard openPopup == name, let layout = openPopupLayout(at: origin) else {
+            return nil
+        }
+        return layout.visibleRows.compactMap { index in
+            layout.rowBounds(index).map { (index, $0) }
         }
     }
 
@@ -777,11 +911,12 @@ public final class UIView {
             / (range.upperBound - range.lowerBound)
     }
 
-    /// Removes keyboard focus from the view's text fields, text areas, sliders, and checkboxes. Call
-    /// this when a view stops being shown, so it does not hold focus while it is away.
+    /// Removes keyboard focus from the view's text fields, text areas, sliders, and checkboxes, and closes
+    /// an open popup. Call this when a view stops being shown, so it does not hold focus while it is away.
     public func clearFocus() {
         focusedSlider = nil
         focusedCheckbox = nil
+        closePopup()
         for field in textFields.values {
             field.setFocused(false)
         }
@@ -1025,8 +1160,9 @@ public final class UIView {
     }
 
     // Takes the keyboard from text fields, text areas, and a checkbox that stopped showing,
-    // including those in a container that did.
+    // including those in a container that did, and closes a popup that did.
     private func unfocusUnshownFields() {
+        closeUnusablePopup()
         if let name = focusedCheckbox, !isShown(name) {
             focusedCheckbox = nil
         }
@@ -1038,9 +1174,9 @@ public final class UIView {
         }
     }
 
-    /// Enables or disables a button, checkbox, slider, toolbar item, or title field. A disabled button
+    /// Enables or disables a button, checkbox, popup, slider, toolbar item, or title field. A disabled button
     /// or checkbox shows its disabled look and absorbs presses without reporting them. A disabled slider cannot be
-    /// dragged. A disabled toolbar item dims and ignores clicks, and a disabled title field can't be
+    /// dragged. A disabled popup doesn't open. A disabled toolbar item dims and ignores clicks, and a disabled title field can't be
     /// edited.
     ///
     /// - Parameters:
@@ -1049,12 +1185,13 @@ public final class UIView {
     public func setDisabled(_ isDisabled: Bool, named name: String) {
         if isDisabled {
             disabledNames.insert(name)
+            closeUnusablePopup()
         } else {
             disabledNames.remove(name)
         }
     }
 
-    /// Returns whether a button, checkbox, slider, toolbar item, or title field is disabled.
+    /// Returns whether a button, checkbox, popup, slider, toolbar item, or title field is disabled.
     public func isDisabled(named name: String) -> Bool {
         disabledNames.contains(name)
     }
@@ -1536,6 +1673,9 @@ public final class UIView {
                 drawButton(control, in: bounds)
             case .checkbox:
                 drawCheckbox(control, in: bounds)
+            case .popup:
+                // Read and laid out, but not drawn yet.
+                break
             case .textField:
                 textFields[control.name]?.draw(in: bounds)
             case .textArea:

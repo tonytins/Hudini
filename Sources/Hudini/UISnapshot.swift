@@ -18,6 +18,8 @@ public struct ControlSnapshot: Equatable, Sendable {
         case button
         /// A `<Checkbox>`.
         case checkbox
+        /// A `<Popup>`: its button, whose list is open while ``ControlSnapshot/visibleRows`` has any.
+        case popup
         /// A `<TextField>`.
         case textField
         /// A `<TextArea>`.
@@ -48,7 +50,7 @@ public struct ControlSnapshot: Equatable, Sendable {
         case menu
     }
 
-    /// A row of a list that's in view.
+    /// A row of a list, or of a popup's open list, that's in view.
     public struct Row: Equatable, Sendable {
         /// Its place in the list, from 0.
         public let index: Int
@@ -84,19 +86,20 @@ public struct ControlSnapshot: Equatable, Sendable {
     public let text: String?
     /// A slider's or progress bar's value, or `nil` for any other control.
     public let value: Float?
-    /// A list's first ``maximumRows`` rows, or none for any other control.
+    /// A list's or popup's first ``maximumRows`` rows, or none for any other control.
     public let rows: [String]
     /// The rows of a list that are in view, from the top, with where each is, or none for any other
-    /// control or a list that isn't shown. They may be past the ones ``rows`` has room for.
+    /// control or a list that isn't shown. A popup has them only while its list is open. They may be
+    /// past the ones ``rows`` has room for.
     public let visibleRows: [Row]
-    /// How many rows a list has, or `nil` for any other control.
+    /// How many rows a list or popup has, or `nil` for any other control.
     public let rowCount: Int?
-    /// The chosen row of a selectable list, from 0, or `nil` for none.
+    /// The chosen row of a selectable list or a popup, from 0, or `nil` for none.
     public let selectedRow: Int?
     /// Whether it draws and takes input: the host hasn't hidden it, it's in the selected tab and
     /// pane, and its container has room for it. A control that isn't shown is still listed.
     public let isShown: Bool
-    /// Whether the host disabled it.
+    /// Whether the host disabled it. A popup with no rows counts as disabled.
     public let isDisabled: Bool
     /// Whether it's selected: a toggled button, a checked checkbox, the selected tab's toolbar item, or the selected
     /// pane's sidebar row.
@@ -222,7 +225,10 @@ extension UIView {
         let field = textField(named: name)
         let isSecret = field?.isSecure == true
         let place = bounds(named: name, at: origin) ?? Rectangle(x: origin.x, y: origin.y, width: 0, height: 0)
-        let visibleRows = isShown(name) ? list?.visibleItems(in: place) ?? [] : []
+        let popupRows = control.type == .popup ? rows(named: name) : nil
+        let openRows = popupRows == nil ? nil : openRowBounds(named: name, at: origin)
+        let visibleRows = isShown(name) ? openRows ?? list?.visibleItems(in: place) ?? [] : []
+        let titles = popupRows?.map(\.title) ?? list?.items
         let isFocused = field?.isFocused == true || textArea(named: name)?.isFocused == true
             || focusedSlider == name || focusedCheckbox == name
         return ControlSnapshot(
@@ -231,14 +237,14 @@ extension UIView {
             bounds: place,
             text: isSecret || list != nil ? nil : text(named: name),
             value: value(named: name),
-            rows: list?.items ?? [],
+            rows: titles ?? [],
             visibleRows: visibleRows.map { row in
-                ControlSnapshot.Row(index: row.index, text: list?.items[row.index] ?? "", bounds: row.bounds)
+                ControlSnapshot.Row(index: row.index, text: titles?[row.index] ?? "", bounds: row.bounds)
             },
-            rowCount: list?.items.count,
-            selectedRow: list?.selectedIndex,
+            rowCount: titles?.count,
+            selectedRow: popupRows?.firstIndex { $0.name == picked(named: name) } ?? list?.selectedIndex,
             isShown: isShown(name),
-            isDisabled: isDisabled(named: name),
+            isDisabled: isDisabled(named: name) || popupRows?.isEmpty == true,
             isSelected: isSelected(named: name),
             isFocused: isFocused
         )
@@ -361,6 +367,7 @@ extension ControlSnapshot.Kind {
         case .formattedText: self = .formattedText
         case .button: self = .button
         case .checkbox: self = .checkbox
+        case .popup: self = .popup
         case .textField: self = .textField
         case .textArea: self = .textArea
         case .list: self = .list

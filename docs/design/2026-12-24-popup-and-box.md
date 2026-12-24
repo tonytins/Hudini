@@ -1,6 +1,6 @@
 # Pop-up lists and boxes
 
-**Status:** approved 2026-12-24. Phase 1 is built. **Date:** 2026-12-24.
+**Status:** approved 2026-12-24. Phases 1 and 2 are built. **Date:** 2026-12-24.
 
 `<Popup>` is a button that shows one choice and opens a list to pick another. `<Box>` is a filled, outlined
 rectangle behind everything else. `<Panel>` gains a `style`, and both work in one as they do in a window.
@@ -26,7 +26,8 @@ view.setPicked("volunteers", named: "watchLevel")
 ```
 
 - **The game supplies the rows.** `detail` and `figure` are optional, and a list with neither has plain, shorter rows.
-  A row can name a style for its figure, such as red for a cost.
+  A row can name a style for its figure, such as red for a cost. A document with a pop-up brings every style in its
+  appearance, since a row can name any of them, but only the ones its controls name bring fonts.
 - **A pick is reported** as the existing `.selected(control:index:item:)`, with the row's name as `item`. Picking the
   same row again reports nothing.
 - **It opens under its button.** Without room there it opens above, and without room above either, as near as fits.
@@ -40,6 +41,7 @@ view.setPicked("volunteers", named: "watchLevel")
 - **A disabled row** can be highlighted, so its reason can be read, but not picked.
 - **It closes by itself** when its button is hidden or disabled, or its window moves, minimizes, closes, or loses the
   front. New rows leave it open unless there are none.
+- **With nothing picked**, the button shows its `placeholder`.
 - **With no rows**, the button is drawn disabled.
 
 A host that draws views outside a `WindowManager` calls `drawPopup(at:)` last, as it does `drawTooltip(at:)`.
@@ -86,7 +88,7 @@ panel's `style`, and draws no background unless the host does. Documents without
 
 - [x] Phase 1: `<Box>`, a panel's `style`, their place in the spec, and the demo's city windows and status bar drawn
   with them
-- [ ] Phase 2: `<Popup>` read, laid out, and tested without a window
+- [x] Phase 2: `<Popup>` read, laid out, and tested without a window
 - [ ] Phase 3: Drawing, mouse, and keyboard, through `WindowManager`
 - [ ] Phase 4: Ordinance levels in the CityLimits demo, checked on Linux, and a note to CityLimits on switching over
 

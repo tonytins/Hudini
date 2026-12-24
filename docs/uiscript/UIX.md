@@ -364,6 +364,7 @@ Every control takes `name` and the position and size attributes. All of these ar
 | `<FormattedText>` | Text on a background, with an inset | `text` or `string`, `alignment`, `overflow` |
 | `<Button>` | A clickable button | `text` or `string`, `image`, `overflow` |
 | `<Checkbox>` | A box to check and uncheck, with a label | `text` or `string`, `image` with `checkedImage`. See [Checkboxes](#checkboxes). |
+| `<Popup>` | A button that shows one choice and opens a list to pick another | `placeholder` or `placeholderString`. See [Popups](#popups). |
 | `<TextField>` | A one-line text entry | `text` or `string`, `placeholder` or `placeholderString`, `maximumLength`, `readOnly`, `secure`, `alignment` |
 | `<TextArea>` | A multi-line text entry | `text` or `string`, `placeholder` or `placeholderString`, `maximumLength`, `readOnly`, `follows`, `alignment` |
 | `<List>` | A scrollable list the host fills | `text` or `string`, shown as its first item, `selectable` |
@@ -427,6 +428,28 @@ A `<Checkbox>` turns one setting on or off:
 
 A reader from before refuses `<Checkbox>` as an unknown element. That's deliberate: a setting that isn't shown can't
 be changed.
+
+### Popups
+
+A `<Popup>` shows one choice, and opens a list to pick another, such as a level or a difficulty:
+
+```xml
+<Popup name="level" x="16" y="16" width="156" height="20" placeholder="Choose a level"/>
+```
+
+- The host supplies the rows and says which is picked, by name. A document can't list them. Each row has a name, a
+  title, and any of a smaller second line, a figure at its right, such as a price, and a style for the figure's color.
+- Its button shows the picked row's title, or `placeholder` while nothing's picked.
+- The list opens under its button. Without room there it opens above, and without room above either, as near as fits.
+  It isn't held to its window, but stays in the part of the screen the host gives it, and scrolls when it's taller.
+- It's as wide as its widest row, and never narrower than its button or wider than the room it has.
+- Picking a different row reports `selected` with its index and name. Picking the same one, or the host setting it,
+  reports nothing.
+- A disabled row is shown and can't be picked. A popup with no rows is disabled.
+- The list closes when its button is hidden or disabled, or left without rows.
+- In a [form](#forms), its pick isn't among the submitted texts. The host reads it by name.
+
+A reader from before refuses `<Popup>` as an unknown element. That's deliberate: a choice that isn't shown can't be made.
 
 ### Sliders
 
@@ -915,7 +938,7 @@ Controls report what the person does as events carrying the control's name.
 | `submitted` | Enter is pressed in a text field or title field, with its text, or an item in a selectable list is double-clicked, with the item's text. In a [form](#forms), either one, or the form's button, reports the form's name with its fields' text instead. |
 | `changed` | A text area's text changes by typing or an edit, with its text, where the reader reports it; or a slider moves, with its value. |
 | `committed` | A slider is let go, or a key moves it, with the value it ended on. |
-| `selected` | A click on a selectable list or sidebar picks a different row, with its index, and a sidebar's with its pane's name. |
+| `selected` | A selectable list, sidebar, or popup has a different row picked, with its index, and a sidebar's with its pane's name or a popup's with its row's. |
 
 A handler checks the kind, so `submitted` from a list and from a field are told apart by name.
 
@@ -961,8 +984,8 @@ relates to one element. There is no partial result.
 The format leaves to the host everything about live data and drawing. A host:
 
 - Supplies images and strings, and reports which it couldn't. A missing string shows its table and index instead.
-- Shows and hides controls, disables buttons, checkboxes, and items, and marks toggles or choices, by name.
-- Sets text at runtime, the value of a progress bar, and a list's items and selection. A host's own items
+- Shows and hides controls, disables buttons, checkboxes, popups, and items, and marks toggles or choices, by name.
+- Sets text at runtime, the value of a progress bar, a list's items and selection, and a popup's rows and pick. A host's own items
   are the source of what a selection's index means, and setting a selection reports no event.
 - Gives the view a new size when the space around anchored controls changes, and never below the document's
   minimum on either axis.
@@ -978,7 +1001,7 @@ The format leaves to the host everything about live data and drawing. A host:
 ### Hudini
 
 Hudini reads version 1, all of this spec but submenus, which it refuses (`UIScriptError.unsupportedSubmenu`) until it
-shows them. A host can also read a game's windows with an [appearance](../UISCRIPT.md#appearances): a separate
+shows them. It reads and lays out a `<Popup>`, but doesn't draw it or open it for the player yet. A host can also read a game's windows with an [appearance](../UISCRIPT.md#appearances): a separate
 document of images, styles, fonts, themes, and scroll bar art they share, which a window uses by name without
 declaring. It isn't part of this spec, and no element of it appears in a window. [UISCRIPT.md](../UISCRIPT.md) says
 how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files into the same model.
@@ -988,6 +1011,8 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
+- **2026-12-24:** `<Popup>`, a button that opens a list the host fills, reporting `selected` with the row's name. A
+  reader from before refuses it as an unknown element; `version` stays `1`.
 - **2026-12-24:** `<Box>`, a filled, outlined rectangle behind everything else, with a place of its own or `around` a
   stack. A reader from before refuses it as an unknown element; `version` stays `1`.
 - **2026-12-24:** `style` on `<Panel>`, for its background and the line along the side that faces the game. A reader

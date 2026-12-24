@@ -687,6 +687,7 @@ enum UIScriptParser {
         "FormattedText": .formattedText,
         "Button": .button,
         "Checkbox": .checkbox,
+        "Popup": .popup,
         "TextField": .textField,
         "TextArea": .textArea,
         "List": .list,

@@ -224,7 +224,7 @@ public struct UIScript: Sendable {
             styles[name] = appearance.styles[name]
         }
 
-        let scrolls = controls.contains { $0.type == .list || $0.type == .textArea }
+        let scrolls = controls.contains { $0.type == .list || $0.type == .textArea || $0.type == .popup }
         let scrollBar = scrolls ? appearance.scrollBar : nil
         var images = resources.images
         let usedImages = visuals.compactMap(\.image) + controls.compactMap(\.image) + controls.compactMap(\.checkedImage)
@@ -232,6 +232,11 @@ public struct UIScript: Sendable {
             + (scrollBar?.imageNames ?? [])
         for name in usedImages where images[name] == nil {
             images[name] = appearance.images[name]
+        }
+        // A popup's rows name styles for their figures at runtime, so any of them may be needed. Only
+        // their colors are, so they bring no fonts.
+        if controls.contains(where: { $0.type == .popup }) {
+            styles.merge(appearance.styles) { own, _ in own }
         }
         // A window's own style can't name a font, so only shared styles bring one.
         var fonts: [String: FontResource] = [:]
@@ -347,7 +352,7 @@ public struct UIScript: Sendable {
 
         for control in controls {
             let takesText = control.type == .textField || control.type == .textArea
-            if control.placeholder != nil, !takesText {
+            if control.placeholder != nil, !takesText, control.type != .popup {
                 throw UIScriptError.invalidPlaceholder(owner: control.name)
             }
             if let maximumLength = control.maximumLength, maximumLength <= 0 || !takesText {
@@ -1218,6 +1223,9 @@ public struct UIScript: Sendable {
         /// A one-line text input.
         case textField
 
+        /// A button that shows one choice and opens a list to pick another. The host fills the list.
+        case popup
+
         /// A multi-line text input.
         case textArea
 
@@ -1244,7 +1252,7 @@ public struct UIScript: Sendable {
             switch self {
             case .text, .formattedText: true
             case .button: overflow == .shorten
-            case .checkbox, .textField, .textArea, .list, .slider, .progressBar, .region, .grid: false
+            case .checkbox, .popup, .textField, .textArea, .list, .slider, .progressBar, .region, .grid: false
             }
         }
     }
@@ -1502,7 +1510,8 @@ public struct UIScript: Sendable {
         /// Literal or localized text displayed by the control.
         public let text: Text?
 
-        /// Literal or localized guidance displayed while a text field or text area is empty.
+        /// Literal or localized guidance displayed while a text field or text area is empty, or a
+        /// popup has nothing picked.
         public let placeholder: Text?
 
         /// The name of an image in `resources.images`: a button's, or a checkbox's box while it's
@@ -1711,7 +1720,7 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
     /// A name refers to a missing resource or style.
     case unknownReference(owner: String, property: String, reference: String)
 
-    /// A placeholder is attached to a control other than a text field or text area.
+    /// A placeholder is attached to a control other than a text field, text area, or popup.
     case invalidPlaceholder(owner: String)
 
     /// A maximum length is not positive or is attached to a control other than a text field or
@@ -1884,7 +1893,7 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
         case let .unknownReference(owner, property, reference):
             "The \(property) for '\(owner)' refers to unknown '\(reference)'."
         case let .invalidPlaceholder(owner):
-            "UIScript placeholder for '\(owner)' requires a text field or text area control."
+            "UIScript placeholder for '\(owner)' requires a text field, text area, or popup control."
         case let .invalidMaximumLength(owner):
             "UIScript maximum length for '\(owner)' must be positive and requires a text field or text area control."
         case let .invalidReadOnly(owner):
