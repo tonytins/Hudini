@@ -538,7 +538,7 @@ jotter.menuBar?.setChecked(true, named: "wordWrap")
 
 A menu bar's look comes from its theme: `menuHighlight` and `menuHighlightedText` fill
 and draw a highlighted item and an open menu's title, falling back to `selectedItem`
-and `accent`, and `menuShadow` draws a shadow under an open menu. The theme's
+and `accent`, and `menuShadow` draws a soft shadow under an open menu or popup. The theme's
 `cornerRadius` rounds the drop-down. `setSelected(_:inGroup:)` marks one item of a
 group with a dot, such as a speed menu's speeds, and `shortcutLabel` writes shortcuts
 in the host's words, such as a translated "Ctrl".
@@ -794,7 +794,9 @@ let theme = InterfaceTheme(font: font).withAppearance(appearance, mode: isDarkMo
   `accent`, sizes, or corners keeps them.
 - To change the light look rather than the dark one, start from `.standardLight`. A
   `mode="light"` theme over `.standard` has to set the light colors itself.
-- `windowShadow="#00000000"` draws no shadow around the front window.
+- `windowShadow` falls below a window, a little at its sides, and next to none above. Its
+  alpha is how dark it gets, so `#000000BF` is a heavy one and `#00000000` draws none.
+  Windows behind the front one get a smaller, fainter one in the same color.
 - **A theme can set a color but not remove one.** `titleBarBottom`, `panelBottom`,
   `selectedItemText`, and `menuShadow` are optional in `InterfaceTheme`, and a host theme that has them keeps them. Start
   from a theme without them, such as `InterfaceTheme(font:)`, when the appearance
@@ -919,6 +921,10 @@ PearOS opens a window for Inbox's message.
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2026-12-24, breaking to look at:** window shadows fall below the window instead of
+  spreading evenly around it, and windows behind the front one have a fainter one.
+  `menuShadow` is soft and falls below too, where it was a hard-edged copy of the menu down
+  and to the right.
 - **2026-12-24, breaking to look at:** a theme's default look is new: slate, with an amber
   accent, 8-pixel corners, and the font Hudini carries in place of raylib's. Labels,
   `ButtonRow` and panel buttons, and fields are 14 pixels, where they were 16, 20, and 20,

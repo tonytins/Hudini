@@ -263,8 +263,8 @@ To draw your game's own shapes and text the way the controls do, such as a dock 
 a menu bar, use the theme's `fillRectangle`, `outlineRectangle`, `fillTitleBar`,
 `drawText`, `textWidth`, `wrappedLines`, and `fitted`.
 
-The window in front has a shadow and the theme's full title bar, and the ones behind it
-fade. A `WindowManager` keeps track of that. If your game keeps its own windows, set each
+The window in front has the deepest shadow and the theme's full title bar, and the ones
+behind it fade. A `WindowManager` keeps track of that. If your game keeps its own windows, set each
 frame's `isInFront`. The theme's `titleText`, `backTitleBar`, `backTitleText`, and
 `windowShadow` change how they look, and `panelBottom` fades a window from one color to
 another.

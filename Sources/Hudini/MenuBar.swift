@@ -179,7 +179,6 @@ public final class MenuBar {
     private static let statusPadding: Float = 8
     private static let statusGap: Float = 4
     private static let badgeRadius: Float = 3
-    private static let shadowOffset: Float = 3
     private static let dropDownPadding: Float = 4
     private static let itemPadding: Float = 12
     private static let shortcutGap: Float = 24
@@ -693,9 +692,7 @@ public final class MenuBar {
 
     private func drawDropDown(_ menu: Int, bar: Rectangle) {
         let list = dropDownBounds(of: menu, in: bar)
-        if let shadow = theme.menuShadow {
-            theme.fillRectangle(Rectangle(x: list.x + Self.shadowOffset, y: list.y + Self.shadowOffset, width: list.width, height: list.height), shadow)
-        }
+        theme.drawMenuShadow(under: list)
         // Opaque even when the theme's panels let what's behind show through, so the windows under
         // an open menu never show between its items.
         var background = theme.panel

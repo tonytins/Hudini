@@ -76,8 +76,8 @@ public struct InterfaceTheme: Sendable {
         givenBackTitleText ?? look?.backTitleText ?? secondaryText
     }
     private var givenBackTitleText: Color?
-    /// The shadow around the window in front. A see-through color, such as one with an alpha of
-    /// zero, draws none.
+    /// The shadow under windows, deepest under the one in front. Its alpha is how dark it gets, and a
+    /// see-through color, with an alpha of zero, draws none.
     public private(set) var windowShadow: Color
     /// Fills the chosen tab, toolbar item, and sidebar row. Unless the theme is given one, it's
     /// `accent`.
@@ -149,8 +149,8 @@ public struct InterfaceTheme: Sendable {
         )
     }
     private var look: Look?
-    /// The shadow under an open menu, or `nil`, the default, for none. It's drawn as the menu's
-    /// shape, a few pixels down and to the right.
+    /// The shadow under an open menu, or `nil`, the default, for none. It's soft, like
+    /// a window's, and also under an open popup.
     public private(set) var menuShadow: Color?
     /// The font every component draws with, or `nil` for the one Hudini carries, ``BuiltInFont``.
     ///
@@ -363,7 +363,7 @@ public struct InterfaceTheme: Sendable {
     }
 
     /// The look a game gets before it chooses one: slate, with an amber accent, rounded corners, and a
-    /// shadow under the window in front. ``standardLight`` is its light twin.
+    /// shadow under its windows. ``standardLight`` is its light twin.
     public static let standard = InterfaceTheme()
 
     /// The light twin of ``standard``: a white page in a pale frame, under a dark title bar, with the
@@ -798,24 +798,18 @@ public struct InterfaceTheme: Sendable {
         DrawRectangleGradientEx(scale.units(over: middle), top, bottom, bottom, top)
     }
 
-    /// Draws `windowShadow` around a window, softer the farther out it goes and lower than the window, as if
-    /// lit from above.
+    /// Draws `windowShadow` under a window: a deep one for the window in front, and a smaller, fainter one for
+    /// a window behind it.
     @MainActor
-    func drawWindowShadow(around bounds: Rectangle) {
-        guard windowShadow.a > 0, bounds.width > 0, bounds.height > 0 else {
-            return
-        }
-        let layers = 8
-        let color = Color(r: windowShadow.r, g: windowShadow.g, b: windowShadow.b, a: UInt8(max(1, Int(windowShadow.a) / layers)))
-        for layer in 1...layers {
-            let reach = Float(layer) * 2
-            let edge = Rectangle(
-                x: bounds.x - reach,
-                y: bounds.y - reach + 6,
-                width: bounds.width + (reach * 2),
-                height: bounds.height + (reach * 2)
-            )
-            DrawRectangleRounded(edge, min(1, (cornerRadius + reach) * 2 / min(edge.width, edge.height)), Shape.cornerSegments, color)
+    func drawWindowShadow(under bounds: Rectangle, isInFront: Bool) {
+        (isInFront ? SoftShadow.frontWindow : .backWindow).draw(under: bounds, windowShadow, cornerRadius: cornerRadius(for: bounds))
+    }
+
+    /// Draws `menuShadow`, if the theme has one, under an open menu or popup.
+    @MainActor
+    func drawMenuShadow(under bounds: Rectangle) {
+        if let menuShadow {
+            SoftShadow.menu.draw(under: bounds, menuShadow, cornerRadius: cornerRadius(for: bounds))
         }
     }
 

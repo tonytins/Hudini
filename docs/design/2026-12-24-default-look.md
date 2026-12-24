@@ -28,7 +28,7 @@ A game can break any of them. They're where it starts.
 ## Decisions
 
 - **The default is slate**, dark, with an amber accent. Its light twin has a dark title bar over a light page. Corners are
-  8 pixels, and the front window has a shadow.
+  8 pixels, and windows have a shadow, deepest under the front one.
 - **Hudini carries a font**, Figtree Medium and Bold, about 115 KB. It's in the code rather than a resource bundle, which
   a game has to ship beside its program and which stops the program when it's missing.
 - **Ready-made styles:** `heading`, `value`, `dim`, `primary`, `good`, and `warning`. A game's own style of the same name
@@ -47,6 +47,9 @@ A game can break any of them. They're where it starts.
 
 - **Text is one size**, 14, apart from titles and small notes. The old sizes made up for the pixel font, and left
   buttons and fields larger than what they were about.
+- **Shadows fall below.** Measured from macOS today: about a third as dark as black right under the window in front,
+  an eighth at its sides, and next to none above, gone after some 30 pixels. Windows behind have a smaller, fainter one.
+  Mac OS X Tiger's was twice as dark and tighter, which `windowShadow` can lean toward with a higher alpha.
 - **The button Enter presses is filled**, and so is a ticked checkbox, in every look.
 - **The slate look's own colors go as soon as a theme sets a surface or text color.** Changing only the accent keeps them.
 

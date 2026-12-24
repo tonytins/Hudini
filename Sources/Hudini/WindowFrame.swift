@@ -75,8 +75,8 @@ public final class WindowFrame {
     /// own ``WindowManager/showsMenusInWindows``.
     public var showsMenuBar: Bool = false
 
-    /// Whether this is the window in front, which has the theme's full title bar and a shadow. One
-    /// behind has a faded title, and close and minimize buttons that take their color under the
+    /// Whether this is the window in front, which has the theme's full title bar and its deepest
+    /// shadow. One behind has a faded title, and close and minimize buttons that take their color under the
     /// pointer.
     ///
     /// A ``WindowManager`` sets it on its windows. A host that keeps its own sets it when another
@@ -811,9 +811,7 @@ public final class WindowFrame {
     ///
     /// An open menu drops down over the window and past its edges, over anything drawn before it.
     public func draw(in bounds: Rectangle) {
-        if isInFront {
-            theme.drawWindowShadow(around: bounds)
-        }
+        theme.drawWindowShadow(under: bounds, isInFront: isInFront)
         drawBar(in: bounds)
         if let view {
             let strip = menuBarBounds(in: bounds)

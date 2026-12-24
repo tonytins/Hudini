@@ -3002,9 +3002,7 @@ public final class UIView {
         }
         let theme = self.theme(for: name)
         let list = layout.bounds
-        if let shadow = theme.menuShadow {
-            theme.fillRectangle(Rectangle(x: list.x + 3, y: list.y + 3, width: list.width, height: list.height), shadow)
-        }
+        theme.drawMenuShadow(under: list)
         // Opaque, so what's under the list never shows between its rows. A see-through style is for the
         // button, so the list takes the theme's color instead.
         let own = resolvedStyle(for: control)?.backgroundColor
