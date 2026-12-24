@@ -293,6 +293,10 @@ game's. The rules are in [UIScript Extended](uiscript/UIX.md#keyboard). In Swift
 - `clearFocus()` takes the keyboard away from every control.
 - The ring is in the theme's accent, just outside the control, buttons the game draws
   itself included. Leave 3 pixels around a control so nothing important is under it.
+- An arrow key in a selectable list reports `.selected` for each item it passes. A game that
+  opens something from a list opens it on `.submitted`, which Enter and a double-click
+  report, so the arrows can go past the first item. To open on one click too, check
+  `IsMouseButtonPressed(.left)` in the handler, as the CityLimits demo's petitions do.
 - Toolbar items, tabs, sidebar rows, and menus can't be reached yet.
 
 ### Stacks
@@ -801,6 +805,10 @@ including the changes made while VentureOS kept it. Changes to Hudini's reader:
   one with the keyboard. `tookInput` covers these keys, and a slider's and checkbox's too. A
   game that uses Tab leaves it alone while `tookInput` is set. A slider that's hidden now
   gives up the keyboard, as other controls did.
+- **2026-12-24, breaking:** a selectable list keeps the keyboard once it's clicked, and the
+  arrows, Home, End, and Enter are its until a press elsewhere. A game that uses those
+  keys leaves them alone while `focusedControl` is set, and one that acts on `.selected`
+  now hears it from the arrows too.
 - **2026-12-24:** `default` and `cancel` on `<Form>`, read into `Form.defaultButton` and
   `Form.cancelButton`. `tookInput` covers them. `UIScriptError` gains
   `invalidFormButton` and `formKeyInPanel`.

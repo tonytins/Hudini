@@ -22,6 +22,10 @@ Tab and Shift+Tab move the keyboard through a window, and Space or Enter presses
   clicked leaves Escape to the game, as before.
 - **The ring goes around whatever Tab reached**, not only buttons. The first sketch left sliders and checkboxes with the
   outline a click gives them, and in CityLimits' colors that was too faint to find.
+- **Lists you can choose from are included**, since they're the main part of some windows. An arrow reports the same
+  `selected` as a click, so a preview beside the list follows it. A game that opens something on `selected` has to
+  tell the two apart, which the guide shows.
+- **Enter in a list acts as a double-click**, and with nothing chosen it's still the default button's.
 - **A window gets its place back** when the one in front of it closes, but only for someone who was using Tab. Opened
   again, it starts afresh.
 - **A control that's hidden or disabled while it has the keyboard keeps the place**, so a button that greys itself out

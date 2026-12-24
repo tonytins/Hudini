@@ -155,3 +155,81 @@ private let everyKind = """
     view.takeBackFocus()
     #expect(view.focusedControl == nil)
 }
+
+// MARK: Lists
+
+private let list = "<List name='rows' x='0' y='0' width='100' height='60' selectable='true'/>"
+
+// Three lines fit, so ten items scroll.
+private func listView(_ body: String = list, items: [String] = (0..<10).map(String.init)) throws -> UIView {
+    let view = try view(body)
+    view.list(named: "rows")?.items = items
+    return view
+}
+
+@Test func tabReachesAListWithItemsToChoose() throws {
+    let log = "<List name='log' x='0' y='80' width='100' height='60'/>"
+    let view = try listView(list + log)
+    view.list(named: "log")?.items = ["a"]
+    #expect(tabbing(view, count: 2) == ["rows", "rows"])
+    #expect(try !listView(items: []).moveFocus(.forward))
+}
+
+@Test func keysMoveTheChoiceAndStopAtTheEnds() throws {
+    let view = try listView()
+    #expect(view.pressListKey(.down, origin: .zero) == nil)
+    _ = view.moveFocus(.forward)
+    func press(_ key: TextList.Key) -> UIView.Event? { view.pressListKey(key, origin: .zero) }
+    #expect(press(.down) == .selected(control: "rows", index: 0, item: nil))
+    #expect(press(.up) == nil)
+    #expect(press(.down) == .selected(control: "rows", index: 1, item: nil))
+    #expect(press(.toEnd) == .selected(control: "rows", index: 9, item: nil))
+    #expect(press(.down) == nil)
+    #expect(press(.toStart) == .selected(control: "rows", index: 0, item: nil))
+}
+
+@Test func upStartsAtTheLastItem() throws {
+    let view = try listView()
+    _ = view.moveFocus(.forward)
+    #expect(view.pressListKey(.up, origin: .zero) == .selected(control: "rows", index: 9, item: nil))
+}
+
+@Test func theChoiceIsScrolledIntoView() throws {
+    let view = try listView()
+    let rows = try #require(view.list(named: "rows")), bounds = Rectangle(x: 0, y: 0, width: 100, height: 60)
+    func shown() -> [Int] { rows.visibleItems(in: bounds).map(\.index) }
+    let atTop = shown()
+    for key in [TextList.Key.toEnd, .up, .toStart] + Array(repeating: .down, count: 9) + Array(repeating: .up, count: 9) {
+        _ = rows.select(by: key, in: bounds)
+        #expect(shown().contains(try #require(rows.selectedIndex)))
+    }
+    #expect(shown() == atTop)
+}
+
+@Test func enterSubmitsTheChosenItemAsADoubleClickDoes() throws {
+    let done = "<Form name='f' default='done'><Button name='done' x='0' y='80' width='40' height='16'/></Form>"
+    let view = try listView(list + done, items: ["a", "b"])
+    _ = view.moveFocus(.forward)
+    // With nothing chosen, Enter is still the default's.
+    #expect(view.pressFormKey(.enter) == (true, .pressed(control: "done")))
+    _ = view.pressListKey(.toEnd, origin: .zero)
+    #expect(view.button(for: .enter) == nil)
+    #expect(view.pressFormKey(.enter) == (true, .submitted(control: "rows", text: "b")))
+}
+
+@Test func enterInAFormsListSubmitsTheForm() throws {
+    let view = try listView("<Form name='open' submit='go'>\(list)<Button name='go' x='0' y='80' width='40' height='16'/></Form>")
+    _ = view.moveFocus(.forward)
+    _ = view.pressListKey(.down, origin: .zero)
+    #expect(view.pressFormKey(.enter) == (true, .submittedForm(form: "open", texts: [:])))
+    view.setDisabled(true, named: "go")
+    #expect(view.pressFormKey(.enter) == (true, nil))
+}
+
+@Test func aClickedListTakesTheKeyboard() throws {
+    let view = try listView()
+    #expect(view.selectItem(at: Vector2(x: 10, y: 10), origin: .zero, time: 0) != nil)
+    #expect(view.focusedControl == "rows" && view.ringedControl == nil)
+    view.setHidden(true, named: "rows")
+    #expect(view.focusedControl == nil)
+}

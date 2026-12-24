@@ -19,7 +19,8 @@ form layout.
 - Bottom-left icon toolbar with host-owned selection and custom icon drawing
 - Editable window titles with optional validation
 - Single-line and multiline text fields, with paste, copy, and cut
-- Scrollable plain-text lists and text areas, with their own scroll bars
+- Scrollable plain-text lists and text areas, with their own scroll bars, and lists to
+  choose from with the mouse or arrow keys
 - Forms that Enter, a button, or a double-click submits as one, with their fields' text
 - Default and cancel buttons that Enter and Escape press, and Tab to move between controls
 - Grids that lay out controls in cells of one size, such as a palette of buttons,

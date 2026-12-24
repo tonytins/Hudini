@@ -310,6 +310,40 @@ public final class TextList {
         return .selected(index)
     }
 
+    /// What a key does to the selection of the list with the keyboard.
+    enum Key {
+        case up, down, toStart, toEnd
+    }
+
+    /// Moves the selection by a key and scrolls it into view, reporting a change. With nothing selected,
+    /// Down starts at the first item and Up at the last.
+    func select(by key: Key, in bounds: Rectangle) -> Event? {
+        guard isSelectable, !items.isEmpty else {
+            return nil
+        }
+        let last = items.count - 1
+        let index = switch key {
+        case .up: selectedIndex.map { max($0 - 1, 0) } ?? last
+        case .down: selectedIndex.map { min($0 + 1, last) } ?? 0
+        case .toStart: 0
+        case .toEnd: last
+        }
+        let isChanged = index != selectedIndex
+        selectedIndex = index
+        reveal(index, in: bounds)
+        return isChanged ? .selected(index) : nil
+    }
+
+    // Scrolls as little as shows all of an item, or its first lines when it's taller than the list.
+    private func reveal(_ index: Int, in bounds: Rectangle) {
+        prepareLines(for: bounds)
+        guard let first = lineItems.firstIndex(of: index), let last = lineItems.lastIndex(of: index) else {
+            return
+        }
+        let top = min(max(firstVisibleLine, last - visibleLineCount + 1), first)
+        scrollOffset = max(0, lines.count - visibleLineCount - top)
+    }
+
     /// Moves through the list. Positive values reveal older content.
     public func scroll(byLines lineCount: Int) {
         let maximumOffset = max(0, lines.count - visibleLineCount)

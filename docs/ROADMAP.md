@@ -348,8 +348,8 @@ items.
 - [x] Name a form's default and cancel buttons, which Enter and Escape press. The
   CityLimits demo's questions, budget, and opinions have them, checked with keys on Linux.
   See the [design note](design/2026-12-24-default-and-cancel-buttons.md).
-- [x] Move between controls with Tab, and press buttons from the keyboard. Checked with keys
-  on Linux, in the CityLimits demo's budget and questions. See the
+- [x] Move between controls with Tab, press buttons, and choose from lists with the arrows. Checked
+  with keys on Linux, in the CityLimits demo's budget, questions, and petitions. See the
   [design note](design/2026-12-24-tab-between-controls.md).
 - [ ] Scroll a page of controls.
 - [ ] Draw the whole interface larger, for people who can't read small text.

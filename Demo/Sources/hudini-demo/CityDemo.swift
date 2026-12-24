@@ -536,8 +536,13 @@ final class MeetWindow {
     func open(in windows: WindowManager, at start: Vector2? = nil) {
         windows.open(frame, at: start) { [unowned self, unowned windows] event in
             switch event {
-            // A quick second click on a row is a double-click, which means the same here.
-            case .view(.selected(control: "waiting", index: _, item: _)), .view(.submitted(control: "waiting", text: _)):
+            // A click opens a petition at once, but an arrow key only chooses one, for Enter to open.
+            case .view(.selected(control: "waiting", index: _, item: _)):
+                if IsMouseButtonPressed(.left) {
+                    openPicked(in: windows)
+                }
+            // Enter, or a quick second click on a row, which is a double-click.
+            case .view(.submitted(control: "waiting", text: _)):
                 openPicked(in: windows)
             default:
                 handleCloseAndMinimize(event, of: frame, in: windows)

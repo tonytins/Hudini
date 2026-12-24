@@ -131,6 +131,10 @@ public final class UIView {
     // next Space, meant for the game, would press it again.
     private var focusedButton: String?
 
+    // The selectable list the arrow keys, Home, and End move through, if any: the last one pressed or
+    // reached with Tab.
+    private var focusedList: String?
+
     // The last control Tab reached, until a press or ``clearFocus()``, so Tab carries on from there
     // when that control was hidden, such as by the button it pressed.
     private var tabPlace: String?
@@ -143,7 +147,7 @@ public final class UIView {
     /// A host that uses keys itself leaves them alone while this is set, as it was before the update.
     /// Only the front window's view gets keys, so with a ``WindowManager``, ask that one.
     public var focusedControl: String? {
-        focusedTextControl ?? focusedSlider ?? focusedCheckbox ?? focusedPopup ?? focusedButton
+        focusedTextControl ?? focusedSlider ?? focusedCheckbox ?? focusedPopup ?? focusedButton ?? focusedList
     }
     // The control with a tooltip the pointer rests on.
     private var hovered: String?
@@ -1060,6 +1064,7 @@ public final class UIView {
         focusedCheckbox = nil
         focusedPopup = nil
         focusedButton = nil
+        focusedList = nil
         tabPlace = nil
         asidePlace = nil
         closePopup()
@@ -1344,6 +1349,9 @@ public final class UIView {
         if let name = focusedButton, !isShown(name) {
             focusedButton = nil
         }
+        if let name = focusedList, !isShown(name) {
+            focusedList = nil
+        }
         for name in textFields.keys where !isShown(name) {
             textFields[name]?.setFocused(false)
         }
@@ -1466,6 +1474,7 @@ public final class UIView {
             focusedCheckbox = nil
             focusedPopup = nil
             focusedButton = nil
+            focusedList = nil
             tabPlace = nil
             if let event = pressButton(at: pointer, origin: origin) {
                 events.append(event)
@@ -1486,6 +1495,10 @@ public final class UIView {
         }
         for key in focusedSlider == nil || typingIn != nil ? [] : pressedSliderKeys() {
             events += pressSliderKey(key)
+            usedKey = true
+        }
+        for key in focusedList == nil || typingIn != nil ? [] : pressedListKeys() {
+            events += [pressListKey(key, origin: origin)].compactMap { $0 }
             usedKey = true
         }
         if focusedCheckbox != nil, IsKeyPressed(.space), let event = toggleFocusedCheckbox() {
@@ -1586,9 +1599,10 @@ public final class UIView {
         case .checkbox: focusedCheckbox = control.name
         case .popup: focusedPopup = control.name
         case .slider: focusedSlider = control.name
+        case .list: focusedList = control.name
         case .textField: textFields[control.name]?.setFocused(true)
         case .textArea: textAreas[control.name]?.setFocused(true)
-        case .text, .formattedText, .list, .progressBar, .region, .grid: break
+        case .text, .formattedText, .progressBar, .region, .grid: break
         }
     }
 
@@ -1600,9 +1614,10 @@ public final class UIView {
         return switch control.type {
         case .button, .checkbox, .slider: true
         case .popup: canOpen(control.name)
+        case .list: lists[control.name].map { $0.isSelectable && !$0.items.isEmpty } == true
         case .textField: textFields[control.name]?.isReadOnly == false
         case .textArea: textAreas[control.name]?.isReadOnly == false
-        case .text, .formattedText, .list, .progressBar, .region, .grid: false
+        case .text, .formattedText, .progressBar, .region, .grid: false
         }
     }
 
@@ -1623,8 +1638,55 @@ public final class UIView {
         }
     }
 
+    // This frame's keys for the list with the keyboard. Arrows repeat while held; Home and End don't.
+    private func pressedListKeys() -> [TextList.Key] {
+        var keys: [TextList.Key] = []
+        if IsKeyPressed(.up) || IsKeyPressedRepeat(.up) {
+            keys.append(.up)
+        }
+        if IsKeyPressed(.down) || IsKeyPressedRepeat(.down) {
+            keys.append(.down)
+        }
+        if IsKeyPressed(.home) {
+            keys.append(.toStart)
+        }
+        if IsKeyPressed(.end) {
+            keys.append(.toEnd)
+        }
+        return keys
+    }
+
+    /// Moves the choice in the list with the keyboard, reporting `.selected` when it changes.
+    func pressListKey(_ key: TextList.Key, origin: Vector2) -> Event? {
+        guard let name = focusedList, isShown(name), !disabledNames.contains(name),
+              let bounds = bounds(named: name, at: origin),
+              case let .selected(index)? = lists[name]?.select(by: key, in: bounds) else {
+            return nil
+        }
+        return .selected(control: name, index: index, item: nil)
+    }
+
+    // The list Enter submits, as a double-click does: the one with the keyboard, once it has a choice.
+    private var submittingList: String? {
+        guard let focusedList, focusedControl == focusedList, lists[focusedList]?.selectedIndex != nil else {
+            return nil
+        }
+        return focusedList
+    }
+
+    // Submits the form a list is in, or the item by itself when it's in none.
+    private func submit(_ index: Int, of name: String) -> Event? {
+        if let form = formsByControl[name] {
+            return submitForm(form)
+        }
+        guard let items = lists[name]?.items, items.indices.contains(index) else {
+            return nil
+        }
+        return .submitted(control: name, text: items[index])
+    }
+
     /// Applies a click at `time`, in seconds, to the item under `point` when a selectable list is
-    /// the topmost control there. A changed choice reports `.selected`, and a double-click reports
+    /// the topmost control there, and gives that list the keyboard. A changed choice reports `.selected`, and a double-click reports
     /// `.submitted` with the item's text, or submits the form the list is in.
     func selectItem(at point: Vector2, origin: Vector2, time: Double) -> Event? {
         guard let control = topmostControl(at: point, origin: origin) else {
@@ -1634,14 +1696,14 @@ public final class UIView {
         guard let list = lists[control.name] else {
             return nil
         }
+        if takesKeyboard(control) {
+            focusedList = control.name
+        }
         switch list.select(at: point, in: bounds, time: time) {
         case let .selected(index)?:
             return .selected(control: control.name, index: index, item: nil)
         case let .submitted(index)?:
-            if let form = formsByControl[control.name] {
-                return submitForm(form)
-            }
-            return .submitted(control: control.name, text: list.items[index])
+            return submit(index, of: control.name)
         case nil:
             return nil
         }
@@ -1912,6 +1974,9 @@ public final class UIView {
         if key == .enter, let focusedButton, focused == focusedButton {
             return focusedButton
         }
+        if key == .enter, submittingList != nil {
+            return nil
+        }
         if let form = focused.flatMap({ formsByControl[$0] }), let own = button(of: form) {
             return own
         }
@@ -1919,7 +1984,7 @@ public final class UIView {
         return shown.count == 1 ? shown[0] : nil
     }
 
-    /// Presses the button for a key. Enter is left to a text field or area that has the keyboard.
+    /// Presses the button for a key, or submits the chosen item of a list Enter belongs to. Enter is left to a text field or area that has the keyboard.
     ///
     /// - Parameters:
     ///   - key: The key.
@@ -1928,6 +1993,9 @@ public final class UIView {
     func pressFormKey(_ key: FormKey, typingIn: String? = nil) -> (wasUsed: Bool, event: Event?) {
         if key == .enter, typingIn != nil {
             return (false, nil)
+        }
+        if key == .enter, let name = submittingList, let index = lists[name]?.selectedIndex {
+            return (true, disabledNames.contains(name) ? nil : submit(index, of: name))
         }
         guard let button = button(for: key) else {
             return (false, nil)
@@ -2057,6 +2125,9 @@ public final class UIView {
                 textAreas[control.name]?.draw(in: bounds)
             case .list:
                 lists[control.name]?.draw(in: bounds)
+                if focusedControl == control.name {
+                    theme.outlineRectangle(bounds, theme.accent)
+                }
             case .slider:
                 drawSlider(control, in: bounds)
             case .progressBar:

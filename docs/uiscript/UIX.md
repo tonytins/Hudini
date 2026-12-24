@@ -669,9 +669,13 @@ A reader from before ignores both and lists them: the buttons still work, and th
 Tab moves the keyboard through a window's controls in the order the document lists them, and Shift+Tab goes back. A
 document says nothing more about it, so list controls in the order someone would fill them in.
 
-- Tab stops at buttons, checkboxes, sliders, popups with rows, and text fields and areas that aren't `readOnly`. It
+- Tab stops at buttons, checkboxes, sliders, popups with rows, selectable lists with items, and text
+  fields and areas that aren't `readOnly`. It
   passes over what's hidden or disabled, and goes around at the ends.
-- Space or Enter presses a button with the keyboard. Every other control keeps the keys it has when it's clicked.
+- Space or Enter presses a button with the keyboard.
+- In a selectable list, once clicked or reached, Up, Down, Home, and End move the choice, which reports `selected` as a
+  click does. Enter submits the chosen item as a double-click does, in place of the `default` button.
+- Every other control keeps the keys it has when it's clicked.
 - The host marks the control Tab reached, whatever its style or image.
 - In a modal window, Tab always works. In any other, it's the game's until a control has the keyboard. After that, a
   click elsewhere gives it back, and so does Escape when no `cancel` button takes it.
@@ -1061,7 +1065,8 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
-- **2026-12-24:** Tab moves the keyboard between controls. Nothing in the format changed; `version` stays `1`.
+- **2026-12-24:** Tab moves the keyboard between controls. Nothing in the format changed; `version` stays `1`. A selectable
+  list takes the arrow keys and Enter.
 - **2026-12-24:** `default` and `cancel` on `<Form>`, the buttons Enter and Escape press. A reader from before ignores
   them and lists them, and the keys do nothing; `version` stays `1`.
 - **2026-12-24:** `<Popup>`, a button that opens a list the host fills, reporting `selected` with the row's name. A
