@@ -86,6 +86,20 @@ public final class UIView {
     // Where every grid and stack puts what it holds, by name, worked out when it's next needed
     // after something that could move them changes.
     private var layouts: [String: ContainerLayout]?
+    // The scrolling page each control or visual on one is on, and everything on each page.
+    private let scrollsAround: [String: String]
+    private let scrollContents: [String: [String]]
+    // Each page's size, worked out with the layouts. It gives up the scroll bar's width once it's
+    // longer than its room.
+    private struct Page {
+        var width: Float
+        var height: Float = 0
+        var isTooLong = false
+    }
+    private var pages: [String: Page] = [:]
+    // How far down each page the player is. A page that got shorter shows its end, and this is kept in
+    // case it grows back.
+    private var scrollOffsets: [String: Float] = [:]
     // The form each control in one belongs to, by the control's name.
     private let formsByControl: [String: UIScript.Form]
     private let textFields: [String: TextField]
@@ -374,6 +388,9 @@ public final class UIView {
         for box in script.boxes {
             sizes[box.name] = size(of: box.frame, image: nil)
         }
+        for scroll in script.scrolls {
+            sizes[scroll.name] = size(of: scroll.frame, image: nil)
+        }
         for control in script.controls {
             sizes[control.name] = size(of: control.frame, image: control.image)
         }
@@ -408,6 +425,9 @@ public final class UIView {
                 result[name] = (entry.key, index)
             }
         }
+        let scrollsAround = script.scrollsAround
+        self.scrollsAround = scrollsAround
+        scrollContents = Dictionary(grouping: scrollsAround.keys) { scrollsAround[$0] ?? "" }
         formsByControl = script.forms.reduce(into: [:]) { result, form in
             for name in form.controlNames(in: script) {
                 result[name] = form
@@ -472,12 +492,14 @@ public final class UIView {
         }
     }
 
-    /// Returns where a control, visual, box, or stack is on the screen, including any size taken from an image.
+    /// Returns where a control, visual, box, stack, or scrolling page's room is on the screen, including
+    /// any size taken from an image.
     ///
-    /// A host can use it to handle input in a region.
+    /// A host can use it to handle input in a region. Something on a scrolling page is where the page
+    /// has it now, which may be outside the page's room.
     ///
     /// - Parameters:
-    ///   - name: The control's, visual's, box's, or stack's name.
+    ///   - name: The control's, visual's, box's, stack's, or scrolling page's name.
     ///   - origin: The view's top-left corner.
     /// - Returns: Its screen bounds, or `nil` when nothing has this name.
     public func bounds(named name: String, at origin: Vector2) -> Rectangle? {
@@ -499,7 +521,7 @@ public final class UIView {
     // The frame the document gives something it places.
     private func frame(named name: String) -> UIScript.Frame? {
         script.control(named: name)?.frame ?? script.visual(named: name)?.frame ?? script.box(named: name)?.frame
-            ?? script.stack(named: name)?.frame
+            ?? script.stack(named: name)?.frame ?? script.scroll(named: name)?.frame
     }
 
     private func screenRectangle(
@@ -507,12 +529,14 @@ public final class UIView {
         named name: String,
         at origin: Vector2
     ) -> Rectangle {
+        // What's on a scrolling page is measured from the page, wherever that's scrolled to.
+        let area = area(around: name, at: origin)
         // A stack in no other, or placed by the host, is as tall as its contents need.
         let isStack = containers[name] is UIScript.Stack
         if let override = boundsOverrides[name] {
             return Rectangle(
-                x: origin.x + override.x,
-                y: origin.y + override.y,
+                x: area.corner.x + override.x,
+                y: area.corner.y + override.y,
                 width: override.width,
                 height: isStack ? layout(of: name)?.size.height ?? 0 : override.height
             )
@@ -522,7 +546,7 @@ public final class UIView {
             return Rectangle(x: container.x + place.x, y: container.y + place.y, width: place.width, height: place.height)
         }
         if isStack {
-            let (x, width) = across(frame)
+            let (x, width) = Self.across(frame, available: area.size.x)
             let height = layout(of: name)?.size.height ?? 0
             let offsets = frame.edgeOffsets
             // It can't stretch between the top and bottom, so with both it keeps to the top.
@@ -531,9 +555,9 @@ public final class UIView {
                 size: height,
                 leading: offsets?.top,
                 trailing: offsets?.top == nil ? offsets?.bottom : nil,
-                available: windowSize.y
+                available: area.size.y
             )
-            return Rectangle(x: origin.x + x, y: origin.y + y, width: width, height: height)
+            return Rectangle(x: area.corner.x + x, y: area.corner.y + y, width: width, height: height)
         }
         let size = sizes[name] ?? .zero
         let (x, width) = Self.placement(
@@ -541,26 +565,39 @@ public final class UIView {
             size: size.x,
             leading: frame.edgeOffsets?.left,
             trailing: frame.edgeOffsets?.right,
-            available: windowSize.x
+            available: area.size.x
         )
         let (y, height) = Self.placement(
             position: frame.y,
             size: size.y,
             leading: frame.edgeOffsets?.top,
             trailing: frame.edgeOffsets?.bottom,
-            available: windowSize.y
+            available: area.size.y
         )
-        return Rectangle(x: origin.x + x, y: origin.y + y, width: width, height: height)
+        return Rectangle(x: area.corner.x + x, y: area.corner.y + y, width: width, height: height)
     }
 
-    // Where a stack in no other starts across the window, and how wide it is.
-    private func across(_ frame: UIScript.Frame) -> (x: Float, width: Float) {
+    // What a position and edge offsets are measured from: the scrolling page something is on, or else
+    // the window.
+    private func area(around name: String, at origin: Vector2) -> (corner: Vector2, size: Vector2) {
+        guard let scroll = scrollsAround[name], let room = bounds(named: scroll, at: origin) else {
+            return (origin, windowSize)
+        }
+        let offset = scrollOffset(of: scroll)
+        return (
+            Vector2(x: room.x, y: room.y - offset),
+            Vector2(x: pages[scroll]?.width ?? room.width, y: room.height)
+        )
+    }
+
+    // Where a stack in no other starts across its page or window, and how wide it is.
+    private static func across(_ frame: UIScript.Frame, available: Float) -> (x: Float, width: Float) {
         let (x, width) = Self.placement(
             position: frame.x,
             size: frame.width ?? 0,
             leading: frame.edgeOffsets?.left,
             trailing: frame.edgeOffsets?.right,
-            available: windowSize.x
+            available: available
         )
         return (x, width)
     }
@@ -603,7 +640,8 @@ public final class UIView {
     /// Returns how tall the window has to be to show everything in it that's shown now, for a
     /// document whose stacks or words the game fills.
     ///
-    /// It's the lowest edge of what's shown, and `margin` under it. What's anchored to the window's
+    /// It's the lowest edge of what's shown, and `margin` under it. A scrolling page counts as its room,
+    /// not its length. What's anchored to the window's
     /// bottom doesn't count, since it moves with the window. Pass it to ``setWindowSize(_:)`` after
     /// changing the text or what's hidden, with a limit of the game's own, such as the screen's
     /// height.
@@ -611,7 +649,8 @@ public final class UIView {
     /// - Parameter margin: The room to leave at the bottom, in pixels.
     public func fittingHeight(margin: Float = 0) -> Float {
         let names = script.controls.map(\.name) + script.visuals.map(\.name) + script.boxes.map(\.name)
-        let bottoms = names.filter { isShown($0) && !isAnchoredToBottom($0) }
+            + script.scrolls.map(\.name)
+        let bottoms = names.filter { scrollsAround[$0] == nil && isShown($0) && !isAnchoredToBottom($0) }
             .compactMap { bounds(named: $0, at: .zero) }
             .map { $0.y + $0.height }
         return max(0, bottoms.max() ?? 0) + margin
@@ -660,10 +699,12 @@ public final class UIView {
     ///
     /// Something in a stack leaves it, and what's after it moves up. A stack takes the position and
     /// width, and stays as tall as its contents need. A box around a stack stops following it.
+    /// Something on a scrolling page stays on it.
     ///
     /// - Parameters:
-    ///   - bounds: The new bounds, relative to the view's corner.
-    ///   - name: The control's, visual's, box's, or stack's name.
+    ///   - bounds: The new bounds, relative to the view's corner, or to the page's for something on a
+    ///     scrolling page.
+    ///   - name: The control's, visual's, box's, stack's, or scrolling page's name.
     public func setBounds(_ bounds: Rectangle, named name: String) {
         if boundsOverrides[name] != bounds {
             boundsOverrides[name] = bounds
@@ -1126,12 +1167,12 @@ public final class UIView {
     /// Shows or hides a control, visual, or box. A hidden one takes no input and draws nothing.
     ///
     /// Hiding something in a stack closes up the room it had. Hiding a container, a grid, stack,
-    /// tab, pane, or form, hides everything it holds, though
+    /// scrolling page, tab, pane, or form, hides everything it holds, though
     /// ``isHidden(named:)`` reports only what the host hid itself.
     ///
     /// - Parameters:
     ///   - isHidden: Whether to hide it.
-    ///   - name: The name of a control, visual, box, stack, tab, pane, or form.
+    ///   - name: The name of a control, visual, box, stack, scrolling page, tab, pane, or form.
     public func setHidden(_ isHidden: Bool, named name: String) {
         guard isHidden != hiddenNames.contains(name) else {
             return
@@ -1160,16 +1201,22 @@ public final class UIView {
     /// ``setBounds(_:named:)`` shrank. A box around a stack needs the stack shown, with something in
     /// it, so it never shows as an empty frame.
     func isShown(_ name: String) -> Bool {
+        isShown(name, on: nil)
+    }
+
+    // Whether something shows, or whether it does on its scrolling `page`, even while the page itself
+    // isn't shown.
+    private func isShown(_ name: String, on page: String?) -> Bool {
         guard !hiddenNames.contains(name), !switchedOffNames.contains(name) else {
             return false
         }
         if boundsOverrides[name] == nil, let around = script.box(named: name)?.around {
-            return isShown(around) && (bounds(named: around, at: .zero)?.height ?? 0) > 0
+            return isShown(around, on: page) && (bounds(named: around, at: .zero)?.height ?? 0) > 0
         }
         guard let (containerName, placement) = placement(of: name) else {
             return true
         }
-        return placement != .hidden && isShown(containerName)
+        return placement != .hidden && (containerName == page || isShown(containerName, on: page))
     }
 
     // Where something's container puts it, or `nil` for something in no container.
@@ -1186,11 +1233,111 @@ public final class UIView {
         guard isPlacing(name) else {
             return nil
         }
-        if layouts == nil {
-            layouts = workOutLayouts()
-        }
+        layOutIfNeeded()
         return layouts?[name]
     }
+
+    // Lays out every grid, stack, and scrolling page after something that could move them changed.
+    private func layOutIfNeeded() {
+        guard layouts == nil else {
+            return
+        }
+        // Measuring asks where things are, which finds these rather than starting again.
+        layouts = [:]
+        pages = script.scrolls.reduce(into: [:]) { result, scroll in
+            result[scroll.name] = Page(width: bounds(named: scroll.name, at: .zero)?.width ?? 0)
+        }
+        layouts = workOutLayouts()
+        measurePages()
+        // A page that's too long makes room for its bar, which can make its words wrap and it longer.
+        let tooLong = script.scrolls.map(\.name).filter { pageOverflow(of: $0) > 0 }
+        guard !tooLong.isEmpty else {
+            return
+        }
+        for name in tooLong {
+            let width = max(0, (pages[name]?.width ?? 0) - popupScrollBar.width)
+            pages[name] = Page(width: width, isTooLong: true)
+        }
+        layouts = workOutLayouts()
+        measurePages()
+    }
+
+    // How long each page is: to its lowest content that shows, and as far again as its highest is from
+    // the top. Hidden content still counts for the top, so hiding the first row doesn't add to the end.
+    private func measurePages() {
+        for scroll in script.scrolls {
+            let corner = scroll.contents.first.map { area(around: $0, at: .zero).corner.y } ?? 0
+            let contents = scrollContents[scroll.name] ?? []
+            let top = contents.compactMap { name -> Float? in
+                let isPlaced = placement(of: name).map { $0.placement == .own } ?? true
+                return isPlaced ? bounds(named: name, at: .zero).map { $0.y - corner } : nil
+            }.min() ?? 0
+            let bottom = contents.filter { !(containers[$0] is UIScript.Stack) && isShown($0, on: scroll.name) }
+                .compactMap { bounds(named: $0, at: .zero).map { $0.y + $0.height - corner } }
+                .max()
+            pages[scroll.name]?.height = bottom.map { max(0, $0 + max(0, top)) } ?? 0
+        }
+    }
+
+    // How much of a page doesn't fit in its room, in whole pixels.
+    private func pageOverflow(of scroll: String) -> Float {
+        guard let page = pages[scroll], let room = bounds(named: scroll, at: .zero) else {
+            return 0
+        }
+        return max(0, (page.height - room.height).rounded(.up))
+    }
+
+    /// How far down a scrolling page is, in pixels, never past its end.
+    func scrollOffset(of scroll: String) -> Float {
+        layOutIfNeeded()
+        return min(scrollOffsets[scroll] ?? 0, pageOverflow(of: scroll))
+    }
+
+    /// Whether a page is longer than its room, so it has a scroll bar and can scroll.
+    func isTooLong(_ scroll: String) -> Bool {
+        layOutIfNeeded()
+        return pages[scroll]?.isTooLong == true
+    }
+
+    /// Scrolls a page to `offset` pixels down it, or as near as it goes.
+    func scroll(_ name: String, to offset: Float) {
+        guard script.scroll(named: name) != nil, offset.isFinite else {
+            return
+        }
+        layOutIfNeeded()
+        scrollOffsets[name] = min(max(0, offset.rounded()), pageOverflow(of: name))
+        closeUnusablePopup()
+    }
+
+    /// Scrolls a page back to its top, such as when its window opens again.
+    ///
+    /// A page otherwise keeps its place, through changes to what's on it and while its tab, pane, or
+    /// window is away. Other names are left alone.
+    ///
+    /// - Parameter name: The scrolling page's name.
+    public func scrollToTop(named name: String) {
+        scroll(name, to: 0)
+    }
+
+    /// Scrolls the page something is on by as little as brings all of it into view, or its top when it's
+    /// taller than the page's room. Something on no page is left alone.
+    ///
+    /// - Parameter name: The name of a control, visual, box, or stack.
+    public func scrollIntoView(_ name: String) {
+        guard let scroll = scrollsAround[name], let room = bounds(named: scroll, at: .zero),
+              let bounds = bounds(named: name, at: .zero) else {
+            return
+        }
+        let top = bounds.y - room.y - Self.scrollMargin
+        let bottom = bounds.y + bounds.height + Self.scrollMargin - (room.y + room.height)
+        guard top < 0 || bottom > 0 else {
+            return
+        }
+        self.scroll(scroll, to: scrollOffset(of: scroll) + (top < 0 ? top : min(top, bottom)))
+    }
+
+    // The room left past something scrolled into view, so it isn't against the edge.
+    private static let scrollMargin: Float = 8
 
     private func isPlacing(_ name: String) -> Bool {
         containers[name] is UIScript.Stack || containers[name] is UIScript.Grid
@@ -1201,7 +1348,8 @@ public final class UIView {
     private func workOutLayouts() -> [String: ContainerLayout] {
         var result: [String: ContainerLayout] = [:]
         for stack in script.stacks where !isInStack(stack.name) {
-            let width = boundsOverrides[stack.name]?.width ?? across(stack.frame).width
+            let width = boundsOverrides[stack.name]?.width
+                ?? Self.across(stack.frame, available: area(around: stack.name, at: .zero).size.x).width
             lay(out: stack, named: stack.name, width: width, height: nil, into: &result)
         }
         for control in script.controls where !isInStack(control.name) {

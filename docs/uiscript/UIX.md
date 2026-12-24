@@ -55,11 +55,11 @@ Hudini's demo documents, in `Demo/Sources/hudini-demo/Resources`, are complete e
   `&lt;`, work as usual.
 - Every element is a direct child of `<UIScript>`, in any order, and holds no children, except where its section
   says it may hold others, as a [`<Menu>`](#menus), a [`<Pane>`](#panes), a [`<Tab>`](#tabs), a
-  [`<Form>`](#forms), a [`<Grid>`](#grid), and a [stack](#stacks) do. An element anywhere else refuses the document.
+  [`<Form>`](#forms), a [`<Scroll>`](#scrolling-pages), a [`<Grid>`](#grid), and a [stack](#stacks) do. An element anywhere else refuses the document.
 - No element holds text. Text goes in attributes.
 - Controls draw in document order, with later controls on top, whether they sit in `<UIScript>`, in a pane, in a tab,
-  in a form, in a grid, or in a stack. Visuals draw before all controls.
-- Names are unique among controls, visuals, title bar elements, menus and their items, panes, tabs, forms, and stacks, and within
+  in a form, on a scrolling page, in a grid, or in a stack. Visuals draw before all controls.
+- Names are unique among controls, visuals, title bar elements, menus and their items, panes, tabs, forms, scrolling pages, and stacks, and within
   each kind of resource. A control and an image may share a name.
 
 ## Root
@@ -282,7 +282,7 @@ Visuals, boxes, and controls share these attributes:
 
 | Attribute | Required | Value |
 | --- | --- | --- |
-| `x`, `y` | Yes | The position within the window, which may be negative. |
+| `x`, `y` | Yes | The position within the window, or on its [scrolling page](#scrolling-pages), which may be negative. |
 | `width`, `height` | See below | The size, which must not be negative. |
 | `edgeOffsetLeft`, `edgeOffsetRight`, `edgeOffsetTop`, `edgeOffsetBottom` | No | Distances to the window edges. |
 
@@ -339,7 +339,7 @@ Rules:
 - With `around`, the box follows the stack as its words and contents change. It's hidden while the stack is, or while
   the stack has no height. A position, size, or edge offset beside `around` refuses the document, as does `padding`
   without it.
-- A box sits in `<UIScript>`, a tab, a pane, or a form, never in a stack or grid, and holds nothing. It takes no `tab` or
+- A box sits in `<UIScript>`, a tab, a pane, a form, or a scrolling page, never in a stack or grid, and holds nothing. It takes no `tab` or
   `pane`. Any of them refuses the document.
 
 `<Box>` goes inside an interface, in a window or a panel. [`<Panel>`](#panel) says where a whole interface sits on the
@@ -572,16 +572,50 @@ Widths go from the outside in, and heights from the inside out:
 
 Rules:
 
-- A stack holds controls, visuals, and other stacks, up to 16 deep. It sits in `<UIScript>`, a tab, a pane, or a form. A
-  form in a stack, a stack in a grid, or anything else in a stack refuses the document.
+- A stack holds controls, visuals, and other stacks, up to 16 deep. It sits in `<UIScript>`, a tab, a pane, a form,
+  or a scrolling page. A form in a stack, a stack in a grid, or anything else in a stack refuses the document.
 - What's in a stack takes no `x`, `y`, or edge offset, and stacks only nest, so neither takes a `tab` or `pane`. Any of
   them refuses the document.
 - Something hidden gives up its room and the spacing beside it, and so does a stack or grid with everything in it hidden.
   A stack that holds nothing keeps its room: in an `<HStack>` it's a spacer, which pushes what's after it to the far end.
 - A stack draws nothing of its own, and doesn't scroll. What doesn't fit runs past its edge, so a text that could be
-  longer than the screen belongs in a `<TextArea>`.
+  longer than the screen belongs in a `<TextArea>`, and a stack that could be on a [scrolling page](#scrolling-pages).
 
 A reader from before refuses a stack as an unknown element. That's deliberate: it couldn't know where anything goes.
+
+## Scrolling pages
+
+A `<Scroll>` is a page of controls that can be longer than the room it has, and scrolls up and down under it:
+
+```xml
+<Scroll name="settingsPage" x="0" y="0" width="470" height="360">
+  <VStack name="rows" x="12" y="14" width="430" spacing="10">
+    <Checkbox name="fires" height="20" text="Fires"/>
+    <Text name="firesAbout" overflow="wrap" text="Now and then, a building catches fire."/>
+  </VStack>
+</Scroll>
+```
+
+| Attribute | Required | Value |
+| --- | --- | --- |
+| `name` | Yes | What a host shows, hides, and scrolls it by. |
+| `x`, `y`, `width`, `height` | Yes | The room it has. |
+| `edgeOffsetLeft`, `edgeOffsetRight`, `edgeOffsetTop`, `edgeOffsetBottom` | No | As for [any control](#position-and-size). Both on an axis replace that size. |
+
+- Positions on the page are measured from the room's top-left corner while the page is at its top. `edgeOffsetLeft`,
+  `edgeOffsetRight`, and `edgeOffsetTop` measure from the page's edges. `edgeOffsetBottom` refuses the document, since a
+  page is as long as its contents.
+- The page ends as far below its lowest content that shows as its highest is from the top.
+- A page that's longer than its room has a scroll bar down its right edge, as a list does, and is narrower by the bar's
+  width. Leave room for it beside what has a place and size of its own. A page that fits has no bar.
+- What's outside the room isn't drawn and takes no input.
+- A page holds controls, visuals, boxes, stacks, and forms. It sits in `<UIScript>`, a tab, a pane, or a form, and one in
+  a form can't hold another. A page on a page, in a stack, or in a grid refuses the document.
+- A box `around` a stack is on the same page as the stack, or both are on none.
+- It takes no `tab` or `pane`, and draws nothing of its own but its bar.
+
+A reader from before refuses it as an unknown element. That's deliberate: ignoring it would run the page over the rest
+of the window.
 
 ## Forms
 
@@ -607,10 +641,10 @@ them all at once.
 
 Rules:
 
-- A form holds controls, visuals, and stacks, and sits in `<UIScript>`, a tab, or a pane. A form in a form, a grid, or a
-  stack, or one that holds anything else, refuses the document.
-- `submit`, `default`, and `cancel` each name a button in the form, or in one of its grids or stacks. Anything else
-  refuses the document. They can name the same one.
+- A form holds controls, visuals, stacks, and [scrolling pages](#scrolling-pages), and sits in `<UIScript>`, a tab, a
+  pane, or a scrolling page. A form in a form, a grid, or a stack, or one that holds anything else, refuses the document.
+- `submit`, `default`, and `cancel` each name a button in the form, or in one of its grids, stacks, or scrolling pages.
+  Anything else refuses the document. They can name the same one.
 - A form in a `<Panel>` takes no `default` or `cancel`, which refuse the document: a panel is always there, so it would
   take the keys from the game.
 - Forms only nest. A form takes no `tab` or `pane`, and a control in one takes no `pane`: any of them refuses the
@@ -999,7 +1033,7 @@ A handler checks the kind, so `submitted` from a list and from a field are told 
 ## Compatibility
 
 Every element and attribute in this spec is part of one format. A reader may implement part of it, as Hudini doesn't
-read submenus yet, so the rules below make a partial reader safe: a document that uses what a reader lacks is
+read submenus or finish scrolling pages yet, so the rules below make a partial reader safe: a document that uses what a reader lacks is
 refused, or drawn plainer but still correct, never drawn wrong.
 
 A reader treats documents it doesn't fully understand like this:
@@ -1055,7 +1089,8 @@ The format leaves to the host everything about live data and drawing. A host:
 ### Hudini
 
 Hudini reads version 1, all of this spec but submenus, which it refuses (`UIScriptError.unsupportedSubmenu`) until it
-shows them. A host can also read a game's windows with an [appearance](../UISCRIPT.md#appearances): a separate
+shows them. It reads and lays out a [scrolling page](#scrolling-pages), but doesn't cut it off at its room, draw its bar,
+or scroll it for the player yet. A host can also read a game's windows with an [appearance](../UISCRIPT.md#appearances): a separate
 document of images, styles, fonts, themes, and scroll bar art they share, which a window uses by name without
 declaring. It isn't part of this spec, and no element of it appears in a window. [UISCRIPT.md](../UISCRIPT.md) says
 how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files into the same model.
@@ -1065,6 +1100,8 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
+- **2026-12-24:** `<Scroll>`, a page of controls longer than its room. A reader from before refuses it as an unknown
+  element; `version` stays `1`. Hudini reads it and lays it out, and doesn't scroll it yet.
 - **2026-12-24:** Tab moves the keyboard between controls. Nothing in the format changed; `version` stays `1`. A selectable
   list takes the arrow keys and Enter.
 - **2026-12-24:** `default` and `cancel` on `<Form>`, the buttons Enter and Escape press. A reader from before ignores

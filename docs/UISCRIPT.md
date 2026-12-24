@@ -326,6 +326,20 @@ The CityLimits demo's petition,
 [`city/petition.uix`](../Demo/Sources/hudini-demo/Resources/city/petition.uix), is built
 this way.
 
+### Scrolling pages
+
+A `<Scroll>` holds a page longer than its room. The format's rules are in
+[UIScript Extended](uiscript/UIX.md#scrolling-pages). It isn't ready to use: see
+[Not yet supported](#not-yet-supported). In Swift:
+
+- `scrollToTop(named:)` sends a page back to its top, such as when its window opens again.
+  Otherwise it keeps its place, even as its contents change or its tab goes away.
+- `scrollIntoView(_:)` scrolls the page a control is on just far enough to show it.
+- `bounds(named:at:)` gives a page's room, or where something on it is now, which may be
+  outside the room. `setBounds(_:named:)` places something on a page by the page's own
+  corner, as the document does.
+- `fittingHeight(margin:)` counts a page as its room, not its length.
+
 ### Grids
 
 A `<Grid>` lays out the controls inside it in cells of one size, `cellWidth` by
@@ -783,6 +797,9 @@ the game's own package.
 A sidebar shows the rows that fit and has no scroll bar, so a pane whose row
 doesn't fit can only be selected by the host. A long title ends in an ellipsis.
 
+A `<Scroll>` is read and laid out, but its page isn't cut off at its room and has no bar,
+and only the game can scroll it. Don't use one in a window yet.
+
 The caret of a text field or text area stays at the end of its text. Clicking to
 place it, moving it with the arrow keys, and selection aren't supported yet, so
 copying and cutting take the whole text. Typing in a text area reports no event.
@@ -801,6 +818,9 @@ including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
 - **2026-12-24:** `<Box>`, read into `UIScript.boxes`, and `style` on `<Panel>`, read into
   `panelStyle`. `UIView` draws both.
+- **2026-12-24:** `<Scroll>`, read into `UIScript.scrolls`, with `UIView.scrollToTop(named:)`
+  and `scrollIntoView(_:)`. The player can't scroll one yet. `UIScriptError` gains
+  `nestedScroll`, `bottomOffsetInScroll`, and `boxAcrossScroll`.
 - **2026-12-24:** Tab and Shift+Tab move between controls, and `UIView.focusedControl` names the
   one with the keyboard. `tookInput` covers these keys, and a slider's and checkbox's too. A
   game that uses Tab leaves it alone while `tookInput` is set. A slider that's hidden now

@@ -217,6 +217,7 @@ enum UIScriptParser {
         var tabs: [UIScript.Tab] = []
         var forms: [UIScript.Form] = []
         var stacks: [UIScript.Stack] = []
+        var scrolls: [UIScript.Scroll] = []
         var sidebarElement: Element?
         var sidebarName = ""
         var sidebarWidth: Float = 0
@@ -233,20 +234,26 @@ enum UIScriptParser {
         var firstContentElement: Element?
         var ignoredAttributes = rootReader.unusedAttributes()
 
-        // Reads a visual, box, control, stack, or form, directly under the root or inside `container`, a
-        // tab, pane, form, stack, or grid, and returns its name. A form holds what a tab does, except
-        // another form, and so does a stack. A grid holds the controls in its cells, which follow it
+        // Reads a visual, box, control, stack, form, or scroll, directly under the root or inside
+        // `container`, a tab, pane, form, scroll, stack, or grid, and returns its name. A form or scroll
+        // holds what a tab does, except another of its kind, however deep, which `isInForm` and
+        // `isInScroll` say. A grid holds the controls in its cells, which follow it
         // in `controls` and take `cellSize` for their size. `stackDepth` counts the stacks around it.
         func readContent(
             _ element: Element,
             in container: Element?,
             cellSize: UIScript.Size? = nil,
-            stackDepth: Int = 0
+            stackDepth: Int = 0,
+            isInForm: Bool = false,
+            isInScroll: Bool = false
         ) throws -> String {
             let reader = AttributeReader(element)
             defer { ignoredAttributes += reader.unusedAttributes() }
             let isInGrid = cellSize != nil
             let isInStack = stackDepth > 0 && !isInGrid
+            if isInScroll, !isInGrid, !isInStack, reader.string("edgeOffsetBottom") != nil {
+                throw UIScriptError.bottomOffsetInScroll(owner: try reader.requiredString("name"), line: element.line)
+            }
             // A box goes behind a stack or grid, not in it.
             if element.name == "Box" {
                 if let container, isInGrid || isInStack {
@@ -280,7 +287,7 @@ enum UIScriptParser {
                 // A stack comes before the stacks inside it.
                 let index = stacks.count
                 let stack = try makeStack(name: name, axis: axis, reader, isStacked: isInStack)
-                let contents = try element.children.map { try readContent($0, in: element, stackDepth: stackDepth + 1) }
+                let contents = try element.children.map { try readContent($0, in: element, stackDepth: stackDepth + 1, isInScroll: isInScroll) }
                 stacks.insert(stack(contents), at: index)
                 return name
             }
@@ -300,7 +307,26 @@ enum UIScriptParser {
                 visuals.append(visual)
                 return visual.name
             }
-            if element.name == "Form", !isInGrid, !isInStack, container?.name != "Form" {
+            if element.name == "Scroll", !isInGrid, !isInStack {
+                guard !isInScroll else {
+                    throw UIScriptError.nestedScroll(line: element.line)
+                }
+                let name = try reader.requiredString("name")
+                // Refused rather than ignored: the page would show on every tab or pane.
+                if reader.string("tab") != nil {
+                    throw UIScriptError.tabAttributeOnControl(owner: name, line: element.line)
+                }
+                if reader.string("pane") != nil {
+                    throw UIScriptError.paneAttributeOnForm(form: name, line: element.line)
+                }
+                let frame = try makeFrame(reader)
+                let contents = try element.children.map {
+                    try readContent($0, in: element, isInForm: isInForm, isInScroll: true)
+                }
+                scrolls.append(UIScript.Scroll(name: name, frame: frame, contents: contents))
+                return name
+            }
+            if element.name == "Form", !isInGrid, !isInStack, !isInForm {
                 let name = try reader.requiredString("name")
                 // Refused rather than ignored: the form would show on every tab or pane.
                 if reader.string("tab") != nil {
@@ -309,7 +335,9 @@ enum UIScriptParser {
                 if reader.string("pane") != nil {
                     throw UIScriptError.paneAttributeOnForm(form: name, line: element.line)
                 }
-                let contents = try element.children.map { try readContent($0, in: element) }
+                let contents = try element.children.map {
+                    try readContent($0, in: element, isInForm: true, isInScroll: isInScroll)
+                }
                 forms.append(UIScript.Form(
                     name: name,
                     submit: reader.string("submit"),
@@ -525,6 +553,7 @@ enum UIScriptParser {
             tabs: tabs,
             forms: forms,
             stacks: stacks,
+            scrolls: scrolls,
             sidebar: sidebar,
             menus: withStringTitles(menus.map(\.menu), from: strings),
             statusItem: statusItem,
@@ -532,7 +561,7 @@ enum UIScriptParser {
         )
     }
 
-    /// The elements outside the controls that may hold others. A grid and a form hold controls too,
+    /// The elements outside the controls that may hold others. A grid, form, stack, and scroll do too,
     /// which `readContent` checks.
     private static let holders: Set<String> = ["Tab", "Pane", "Sidebar", "Menu"]
 

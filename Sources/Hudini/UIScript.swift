@@ -81,6 +81,9 @@ public struct UIScript: Sendable {
     /// stack comes before the stacks inside it.
     public let stacks: [Stack]
 
+    /// The document's scrolling pages, in document order.
+    public let scrolls: [Scroll]
+
     /// The sidebar the document gives its window, or `nil` when it has none. A view alone doesn't
     /// draw it.
     public let sidebar: Sidebar?
@@ -106,9 +109,9 @@ public struct UIScript: Sendable {
     /// misspelled attribute also lands here, so hosts may want to log them.
     public let ignoredAttributes: [IgnoredAttribute]
 
-    /// The art the document's lists and text areas draw their scroll bars with, from the appearance
-    /// it was read with, or `nil` for the theme's classic bar. Only a document with a list or text
-    /// area takes one.
+    /// The art the document's lists, text areas, and scrolling pages draw their scroll bars with,
+    /// from the appearance it was read with, or `nil` for the theme's classic bar. Only a document
+    /// with one of them takes one.
     public let scrollBar: Appearance.ScrollBar?
 
     /// What a `.uis` file held that the model could not represent faithfully.
@@ -182,6 +185,7 @@ public struct UIScript: Sendable {
         tabs: [Tab] = [],
         forms: [Form] = [],
         stacks: [Stack] = [],
+        scrolls: [Scroll] = [],
         sidebar: Sidebar? = nil,
         menus: [Menu] = [],
         statusItem: StatusItem? = nil,
@@ -205,6 +209,7 @@ public struct UIScript: Sendable {
         self.tabs = tabs
         self.forms = forms
         self.stacks = stacks
+        self.scrolls = scrolls
         self.sidebar = sidebar
         self.menus = menus
         self.statusItem = statusItem
@@ -225,6 +230,7 @@ public struct UIScript: Sendable {
         }
 
         let scrolls = controls.contains { $0.type == .list || $0.type == .textArea || $0.type == .popup }
+            || !self.scrolls.isEmpty
         let scrollBar = scrolls ? appearance.scrollBar : nil
         var images = resources.images
         let usedImages = visuals.compactMap(\.image) + controls.compactMap(\.image) + controls.compactMap(\.checkedImage)
@@ -262,6 +268,7 @@ public struct UIScript: Sendable {
             tabs: tabs,
             forms: forms,
             stacks: stacks,
+            scrolls: self.scrolls,
             sidebar: sidebar,
             menus: menus,
             statusItem: statusItem,
@@ -297,6 +304,27 @@ public struct UIScript: Sendable {
         stacks.first { $0.name == name }
     }
 
+    /// Returns the scrolling page with this name, or `nil` when there is none.
+    public func scroll(named name: String) -> Scroll? {
+        scrolls.first { $0.name == name }
+    }
+
+    /// The scrolling page each thing in one is on, by name, however deep: in a form, stack, or grid too.
+    var scrollsAround: [String: String] {
+        let containers = containers
+        var result: [String: String] = [:]
+        func visit(_ contents: [String], in scroll: String) {
+            for name in contents {
+                result[name] = scroll
+                visit(containers[name]?.contents ?? [], in: scroll)
+            }
+        }
+        for scroll in scrolls {
+            visit(scroll.contents, in: scroll.name)
+        }
+        return result
+    }
+
     /// Returns the `.uis` setting with this name, ignoring case, or `nil` when there is none.
     public func setting(named name: String) -> Setting? {
         settings[name.lowercased()]
@@ -323,7 +351,7 @@ public struct UIScript: Sendable {
         try validateUniqueNames(
             visuals.map(\.name) + boxes.map(\.name) + controls.map(\.name) + toolbarItems.map(\.name)
                 + [titleField?.name, sidebar?.name].compactMap { $0 }
-                + tabs.map(\.name) + forms.map(\.name) + stacks.map(\.name) + (sidebar?.panes.map(\.name) ?? [])
+                + tabs.map(\.name) + forms.map(\.name) + stacks.map(\.name) + scrolls.map(\.name) + (sidebar?.panes.map(\.name) ?? [])
                 + menus.flatMap { [$0.name] + $0.items.map(\.name) }
         )
         try validateTabs()
@@ -338,8 +366,16 @@ public struct UIScript: Sendable {
         if let panelStyle {
             try validateReference(panelStyle, in: styles, owner: "Panel", property: "style")
         }
+        for scroll in scrolls {
+            try validate(scroll: scroll)
+        }
+        let scrollsAround = scrollsAround
         for box in boxes {
             try validate(box: box)
+            // It would move with the stack and still draw outside the page's room, or the reverse.
+            if let around = box.around, scrollsAround[box.name] != scrollsAround[around] {
+                throw UIScriptError.boxAcrossScroll(box: box.name, stack: around)
+            }
         }
         for visual in visuals {
             if let image = visual.image {
@@ -520,7 +556,19 @@ public struct UIScript: Sendable {
         try validate(frame: stack.frame, owner: stack.name)
     }
 
-    // A form's `submit`, `default`, and `cancel` each name a button it holds, itself or in one of its grids or stacks.
+    // A page's room comes from the document, since its contents only decide how far it scrolls.
+    private func validate(scroll: Scroll) throws {
+        let offsets = scroll.frame.edgeOffsets
+        let hasWidth = scroll.frame.width != nil || (offsets?.left != nil && offsets?.right != nil)
+        let hasHeight = scroll.frame.height != nil || (offsets?.top != nil && offsets?.bottom != nil)
+        guard hasWidth, hasHeight else {
+            throw UIScriptError.missingSize(owner: scroll.name)
+        }
+        try validate(frame: scroll.frame, owner: scroll.name)
+    }
+
+    // A form's `submit`, `default`, and `cancel` each name a button it holds, itself or in one of its
+    // grids, stacks, or scrolling pages.
     private func validateForms() throws {
         for form in forms {
             let names = form.controlNames(in: self)
@@ -1336,7 +1384,8 @@ public struct UIScript: Sendable {
         public let clears: Bool
 
         /// The names of the controls and visuals the form holds, in document order. A grid's own
-        /// controls are in its ``Grid/contents``, and a stack's in its ``Stack/contents``.
+        /// controls are in its ``Grid/contents``, a stack's in its ``Stack/contents``, and a scrolling
+        /// page's in its ``Scroll/contents``.
         public let contents: [String]
 
         init(
@@ -1355,11 +1404,13 @@ public struct UIScript: Sendable {
             self.contents = contents
         }
 
-        /// The names of what the form holds, with what its grids and stacks hold after each of them.
+        /// The names of what the form holds, with what its grids, stacks, and scrolling pages hold after each
+        /// of them.
         func controlNames(in script: UIScript) -> [String] {
             func names(in contents: [String]) -> [String] {
                 contents.flatMap { name in
-                    [name] + names(in: script.control(named: name)?.grid?.contents ?? script.stack(named: name)?.contents ?? [])
+                    [name] + names(in: script.control(named: name)?.grid?.contents ?? script.stack(named: name)?.contents
+                        ?? script.scroll(named: name)?.contents ?? [])
                 }
             }
             return names(in: contents)
@@ -1418,6 +1469,21 @@ public struct UIScript: Sendable {
 
         /// How many stacks may sit inside one another.
         public static let maximumDepth = 16
+    }
+
+    /// A page longer than the room it has, which scrolls up and down under it.
+    ///
+    /// Positions in it are the page's own, from the room's top-left corner while the page is at its
+    /// top. The page ends as far below its lowest content as its highest is from the top.
+    public struct Scroll: Sendable, Equatable {
+        /// The stable document-local name.
+        public let name: String
+
+        /// The room it has: its position, size, and resize offsets.
+        public let frame: Frame
+
+        /// The names of the controls, visuals, boxes, stacks, and forms on the page, in document order.
+        public let contents: [String]
     }
 
     /// A list down the side of a window, beside its content.
@@ -1663,6 +1729,16 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
     /// A stack sits inside more stacks than ``UIScript/Stack/maximumDepth`` allows.
     case stacksTooDeep(name: String, line: Int)
 
+    /// A scrolling page is on another one.
+    case nestedScroll(line: Int)
+
+    /// Something on a scrolling page has an `edgeOffsetBottom`. A page is as long as its contents, so it
+    /// has no bottom edge to measure from.
+    case bottomOffsetInScroll(owner: String, line: Int)
+
+    /// A box goes around a stack that isn't on the same scrolling page as the box.
+    case boxAcrossScroll(box: String, stack: String)
+
     /// A document has panes but no sidebar to switch them.
     case panesWithoutSidebar(line: Int)
 
@@ -1852,11 +1928,19 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
                 ? "UIScript line \(line): element '\(name)' was removed from UIScript on 2026-12-10."
                 : "UIScript line \(line): element '\(name)' is not supported."
         case let .unexpectedNesting(name, line):
-            "UIScript line \(line): element '\(name)' can't be nested there. Only a 'Tab', a 'Pane', a 'Form', a 'Grid', or a 'Menu' holds elements."
+            "UIScript line \(line): element '\(name)' can't be nested there. Only a 'Tab', a 'Pane', a 'Form', a 'Scroll', a stack, a 'Grid', or a 'Menu' holds elements."
         case let .invalidChild(name, "Grid", line):
             "UIScript line \(line): a 'Grid' holds controls other than grids, not '\(name)'."
         case let .invalidChild(name, "Form", line):
-            "UIScript line \(line): a 'Form' holds controls, visuals, and stacks, not '\(name)'."
+            "UIScript line \(line): a 'Form' holds controls, visuals, stacks, and a 'Scroll', not '\(name)'."
+        case let .invalidChild("Form", "Scroll", line):
+            "UIScript line \(line): the 'Scroll' is in a form, so it can't hold another 'Form'."
+        case let .nestedScroll(line):
+            "UIScript line \(line): a 'Scroll' can't be inside another."
+        case let .bottomOffsetInScroll(owner, line):
+            "UIScript line \(line): '\(owner)' is on a scrolling page, which is as long as its contents, so it can't have 'edgeOffsetBottom'."
+        case let .boxAcrossScroll(box, stack):
+            "UIScript box '\(box)' goes around '\(stack)', so both belong on the same 'Scroll', or both outside one."
         case let .invalidChild(name, "VStack", line), let .invalidChild(name, "HStack", line):
             "UIScript line \(line): a stack holds controls, visuals, and other stacks, not '\(name)'."
         case let .placedStackContent(owner, attribute, line):
@@ -1866,7 +1950,7 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
         case let .stacksTooDeep(name, line):
             "UIScript line \(line): stack '\(name)' is inside too many others. Stacks go up to \(UIScript.Stack.maximumDepth) deep."
         case let .invalidChild(name, parent, line):
-            "UIScript line \(line): a '\(parent)' holds controls, visuals, stacks, and forms, not '\(name)'."
+            "UIScript line \(line): a '\(parent)' holds controls, visuals, stacks, forms, and a 'Scroll', not '\(name)'."
         case let .placedGridControl(owner, attribute, line):
             "UIScript line \(line): '\(owner)' is in a grid, which places it in a cell, so it can't have '\(attribute)'."
         case let .gridOverflow(grid, holds, fits):
