@@ -1,0 +1,119 @@
+@Tutorial(time: 15) {
+    @Intro(title: "Make It Work") {
+        Give the stand money, cups, and customers, and let the player set the price.
+
+        @Image(source: "stand-world", alt: "A lawn with a lemonade stand under a yellow and white awning.")
+    }
+
+    @Section(title: "Keep the numbers") {
+        @ContentAndMedia {
+            The game keeps its own numbers, and the window only shows them. Nothing about Hudini is in the stand's rules.
+
+            @Image(source: "stand-count", alt: "The stand window, and eight cups on the counter.")
+        }
+
+        @Steps {
+            @Step {
+                Add `Stand.swift`, beside `main.swift`.
+
+                @Code(name: "Stand.swift", file: "work-01-rules.swift")
+            }
+
+            @Step {
+                Show the numbers every frame.
+
+                That's cheap: a text that hasn't changed costs almost nothing. It also means no part of the game has to remember to
+                update the window.
+
+                @Code(name: "main.swift", file: "work-02-main.swift", previousFile: "open-09-main.swift")
+            }
+
+            @Step {
+                Let the world show the cups too.
+
+                @Code(name: "World.swift", file: "work-03-world.swift", previousFile: "open-03-world.swift")
+            }
+
+            @Step {
+                Pass them along.
+
+                @Code(name: "main.swift", file: "work-04-main.swift", previousFile: "work-02-main.swift") {
+                    @Image(source: "stand-count", alt: "The stand window, and eight cups on the counter.")
+                }
+            }
+        }
+    }
+
+    @Section(title: "Answer the button") {
+        @ContentAndMedia {
+            A button reports a press with its name. What it means is up to the game.
+
+            @Image(source: "stand-broke", alt: "The stand with $1.00 left. Squeeze more is dimmed, and says: You need $2.00 for lemons.")
+        }
+
+        @Steps {
+            @Step {
+                Turn the `if` into a `switch`, and squeeze when the button is pressed.
+
+                @Code(name: "main.swift", file: "work-05-main.swift", previousFile: "work-04-main.swift")
+            }
+
+            @Step {
+                Make room under the button to say what it costs.
+
+                @Code(name: "stand.uix", file: "work-06-stand.uix", previousFile: "open-07-stand.uix")
+            }
+
+            @Step {
+                Turn the button off when there isn't enough money, and say why.
+
+                A dim button with no reason leaves the player guessing. Run the game and press it until the money runs out.
+
+                @Code(name: "main.swift", file: "work-07-main.swift", previousFile: "work-05-main.swift") {
+                    @Image(source: "stand-broke", alt: "The stand with $1.00 left. Squeeze more is dimmed, and says: You need $2.00 for lemons.")
+                }
+            }
+        }
+    }
+
+    @Section(title: "Set a price") {
+        @ContentAndMedia {
+            A higher price earns more for each cup, but brings fewer people. That's the whole game.
+
+            @Image(source: "stand-work", alt: "The stand is open: cups on the counter, a price slider, and money in the window.")
+        }
+
+        @Steps {
+            @Step {
+                Teach the stand to sell.
+
+                Ten cups at the lowest price earn $2.50, and lemons cost $2.00. So the player can never get stuck with no cups and no way to
+                buy more.
+
+                @Code(name: "Stand.swift", file: "work-08-rules.swift", previousFile: "work-01-rules.swift")
+            }
+
+            @Step {
+                Add a slider. Its `step` keeps the price on quarters.
+
+                @Code(name: "stand.uix", file: "work-09-stand.uix", previousFile: "work-06-stand.uix")
+            }
+
+            @Step {
+                Start the slider at the stand's price, and follow it as it moves.
+
+                Setting a slider reports nothing. Only the player does.
+
+                @Code(name: "main.swift", file: "work-10-main.swift", previousFile: "work-07-main.swift")
+            }
+
+            @Step {
+                Send customers, and run the game. Try a low price, then a high one.
+
+                @Code(name: "main.swift", file: "work-11-main.swift", previousFile: "work-10-main.swift") {
+                    @Image(source: "stand-work", alt: "The stand is open: cups on the counter, a price slider, and money in the window.")
+                }
+            }
+        }
+    }
+}

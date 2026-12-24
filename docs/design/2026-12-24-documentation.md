@@ -35,7 +35,7 @@ The format's specs stay in `docs/uiscript`, since other programs read the format
 
 - **Guide code comes from `Snippets`.** `swift build` compiles it, so a change that breaks a guide fails the check. Games
   that depend on Hudini don't build it.
-- **DocC doesn't compile a tutorial's code**, so a check of its own will build each step.
+- **DocC doesn't compile a tutorial's code**, so `Scripts/build-tutorial.sh` builds each step.
 - **Pictures are taken by a script from running code**, on Linux, so they can be retaken when the look changes.
 - **Pictures stay under 2 MB in all.** Every game that depends on Hudini downloads them. They're PNG, which keeps text
   sharp, until the total calls for turning the largest into JPG.
@@ -45,5 +45,5 @@ The format's specs stay in `docs/uiscript`, since other programs read the format
 
 - [x] Phase 1: Scaffolding. The introduction, topic groups, snippets, the picture script, and Getting Started.
 - [x] Phase 2: Guides. The rest of the articles, with the README and `UISCRIPT.md` trimmed.
-- [ ] Phase 3: Tutorial. The lemonade stand, and the check that builds it.
+- [x] Phase 3: Tutorial. The lemonade stand, and the check that builds it.
 - [ ] Phase 4: Samples and reference. The demos' pages, and examples on the main types.

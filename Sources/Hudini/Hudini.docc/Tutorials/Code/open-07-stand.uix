@@ -1,0 +1,11 @@
+<UIScript version="1">
+  <Window width="260" height="120"/>
+
+  <Text name="money" x="16" y="14" width="228" height="20"
+        style="heading" text="$5.00"/>
+  <Text name="cups" x="16" y="38" width="228" height="16"
+        style="dim" text="Cups left: 8"/>
+
+  <Button name="squeeze" x="16" y="76" width="120" height="28"
+          text="Squeeze more"/>
+</UIScript>

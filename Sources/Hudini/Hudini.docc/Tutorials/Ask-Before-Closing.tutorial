@@ -1,0 +1,95 @@
+@Tutorial(time: 15) {
+    @Intro(title: "Ask Before Closing") {
+        Add a second window that keeps the books, and a question that stops the day from ending by accident.
+
+        @Image(source: "stand-world", alt: "A lawn with a lemonade stand under a yellow and white awning.")
+    }
+
+    @Section(title: "Hand the window to a manager") {
+        @ContentAndMedia {
+            Two windows can overlap, and a click has to reach only one. A ``WindowManager`` takes care of that.
+
+            @Image(source: "stand-work", alt: "The stand is open: cups on the counter, a price slider, and money in the window.")
+        }
+
+        @Steps {
+            @Step {
+                Open the window in a manager, and move the `switch` into its handler.
+
+                The game plays as before. Now each window can keep its own logic beside it.
+
+                @Code(name: "main.swift", file: "ask-01-main.swift", previousFile: "work-11-main.swift")
+            }
+        }
+    }
+
+    @Section(title: "Add a book") {
+        @ContentAndMedia {
+            The book lists what happened. A plain `<List>` is a log: it stays at its newest line, and scrolls once it's full.
+
+            @Image(source: "stand-book", alt: "The stand window with its book open beside it, listing each cup sold.")
+        }
+
+        @Steps {
+            @Step {
+                Add `book.uix` in the `Windows` folder.
+
+                @Code(name: "book.uix", file: "ask-02-book.uix")
+            }
+
+            @Step {
+                Give the stand a button that opens it.
+
+                @Code(name: "stand.uix", file: "ask-03-stand.uix", previousFile: "work-09-stand.uix")
+            }
+
+            @Step {
+                Make the window once, at the start, and write in it as things happen.
+
+                It doesn't have to be open for that. Opened later, it has everything.
+
+                @Code(name: "main.swift", file: "ask-04-main.swift", previousFile: "ask-01-main.swift")
+            }
+
+            @Step {
+                Open it when the button is pressed, or bring it forward if it's already open.
+
+                Run the game, open the book, and drag one window over the other.
+
+                @Code(name: "main.swift", file: "ask-05-main.swift", previousFile: "ask-04-main.swift") {
+                    @Image(source: "stand-book", alt: "The stand window with its book open beside it, listing each cup sold.")
+                }
+            }
+        }
+    }
+
+    @Section(title: "Ask first") {
+        @ContentAndMedia {
+            Closing the stand ends the day for good, so make sure it was meant. A sheet attaches to the window it asks about.
+
+            @Image(source: "stand-ask", alt: "A question attached to the stand window: Close the stand? Stay open is filled.")
+        }
+
+        @Steps {
+            @Step {
+                Add `question.uix` in the `Windows` folder.
+
+                `default` is the button Enter presses, and `cancel` the one Escape does. Both are the safe answer, so nobody loses the
+                day by leaning on a key.
+
+                @Code(name: "question.uix", file: "ask-06-question.uix")
+            }
+
+            @Step {
+                Ask when the stand's red button is pressed.
+
+                Run it, close the stand, and press Escape to stay. A sheet holds up only its own window, so customers keep coming while
+                you decide, and `showStand` keeps the question's total right.
+
+                @Code(name: "main.swift", file: "ask-07-main.swift", previousFile: "ask-05-main.swift") {
+                    @Image(source: "stand-ask", alt: "A question attached to the stand window: Close the stand? Stay open is filled.")
+                }
+            }
+        }
+    }
+}

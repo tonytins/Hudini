@@ -118,6 +118,7 @@ Save now shows the key that presses it. Hudini does that once someone uses the k
 
 ### Where to go from here
 
+- <doc:/tutorials/Hudini> builds a small game, a step at a time.
 - <doc:How-a-Frame-Works> explains the loop, and how to keep a click on a window out of your game's world.
 - <doc:Using-Controls> goes through everything you can put in a window.
 - <doc:Managing-Windows> is for when there's more than one.

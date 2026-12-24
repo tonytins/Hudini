@@ -19,13 +19,15 @@ This file holds the rules every change follows. Read the guide for the work at h
 
 - `Sources/Hudini` holds the library: the UIScript model and its readers (`UIScript*.swift`, and `UISReader.swift` for
   `.uis` files), the views that lay a document out (`UIView.swift`), the windows and their manager, and the controls.
-  Its DocC catalogue is `Hudini.docc`: `Hudini.md` is the site's front page, `Articles` the guides, `Extensions` the
+  Its DocC catalogue is `Hudini.docc`: `Hudini.md` is the site's front page, `Articles` the guides, `Tutorials` the
+  lemonade stand, with every step's files whole in its `Code`, `Extensions` the
   topic groups of types with many members, and `Resources` the pictures. `FigtreeData.swift` is the
   built-in font as text; don't open or edit it by hand.
 - `Tests/HudiniTests` covers it. Some tests read the demo's documents.
 - `Snippets` holds the code the guides show, as small programs `swift build` compiles for Hudini and never for the games
   that depend on it.
-- `Scripts/docs-pictures.sh` retakes the guides' pictures from the snippets and the demo, on Linux.
+- `Scripts/build-tutorial.sh` builds every step of the tutorial, and `Scripts/docs-pictures.sh` retakes the
+  documentation's pictures from the snippets, those steps, and the demo, on Linux.
 - `Demo` is a package of its own, which depends on this checkout by path. Keep it out of the root `Package.swift`, so
   games that depend on Hudini never see or build it.
 
@@ -48,6 +50,7 @@ The demo (`Demo/Sources/hudini-demo`) opens on a menu (`Menu.swift`), in Hudini'
 swift build                                   # the library and Snippets; must build with no new warnings
 swift test                                    # its tests
 swift build --package-path Demo               # the demo
+Scripts/build-tutorial.sh                     # every step of the tutorial
 swift test --package-path Demo                # the demo's own content, such as its CST text
 swift run --package-path Demo hudini-demo     # open it and look
 swift package generate-documentation --target Hudini --warnings-as-errors   # fails on a broken symbol link
@@ -161,6 +164,8 @@ Describe only what works today.
 - `docs/ROADMAP.md`: tick what landed, with what checked it.
 - `README.md` when a feature or the setup changes. It keeps the pitch, the installation, and one example, and the rest
   goes in a guide in `Hudini.docc/Articles`, and the DocC catalogue with the public API.
+- A tutorial's step shows a whole file from `Tutorials/Code`, so a change to one goes in every later step of that file
+  too. Each step has to compile, and `GuideTests` reads the documents.
 - A guide's Swift comes from a file in `Snippets`, shown with `@Snippet`, so it can't stop compiling unnoticed.
   Short pieces that need the game around them can stay in the guide. `GuideTests` reads every XML example,
   and keeps lines to the 76 characters the site shows. Its

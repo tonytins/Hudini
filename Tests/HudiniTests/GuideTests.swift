@@ -86,3 +86,39 @@ func theCodeInAGuideFitsItsPage(in guide: URL) throws {
         checkSlice()
     }
 }
+
+// Scripts/build-tutorial.sh compiles the tutorial's Swift, but nothing there reads its documents.
+nonisolated private let tutorialCode: [URL] = {
+    let folder = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Sources/Hudini/Hudini.docc/Tutorials/Code")
+    let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+    return files.sorted { $0.path < $1.path }
+}()
+
+@Test func hudiniReadsEveryDocumentInTheTutorial() throws {
+    let looks = tutorialCode.filter { $0.pathExtension == "xml" }
+    let documents = tutorialCode.filter { $0.pathExtension == "uix" }
+    #expect(!documents.isEmpty)
+    for url in looks {
+        let look = try Appearance(contentsOf: url)
+        #expect(look.ignoredAttributes.isEmpty, "\(url.lastPathComponent)")
+    }
+    let finished = try Appearance(contentsOf: #require(looks.last))
+    for url in documents {
+        // A step before the look has to work without it.
+        let look = url.lastPathComponent.hasPrefix("look-") ? finished : nil
+        let script = try UIScript(contentsOf: url, appearance: look)
+        #expect(script.ignoredAttributes.isEmpty, "\(url.lastPathComponent)")
+    }
+}
+
+@Test func theTutorialsCodeFitsItsPage() throws {
+    #expect(!tutorialCode.isEmpty)
+    for url in tutorialCode {
+        for line in try String(contentsOf: url, encoding: .utf8).components(separatedBy: "\n")
+        where !line.contains("https://") {
+            #expect(line.count <= 76, "\(url.lastPathComponent): \(line)")
+        }
+    }
+}

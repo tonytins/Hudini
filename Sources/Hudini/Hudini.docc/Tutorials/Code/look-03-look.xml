@@ -1,0 +1,8 @@
+<Appearance version="1">
+  <Theme cornerRadius="12"/>
+  <Theme mode="light" accent="#2F6B3A" panel="#FFF9E3" page="#FFFFFF"
+         inputBackground="#FFFFFF" border="#CDB673" text="#3A2E12"
+         secondaryText="#6B5A2E" titleBar="#F6D65B"/>
+
+  <Style name="till" textColor="accent" font="title" fontSize="largeTitle"/>
+</Appearance>

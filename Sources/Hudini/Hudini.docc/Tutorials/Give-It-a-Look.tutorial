@@ -1,0 +1,101 @@
+@Tutorial(time: 15) {
+    @Intro(title: "Give It a Look") {
+        Swap Hudini's slate for lemon yellow, and turn down the lights in the evening.
+
+        @Image(source: "stand-world", alt: "A lawn with a lemonade stand under a yellow and white awning.")
+    }
+
+    @Section(title: "Choose the colors") {
+        @ContentAndMedia {
+            An ``Appearance`` keeps a game's look in one file that every window shares.
+
+            @Image(source: "stand-day", alt: "The stand window in lemon yellow and cream.")
+        }
+
+        @Steps {
+            @Step {
+                Add `look.xml` in the `Windows` folder.
+
+                The first theme is for every look, and the second only for the light one. The accent is a leaf green, so what matters stands
+                out from all that yellow.
+
+                @Code(name: "look.xml", file: "look-01-look.xml")
+            }
+
+            @Step {
+                Read the look, and make every view with it.
+
+                A window takes its theme from its view, so the frames need nothing new. Run the game to see it.
+
+                @Code(name: "main.swift", file: "look-02-main.swift", previousFile: "ask-07-main.swift") {
+                    @Image(source: "stand-day", alt: "The stand window in lemon yellow and cream.")
+                }
+            }
+        }
+    }
+
+    @Section(title: "Let the money lead") {
+        @ContentAndMedia {
+            One thing in a window should be read first. For a lemonade stand, that's the till.
+
+            @Image(source: "stand-till", alt: "The stand window with its money in large green figures.")
+        }
+
+        @Steps {
+            @Step {
+                Add a style of your own.
+
+                It asks for the theme's accent and its largest text size by name, so it follows whatever the theme says.
+
+                @Code(name: "look.xml", file: "look-03-look.xml", previousFile: "look-01-look.xml")
+            }
+
+            @Step {
+                Use it for the money, and move the rest down to make room. Run the game: the Swift hasn't changed.
+
+                @Code(name: "stand.uix", file: "look-04-stand.uix", previousFile: "ask-03-stand.uix") {
+                    @Image(source: "stand-till", alt: "The stand window with its money in large green figures.")
+                }
+            }
+        }
+    }
+
+    @Section(title: "Turn down the lights") {
+        @ContentAndMedia {
+            The same windows can have a dark side. Nothing in them is rebuilt when the look changes, so the player's place is kept.
+
+            @Image(source: "stand-dusk", alt: "The same stand in the evening. The sky, the lawn, and the windows are dark.")
+        }
+
+        @Steps {
+            @Step {
+                Add the dark colors. A pale accent reads better on a dark panel.
+
+                @Code(name: "look.xml", file: "look-05-look.xml", previousFile: "look-03-look.xml")
+            }
+
+            @Step {
+                Add a checkbox to the stand.
+
+                @Code(name: "stand.uix", file: "look-06-stand.uix", previousFile: "look-04-stand.uix")
+            }
+
+            @Step {
+                Let the world get dark too.
+
+                @Code(name: "World.swift", file: "look-07-world.swift", previousFile: "work-03-world.swift")
+            }
+
+            @Step {
+                Make the second theme, and give it to every window when the box is checked.
+
+                Run it and check Evening. That's the whole game, and it's yours: add weather, a rival across the street, or a bigger jug.
+                <doc:Designing-a-Good-Interface> has more on making windows easy to read.
+
+                @Code(name: "main.swift", file: "look-08-main.swift", previousFile: "look-02-main.swift") {
+                    @Image(source: "stand-dusk", alt: "The same stand in the evening. The sky, the lawn, and the windows are dark.")
+                }
+            }
+        }
+    }
+}

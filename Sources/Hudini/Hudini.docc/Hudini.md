@@ -14,6 +14,8 @@ short document, hand it to Hudini, and get back what the player did.
 ![A city game: a map under a palette of tools, a status bar, and a budget window in front that leads with what the city makes each month.](demo-city)
 
 - **New to Hudini?** <doc:Getting-Started> takes you from an empty package to a window that answers.
+- **Rather learn by making a game?** <doc:/tutorials/Hudini> goes from an empty folder to a
+  lemonade stand with customers, a book, and a look of its own.
 - **Building something?** The guides below go through controls, windows, looks, and more. Two are
   worth reading early: <doc:How-a-Frame-Works> and <doc:Designing-a-Good-Interface>.
 - **Looking for a type?** They're grouped at the end by what they're for.
@@ -62,6 +64,7 @@ of its own, with every element, attribute, and rule.
 ### Start Here
 
 - <doc:Getting-Started>
+- <doc:/tutorials/Hudini>
 - <doc:How-a-Frame-Works>
 - <doc:Which-Parts-to-Use>
 

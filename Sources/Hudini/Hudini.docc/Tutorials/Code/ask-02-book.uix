@@ -1,0 +1,4 @@
+<UIScript version="1">
+  <Window width="230" height="150"/>
+  <List name="lines" x="12" y="12" width="206" height="126"/>
+</UIScript>

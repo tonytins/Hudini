@@ -389,7 +389,9 @@ Every type is documented, but nothing takes a newcomer from an empty package to 
 - [x] Move the guides from the README and [UISCRIPT.md](UISCRIPT.md) to the site, and add the ones
   that are missing. Their programs compile with the library and ran on Linux, where the pictures come
   from, and a test reads every XML example.
-- [ ] Teach Hudini with a tutorial that builds a lemonade stand, whose every step is compiled.
+- [x] Teach Hudini with [a tutorial](https://tonytins.github.io/Hudini/tutorials/hudini/) that builds
+  a lemonade stand. `Scripts/build-tutorial.sh` compiles its every step, and its pictures are of those
+  steps, played on Linux.
 - [ ] Give each demo a page that says what it teaches, and the main types examples.
 
 ## Later

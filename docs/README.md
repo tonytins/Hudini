@@ -4,7 +4,8 @@ This directory holds the UIScript format, Hudini's design notes, and its roadmap
 [the documentation site](https://tonytins.github.io/Hudini/documentation/hudini/).
 
 - New here? [Getting Started](https://tonytins.github.io/Hudini/documentation/hudini/getting-started/),
-  on the documentation site, goes from an empty package to a working window, and the guides after it cover the rest.
+  on the documentation site, goes from an empty package to a working window,
+  [a tutorial](https://tonytins.github.io/Hudini/tutorials/hudini/) makes a small game, and the guides cover the rest.
 - [UIScript](uiscript/README.md) covers the format's two forms: the original Maxis
   `.uis` files ([UIS.md](uiscript/UIS.md)) and [UIScript Extended](uiscript/UIX.md),
   Hudini's XML `.uix` format whose spec Hudini keeps. The spec texts are in the public

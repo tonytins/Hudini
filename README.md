@@ -62,7 +62,8 @@ requires `libxml2.so.2`, which `FoundationXML` links at runtime.
 ## Installation
 
 New to Hudini? [Getting Started](https://tonytins.github.io/Hudini/documentation/hudini/getting-started/)
-goes from an empty package to a working window.
+goes from an empty package to a working window, and
+[Build a Lemonade Stand](https://tonytins.github.io/Hudini/tutorials/hudini/) makes a small game, a step at a time.
 
 Add Hudini and raylib-swift to your package dependencies. Add both products to
 the target that uses the library:
@@ -214,7 +215,7 @@ because Hudini ships no game assets.
 
 The [guides and API reference](https://tonytins.github.io/Hudini/documentation/hudini/) are published from
 `main` to GitHub Pages. Their source is the DocC catalog in `Sources/Hudini/Hudini.docc`, the
-programs in [`Snippets`](Snippets) that the guides show, and each public symbol's comment.
+programs in [`Snippets`](Snippets) that the guides show, the tutorial's steps, and each public symbol's comment.
 Build them, or preview them in a browser, with:
 
 ```sh

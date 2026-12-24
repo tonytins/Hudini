@@ -1,0 +1,114 @@
+@Tutorial(time: 10) {
+    @Intro(title: "Open a Window") {
+        Start with an empty folder and finish with a window over a game.
+        
+        You need Swift 6.3 or later, and on a Mac, macOS 15 or later. On Linux, <doc:Getting-Started> lists what to
+        install first.
+
+        @Image(source: "stand-world", alt: "A lawn with a lemonade stand under a yellow and white awning.")
+    }
+
+    @Section(title: "Set up the game") {
+        @ContentAndMedia {
+            A game needs a place for its interface to float over. This one is a lawn with a stand on it, drawn with plain
+            raylib.
+
+            @Image(source: "stand-world", alt: "A lawn with a lemonade stand under a yellow and white awning.")
+        }
+
+        @Steps {
+            @Step {
+                Make a folder for the game, with one inside for its windows.
+
+                @Code(name: "Terminal", file: "open-01-terminal.sh")
+            }
+
+            @Step {
+                Add `Package.swift` in the `LemonadeStand` folder.
+
+                `resources` ships the `Windows` folder with the game, and the last setting puts your code where raylib and Hudini
+                draw.
+
+                @Code(name: "Package.swift", file: "open-02-package.swift")
+            }
+
+            @Step {
+                Add `World.swift` in `Sources/LemonadeStand`, beside the `Windows` folder. It's only rectangles, so copy it and move on.
+
+                @Code(name: "World.swift", file: "open-03-world.swift")
+            }
+
+            @Step {
+                Add `main.swift` in the same place, and run it with `swift run`.
+
+                `SetExitKey(.null)` keeps Escape from quitting the game, since a window will want that key later.
+
+                @Code(name: "main.swift", file: "open-04-main.swift") {
+                    @Image(source: "stand-world", alt: "A lawn with a lemonade stand under a yellow and white awning.")
+                }
+            }
+        }
+    }
+
+    @Section(title: "Describe the window") {
+        @ContentAndMedia {
+            A window's layout goes in a document of its own. You can then move a button without touching Swift.
+
+            @Image(source: "stand-open", alt: "A window over the lawn, with $5.00, Cups left: 8, and a button that says Squeeze more.")
+        }
+
+        @Steps {
+            @Step {
+                Add `stand.uix` in the `Windows` folder.
+
+                The size doesn't count the title bar, which Hudini adds.
+
+                @Code(name: "stand.uix", file: "open-05-stand.uix")
+            }
+
+            @Step {
+                Add the money and the cups.
+
+                Each control has a name, which your code will use. `heading` and `dim` are styles that are always there: the money
+                leads, and the cups step back.
+
+                @Code(name: "stand.uix", file: "open-06-stand.uix", previousFile: "open-05-stand.uix")
+            }
+
+            @Step {
+                Add a button.
+
+                @Code(name: "stand.uix", file: "open-07-stand.uix", previousFile: "open-06-stand.uix")
+            }
+        }
+    }
+
+    @Section(title: "Show it") {
+        @ContentAndMedia {
+            Three types turn the document into a window: ``UIScript`` reads it, ``UIView`` makes its controls, and
+            ``WindowFrame`` gives it a title bar.
+
+            @Image(source: "stand-open", alt: "A window over the lawn, with $5.00, Cups left: 8, and a button that says Squeeze more.")
+        }
+
+        @Steps {
+            @Step {
+                Read the document, and make the window. New lines are marked, here and in every step that follows.
+
+                If a document has a mistake, ``UIScript`` throws an error that says what's wrong and on which line.
+
+                @Code(name: "main.swift", file: "open-08-main.swift", previousFile: "open-04-main.swift")
+            }
+
+            @Step {
+                In the loop, update the window, handle what it reports, and draw it after the world.
+
+                Run the game. Drag the window by its title bar, and close it with the red button. Squeeze more does nothing yet.
+
+                @Code(name: "main.swift", file: "open-09-main.swift", previousFile: "open-08-main.swift") {
+                    @Image(source: "stand-open", alt: "A window over the lawn, with $5.00, Cups left: 8, and a button that says Squeeze more.")
+                }
+            }
+        }
+    }
+}

@@ -1,7 +1,7 @@
 name: Documentation
 
-# Builds the DocC documentation on every pull request, so broken links, and guide code that no
-# longer compiles, fail the check, and publishes it to GitHub Pages on every push to main. The site
+# Builds the DocC documentation on every pull request, so broken links, and guide or
+# tutorial code that no longer compiles, fail the check, and publishes it to GitHub Pages on every push to main. The site
 # is built in ./site, since ./docs holds the project's own documents.
 
 on:
@@ -34,6 +34,9 @@ jobs:
     # The guides show code from Snippets, which only a full build compiles.
     - name: Build the library and snippets
       run: swift build
+    # DocC only shows a tutorial's code. This builds every step of it.
+    - name: Build the tutorial
+      run: Scripts/build-tutorial.sh
     - name: Build documentation
       run: |
         swift package --allow-writing-to-directory ./site \

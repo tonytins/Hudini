@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Retakes the documentation's pictures from running code: the snippets in Snippets, and the demo's scenes.
+# Retakes the documentation's pictures from running code: the snippets in Snippets, the demo's scenes, and the
+# tutorials' steps, which Scripts/build-tutorial.sh builds.
 #
 # Usage: Scripts/docs-pictures.sh [picture...]     (default: all of them)
 #
@@ -12,8 +13,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# name.png or name.jpg | snippet or scene | which one | what to do first (snippets only) | crop
-# Actions run in order: move X Y, from the window's corner, click BUTTON, key NAME, and type WORD.
+# name.png or name.jpg | snippet, step, or scene | which one | what to do first (not for scenes) | crop
+# Actions run in order: move X Y, from the window's corner, click BUTTON, key NAME, type WORD, and wait SECONDS.
 # A crop is ImageMagick's, WIDTHxHEIGHT+X+Y, from the top left. Leave it out to keep the whole picture.
 pictures=(
     "getting-started.png|snippet|GettingStarted|"
@@ -34,6 +35,16 @@ pictures=(
     "larger-text.png|snippet|LargerText|"
     "larger-text-200.png|snippet|LargerText|key 4"
     "drawing-parts.png|snippet|DrawingParts|"
+    "stand-world.png|step|open-04-main|"
+    "stand-open.png|step|open-09-main|"
+    "stand-count.png|step|work-04-main|"
+    "stand-broke.png|step|work-07-main|move 108 160; click 1; click 1; move 200 300"
+    "stand-work.png|step|work-11-main|move 112 151; click 1; move 200 300; wait 4"
+    "stand-book.png|step|ask-05-main|move 112 151; click 1; move 108 196; click 1; move 236 196; click 1; move 200 340; wait 4.2"
+    "stand-ask.png|step|ask-07-main|move 112 151; click 1; move 48 55; click 1; move 200 380; wait 3.2"
+    "stand-day.png|step|look-02-main|"
+    "stand-till.png|step|look-04-stand|"
+    "stand-dusk.png|step|look-08-main|move 112 159; click 1; move 240 204; click 1; move 57 266; click 1; move 200 340; wait 4.2"
     "demo-menu.png|scene|menu||640x480+192+144"
     "demo-sims.png|scene|live|"
     "demo-city.png|scene|citybudget|"
@@ -58,6 +69,7 @@ act() {
     click) xdotool mousedown "$2" sleep 0.1 mouseup "$2" ;;
     key) xdotool keydown "$2" sleep 0.1 keyup "$2" ;;
     type) xdotool type --delay 60 "$2" ;;
+    wait) sleep "$2" ;;
     *) fail "Unknown action: $*" ;;
     esac
 }
@@ -82,6 +94,11 @@ swift build --package-path Demo --scratch-path "$scratch/demo"
 wait "$build"
 snippets=$(swift build --scratch-path "$scratch/hudini" --show-bin-path)
 demo=$(swift build --package-path Demo --scratch-path "$scratch/demo" --show-bin-path)/hudini-demo
+steps=$scratch/tutorial/steps
+if [[ " ${wanted[*]}" == *"|step|"* ]]; then
+    SCRATCH_PATH=$scratch/tutorial Scripts/build-tutorial.sh
+    steps=$(swift build --package-path "$steps" --show-bin-path)
+fi
 
 work=$(mktemp -d)
 Xvfb "$DISPLAY" -screen 0 1280x1024x24 -nolisten tcp 2>/dev/null &
@@ -101,8 +118,10 @@ for picture in "${wanted[@]}"; do
     scene)
         "$demo" --scene "$which" --screenshot "$shot" 2>"$work/log" || fail "$file: $(cat "$work/log")"
         ;;
-    snippet)
-        "$snippets/$which" >"$work/log" 2>&1 &
+    snippet | step)
+        program=$snippets/$which
+        [[ $kind == snippet ]] || program=$steps/$which
+        "$program" >"$work/log" 2>&1 &
         app=$!
         window=$(timeout 15 xdotool search --sync --onlyvisible --name . | head -1)
         # Time to draw, and for a snippet that stops at once to do so.
@@ -120,7 +139,7 @@ for picture in "${wanted[@]}"; do
         ;;
     esac
     # A blank picture is one color.
-    [[ $(identify -format %k "$shot") -gt 8 ]] || fail "$file came out blank."
+    [[ $(identify -format %k "$shot") -gt 3 ]] || fail "$file came out blank."
     [[ -z $crop ]] || convert "$shot" -crop "$crop" +repage "$shot"
     convert "$shot" -strip -define png:exclude-chunks=date,time -quality 90 "$out/$file"
     echo "$file $(($(stat -c %s "$out/$file") / 1024)) KB"

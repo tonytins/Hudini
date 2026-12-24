@@ -1,0 +1,44 @@
+@Tutorials(name: "Hudini") {
+    @Intro(title: "Build a Lemonade Stand") {
+        Make a small game from an empty folder: a stand to run, a price to set, and a day to close. Each part
+        ends with something you can play.
+
+        @Image(source: "stand-ask", alt: "A question attached to the stand window: Close the stand? Stay open is filled.")
+    }
+
+    @Chapter(name: "Open for Business") {
+        Put a window over a game, and make it do something.
+
+        @Image(source: "stand-work", alt: "The stand is open: cups on the counter, a price slider, and money in the window.")
+
+        @TutorialReference(tutorial: "doc:Open-a-Window")
+        @TutorialReference(tutorial: "doc:Make-It-Work")
+    }
+
+    @Chapter(name: "Run It Well") {
+        Add more windows, ask before closing, and give the stand a look of its own.
+
+        @Image(source: "stand-day", alt: "The stand window in lemon yellow and cream.")
+
+        @TutorialReference(tutorial: "doc:Ask-Before-Closing")
+        @TutorialReference(tutorial: "doc:Give-It-a-Look")
+    }
+
+    @Resources {
+        Keep these near once the stand is open.
+
+        @Documentation(destination: "https://tonytins.github.io/Hudini/documentation/hudini/") {
+            The guides, and every type.
+
+            - <doc:How-a-Frame-Works>
+            - <doc:Using-Controls>
+            - <doc:Designing-a-Good-Interface>
+        }
+
+        @SampleCode(destination: "https://github.com/tonytins/Hudini/tree/main/Demo") {
+            Four larger interfaces to run and take apart.
+
+            - [The Sims style, CityLimits, PearOS, and Opal](https://github.com/tonytins/Hudini#the-demo)
+        }
+    }
+}
