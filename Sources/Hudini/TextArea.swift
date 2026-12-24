@@ -468,14 +468,14 @@ public final class TextArea: FormLayoutControl {
                 scrollBar.draw(geometry, position: scrollBarPosition, theme: theme)
             }
         }
-        BeginScissorMode(
-            Int(clamping: bounds.x) + 1,
-            Int(clamping: bounds.y) + 1,
-            max(0, Int(clamping: bounds.width) - 2 - (showsScrollBar ? Int(scrollBar.width) : 0)),
-            max(0, Int(clamping: bounds.height) - 2)
-        )
+        Clip.begin(Rectangle(
+            x: bounds.x + 1,
+            y: bounds.y + 1,
+            width: max(0, bounds.width - 2 - (showsScrollBar ? scrollBar.width : 0)),
+            height: max(0, bounds.height - 2)
+        ))
         defer {
-            EndScissorMode()
+            Clip.end()
         }
         let x = Int(clamping: bounds.x) + TextArea.padding
         let top = Int(clamping: bounds.y) + TextArea.padding

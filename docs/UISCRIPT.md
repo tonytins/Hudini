@@ -339,6 +339,9 @@ A `<Scroll>` holds a page longer than its room. The format's rules are in
   outside the room. `setBounds(_:named:)` places something on a page by the page's own
   corner, as the document does.
 - `fittingHeight(margin:)` counts a page as its room, not its length.
+- A region or `drawButton` face on a page is cut off at the page's room, and isn't asked for
+  while it's wholly out of view. If your drawing calls raylib's `BeginScissorMode`, that
+  replaces the page's clipping until your closure returns, so keep it inside the page yourself.
 
 ### Grids
 
@@ -797,8 +800,9 @@ the game's own package.
 A sidebar shows the rows that fit and has no scroll bar, so a pane whose row
 doesn't fit can only be selected by the host. A long title ends in an ellipsis.
 
-A `<Scroll>` is read and laid out, but its page isn't cut off at its room and has no bar,
-and only the game can scroll it. Don't use one in a window yet.
+A `<Scroll>` draws its page and its bar, but only the game can scroll it: the wheel, the
+bar, and the keyboard don't yet, and a control scrolled out of view still takes clicks.
+Don't use one in a window yet.
 
 The caret of a text field or text area stays at the end of its text. Clicking to
 place it, moving it with the arrow keys, and selection aren't supported yet, so

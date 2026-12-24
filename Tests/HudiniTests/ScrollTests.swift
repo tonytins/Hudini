@@ -262,3 +262,37 @@ func aPageOnAPageIsRefused(contents: String) {
     tiny.scroll("page", to: 1000)
     #expect(tiny.scrollOffset(of: "page") == 20)
 }
+
+// MARK: Drawing
+
+@Test func aPagesBarFillsTheWidthThePageGaveUp() throws {
+    let view = try view(scroll("<Text name='wide' x='0' width='10' edgeOffsetLeft='0' edgeOffsetRight='0' y='0' height='20' text='A'/>" + button("low", y: 280)))
+    let origin = Vector2(x: 100, y: 50)
+    let bar = try #require(view.pageBar(of: "page", at: origin))
+    let wide = try #require(view.bounds(named: "wide", at: origin))
+    #expect(bar.geometry.bar == rectangle(295, 70, 15, 100))
+    #expect(bar.geometry.bar.x == wide.x + wide.width)
+    #expect(bar.position == ScrollBar.Position(first: 0, last: 200, shown: 100))
+}
+
+@Test func aPagesBarFollowsIt() throws {
+    let view = try view(scroll(button("low", y: 280)))
+    let top = try #require(view.pageBar(of: "page", at: .zero)).geometry
+    view.scroll("page", to: 1000)
+    let end = try #require(view.pageBar(of: "page", at: .zero))
+    #expect(end.position.first == end.position.last)
+    #expect(top.thumb.y == top.track.y)
+    #expect(end.geometry.thumb.y + end.geometry.thumb.height == end.geometry.track.y + end.geometry.track.height)
+}
+
+@Test func aPageThatFitsHasNoBar() throws {
+    #expect(try view(scroll(button("a", y: 0))).pageBar(of: "page", at: .zero) == nil)
+}
+
+@Test func clippingKeepsToWhatRoomsShare() {
+    let page = rectangle(10, 20, 200, 100)
+    #expect(Clip.shared(by: page, rectangle(20, 100, 50, 60)) == rectangle(20, 100, 50, 20))
+    #expect(Clip.shared(by: page, rectangle(0, 0, 500, 500)) == page)
+    let apart = Clip.shared(by: page, rectangle(20, 300, 50, 60))
+    #expect(apart.width == 50 && apart.height == 0)
+}

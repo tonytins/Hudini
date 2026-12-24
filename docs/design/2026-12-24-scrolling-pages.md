@@ -1,6 +1,6 @@
 # Scrolling pages
 
-**Status:** approved 2026-12-24. Phase 1 of 4 is built. **Date:** 2026-12-24.
+**Status:** approved 2026-12-24. Phases 1 and 2 of 4 are built. **Date:** 2026-12-24.
 
 `<Scroll>` is a page of controls longer than the room it has.
 
@@ -45,9 +45,14 @@ hides whole rows itself, draws its own bar, and lists the names of every row's c
 raylib clips to one rectangle at a time, and lists and fields already clip their text, so a page has to combine the two.
 A game that sets its own clipping while it draws a region on a page would draw outside the page.
 
+Hudini puts its own clipping back after each region, so the rest of the page is still cut off.
+
+What's on a page draws in one pass, after everything that isn't on one, so clipping changes once a page rather than
+once a control.
+
 ## Phases
 
 - [x] Phase 1: Read and lay out `<Scroll>`
-- [ ] Phase 2: Draw it, with clipping and the bar
+- [x] Phase 2: Draw it, with clipping and the bar
 - [ ] Phase 3: Wheel, mouse, and keyboard
 - [ ] Phase 4: A settings window in the city demo, and docs

@@ -843,8 +843,8 @@ public final class WindowFrame {
         DrawLine(edge, Int(clamping: strip.y), edge, Int(clamping: strip.y + strip.height), theme.border)
         theme.outlineRectangle(bounds, theme.border)
         let mouse = UIView.drawingPointer
-        BeginScissorMode(Int(clamping: strip.x), Int(clamping: strip.y), Int(clamping: strip.width), Int(clamping: strip.height))
-        defer { EndScissorMode() }
+        Clip.begin(strip)
+        defer { Clip.end() }
         for (index, pane) in panes.enumerated() {
             guard let row = sidebarRowBounds(in: bounds, index), row.y + row.height <= strip.y + strip.height else {
                 break

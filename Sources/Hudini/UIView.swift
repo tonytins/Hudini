@@ -749,7 +749,8 @@ public final class UIView {
     /// swatch of a color the game picks. The state is the one the button's image would show: a
     /// selected button shows `.pressed`, and a disabled one `.disabled`. Presses, tooltips, and
     /// selection work as for any button. Set it before drawing; a ``WindowFrame`` showing the
-    /// view uses it too.
+    /// view uses it too. On a scrolling page, it's called and cut off as
+    /// ``draw(at:drawRegion:)`` says for a region.
     public var drawButton: ((_ name: String, _ bounds: Rectangle, _ state: UIScript.ButtonState) -> Bool)?
 
     /// The menus the view's document puts in a global menu bar, with titles from string tables
@@ -895,9 +896,12 @@ public final class UIView {
     // window it's in. It's weak, so a view that goes away takes its list along.
     private static weak var popupHolder: UIView?
 
-    /// Where the pointer is for drawing what it lights up: far away while any view's list is open.
+    /// Where the pointer is for drawing what it lights up: far away while any view's list is open, or
+    /// while it's outside the scrolling page being drawn.
     static var drawingPointer: Vector2 {
-        popupHolder?.openPopup == nil ? GetMousePosition() : Vector2(x: -1_000_000, y: -1_000_000)
+        let pointer = GetMousePosition()
+        let isOutside = Clip.room.map { !CheckCollisionPointRec(pointer, $0) } ?? false
+        return popupHolder?.openPopup != nil || isOutside ? Vector2(x: -1_000_000, y: -1_000_000) : pointer
     }
 
     /// Opens a popup's list, closing any other, in another view too. Does nothing when it's hidden,
@@ -2223,27 +2227,54 @@ public final class UIView {
     }
 
     /// Draws a panel's background when its document styles one, then the visible boxes, then the
-    /// visuals, then the controls, each in document order, later ones on top.
+    /// visuals, then the controls, each in document order, later ones on top. Each scrolling page follows
+    /// in the same way, cut off at its room, with its bar when it's too long.
     ///
     /// - Parameters:
     ///   - origin: The view's top-left corner.
     ///   - drawRegion: Draws into each visible region, given its name and screen bounds, in its place
-    ///     in that order.
+    ///     in that order. On a scrolling page, a region wholly out of view is skipped. One partly in
+    ///     view is cut off for you, unless the closure calls raylib's `BeginScissorMode`, which
+    ///     replaces that and can draw past the page.
     public func draw(
         at origin: Vector2,
         drawRegion: (_ name: String, _ bounds: Rectangle) -> Void = { _, _ in }
     ) {
         drawPanel(at: origin)
-        for box in script.boxes where isShown(box.name) {
-            guard let bounds = bounds(named: box.name, at: origin) else {
+        drawContents(of: nil, at: origin, drawRegion: drawRegion)
+        for scroll in script.scrolls where isShown(scroll.name) {
+            guard let room = bounds(named: scroll.name, at: origin) else {
+                continue
+            }
+            Clip.begin(room)
+            drawContents(of: scroll.name, at: origin, drawRegion: drawRegion)
+            Clip.end()
+            if let (geometry, position) = pageBar(of: scroll.name, at: origin) {
+                popupScrollBar.draw(geometry, position: position, theme: theme)
+            }
+        }
+    }
+
+    // Draws what's on a scrolling page, or what's on none, with the ring around the control that has the
+    // keyboard.
+    private func drawContents(
+        of page: String?,
+        at origin: Vector2,
+        drawRegion: (_ name: String, _ bounds: Rectangle) -> Void
+    ) {
+        for box in script.boxes where scrollsAround[box.name] == page && isShown(box.name) {
+            guard let bounds = bounds(named: box.name, at: origin), !Self.isCutOff(bounds) else {
                 continue
             }
             let style = box.style.flatMap { resolvedStyles[$0] }
             theme.fillRectangle(bounds, style?.backgroundColor ?? theme.inputBackground)
             theme.outlineRectangle(bounds, style?.borderColor ?? theme.border)
         }
-        for visual in script.visuals where isShown(visual.name) {
+        for visual in script.visuals where scrollsAround[visual.name] == page && isShown(visual.name) {
             let bounds = screenRectangle(for: visual.frame, named: visual.name, at: origin)
+            guard !Self.isCutOff(bounds) else {
+                continue
+            }
             if let picture = pictures[visual.name] {
                 drawPicture(picture, in: bounds)
             } else if let image = visual.image {
@@ -2253,8 +2284,12 @@ public final class UIView {
         // A button with the keyboard has the ring, and Enter presses it in place of the default.
         let isButtonFocused = focusedButton != nil && focusedButton == focusedControl
         let defaultButton = isButtonFocused ? nil : button(for: .enter)
-        for control in script.controls where isShown(control.name) {
+        for control in script.controls where scrollsAround[control.name] == page && isShown(control.name) {
             let bounds = screenRectangle(for: control.frame, named: control.name, at: origin)
+            // Text can run past its frame, so clipping alone cuts it off.
+            guard control.type == .text || control.type == .formattedText || !Self.isCutOff(bounds) else {
+                continue
+            }
             switch control.type {
             case .text:
                 drawText(of: control, in: bounds, inset: 0)
@@ -2282,15 +2317,37 @@ public final class UIView {
                 drawProgressBar(control, in: bounds)
             case .region:
                 drawRegion(control.name, bounds)
+                Clip.restore()
             case .grid:
                 // A grid draws nothing of its own: its controls draw in their cells.
                 break
             }
         }
         // Outside the control and over its neighbors, so it shows whatever the control looks like.
-        if let ringedControl, let bounds = bounds(named: ringedControl, at: origin) {
+        if let ringedControl, scrollsAround[ringedControl] == page, let bounds = bounds(named: ringedControl, at: origin) {
             theme.outlineRectangle(Self.focusRing(around: bounds), theme.accent, thickness: Self.focusRingThickness)
         }
+    }
+
+    // Whether none of something is in the room drawing is kept to.
+    private static func isCutOff(_ bounds: Rectangle) -> Bool {
+        Clip.room.map { !CheckCollisionRecs($0, bounds) } ?? false
+    }
+
+    /// Where a scrolling page's bar goes and what it shows, in pixels, or `nil` when the page fits. The bar
+    /// fills the width the page gave up for it.
+    func pageBar(of scroll: String, at origin: Vector2) -> (geometry: ScrollBar.Geometry, position: ScrollBar.Position)? {
+        guard isTooLong(scroll), let room = bounds(named: scroll, at: origin) else {
+            return nil
+        }
+        let position = ScrollBar.Position(
+            first: Int(clamping: scrollOffset(of: scroll)),
+            last: Int(clamping: pageOverflow(of: scroll)),
+            shown: Int(clamping: room.height)
+        )
+        // A bar goes inside a control's outline, and a page has none.
+        let outline = Rectangle(x: room.x, y: room.y - 1, width: room.width + 1, height: room.height + 2)
+        return popupScrollBar.geometry(in: outline, position: position).map { ($0, position) }
     }
 
     private static let focusRingThickness: Float = 2
@@ -2665,8 +2722,12 @@ public final class UIView {
     // its own with a style or image.
     private func drawButton(_ control: UIScript.Control, in bounds: Rectangle, isDefault: Bool) {
         let state = buttonState(of: control, in: bounds)
-        if drawButton?(control.name, bounds, state) == true {
-            return
+        if let drawButton {
+            let isDrawn = drawButton(control.name, bounds, state)
+            Clip.restore()
+            if isDrawn {
+                return
+            }
         }
         let style = resolvedStyle(for: control)
         if let picture = pictures[control.name] {

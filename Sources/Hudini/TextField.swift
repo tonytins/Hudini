@@ -284,14 +284,9 @@ public final class TextField: FormLayoutControl {
             ? left - overflow
             : left + alignment.offset(ofWidth: textWidth + TextField.caretRoom, in: room)
         let y = Int(clamping: bounds.y) + ((Int(clamping: bounds.height) - fontSize) / 2)
-        BeginScissorMode(
-            left,
-            Int(clamping: bounds.y) + 1,
-            room,
-            max(0, Int(clamping: bounds.height) - 2)
-        )
+        Clip.begin(Rectangle(x: Float(left), y: bounds.y + 1, width: Float(room), height: max(0, bounds.height - 2)))
         defer {
-            EndScissorMode()
+            Clip.end()
         }
         if text.isEmpty, let placeholder {
             let placeholderX = left + alignment.offset(ofWidth: theme.textWidth(of: placeholder, size: fontSize), in: room)

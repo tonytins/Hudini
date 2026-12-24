@@ -58,7 +58,8 @@ Hudini's demo documents, in `Demo/Sources/hudini-demo/Resources`, are complete e
   [`<Form>`](#forms), a [`<Scroll>`](#scrolling-pages), a [`<Grid>`](#grid), and a [stack](#stacks) do. An element anywhere else refuses the document.
 - No element holds text. Text goes in attributes.
 - Controls draw in document order, with later controls on top, whether they sit in `<UIScript>`, in a pane, in a tab,
-  in a form, on a scrolling page, in a grid, or in a stack. Visuals draw before all controls.
+  in a form, in a grid, or in a stack. Visuals draw before all controls. What's on a
+  [scrolling page](#scrolling-pages) draws in the same order, after everything that isn't on one.
 - Names are unique among controls, visuals, title bar elements, menus and their items, panes, tabs, forms, scrolling pages, and stacks, and within
   each kind of resource. A control and an image may share a name.
 
@@ -1089,8 +1090,7 @@ The format leaves to the host everything about live data and drawing. A host:
 ### Hudini
 
 Hudini reads version 1, all of this spec but submenus, which it refuses (`UIScriptError.unsupportedSubmenu`) until it
-shows them. It reads and lays out a [scrolling page](#scrolling-pages), but doesn't cut it off at its room, draw its bar,
-or scroll it for the player yet. A host can also read a game's windows with an [appearance](../UISCRIPT.md#appearances): a separate
+shows them. It lays out and draws a [scrolling page](#scrolling-pages) and its bar, but the player can't scroll it yet. A host can also read a game's windows with an [appearance](../UISCRIPT.md#appearances): a separate
 document of images, styles, fonts, themes, and scroll bar art they share, which a window uses by name without
 declaring. It isn't part of this spec, and no element of it appears in a window. [UISCRIPT.md](../UISCRIPT.md) says
 how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files into the same model.
@@ -1101,7 +1101,7 @@ Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10,
 Changes before the draft are in Hudini's history.
 
 - **2026-12-24:** `<Scroll>`, a page of controls longer than its room. A reader from before refuses it as an unknown
-  element; `version` stays `1`. Hudini reads it and lays it out, and doesn't scroll it yet.
+  element; `version` stays `1`. Hudini draws it, and the player can't scroll it yet.
 - **2026-12-24:** Tab moves the keyboard between controls. Nothing in the format changed; `version` stays `1`. A selectable
   list takes the arrow keys and Enter.
 - **2026-12-24:** `default` and `cancel` on `<Form>`, the buttons Enter and Escape press. A reader from before ignores

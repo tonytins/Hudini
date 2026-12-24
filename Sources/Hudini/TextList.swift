@@ -390,12 +390,7 @@ public final class TextList {
             width: max(0, bounds.width - 2 - (showsScrollBar ? scrollBar.width : 0)),
             height: max(0, bounds.height - 2)
         )
-        BeginScissorMode(
-            Int(clamping: textBounds.x),
-            Int(clamping: textBounds.y),
-            Int(clamping: textBounds.width),
-            Int(clamping: textBounds.height)
-        )
+        Clip.begin(textBounds)
         for index in firstLine..<endLine {
             let y = Int(clamping: bounds.y) + Self.padding + ((index - firstLine) * lineHeight)
             if lineItems[index] == selectedIndex {
@@ -403,7 +398,7 @@ public final class TextList {
             }
             theme.drawText(lines[index], x: Int(clamping: bounds.x) + Self.padding, y: y, size: fontSize, color: textColor)
         }
-        EndScissorMode()
+        Clip.end()
         if let geometry = scrollBar.geometry(in: bounds, position: scrollBarPosition) {
             scrollBar.draw(geometry, position: scrollBarPosition, theme: theme)
         }
