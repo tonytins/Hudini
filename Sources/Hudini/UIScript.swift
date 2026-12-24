@@ -831,6 +831,14 @@ public struct UIScript: Sendable {
         /// The pixel size the glyphs are made at when loaded, above 0. Text draws at its own size,
         /// scaled from this one.
         public let size: Int
+
+        /// The same font at the size that keeps text sharp at a scale. Load this one instead, so a cache of
+        /// fonts by resource keeps each scale's apart.
+        ///
+        /// - Parameter scale: The interface's scale.
+        public func scaled(by scale: InterfaceScale) -> FontResource {
+            FontResource(path: path, size: Int(clamping: (Float(size) * scale.factor).rounded(.up)))
+        }
     }
 
     /// A reference to an image asset resolved by the host game.

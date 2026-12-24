@@ -1,6 +1,6 @@
 # Interface scale
 
-**Status:** approved 2026-12-24. Phase 1 is built. **Date:** 2026-12-24.
+**Status:** approved 2026-12-24. Phases 1 and 2 are built. **Date:** 2026-12-24.
 
 `InterfaceScale` draws the whole interface larger, for people who can't read small text and for dense screens.
 
@@ -33,6 +33,8 @@ and buttons. CityLimits has over 800 placed controls, and a second set of them i
 - **One inside another replaces it**, rather than multiplying, so wrapping something twice does no harm.
 - **Text is measured in the interface's units.** raylib's text grows evenly with its size, so what fits at 100% fits at
   any scale with the same font.
+- **Edges land on whole pixels.** Lines of one thickness come out the same wherever they fall, so at 125% a thin line is
+  always 1 pixel, and at 150% always 2. Gaps and sizes can differ by a pixel instead, which shows far less.
 - **The pointer is `scale.pointer`**, and `GetMousePosition` still gives the screen's. raylib has a mouse scale that would
   have changed both, but it can't be read back, and raylib sets it itself for high-DPI windows on Windows and X11.
   Changing it would have put clicks in the wrong place there.
@@ -41,6 +43,10 @@ and buttons. CityLimits has over 800 placed controls, and a second set of them i
 
 - `scale.pointer` and `scale.screenSize` in place of raylib's, for what belongs to the interface.
 - `scale.pixels(under:)` for its own `BeginScissorMode`, and for drawing with a camera in a region.
+- Fonts, for sharp text. `resource.scaled(by: scale)` in its `loadFont` asks for the larger size. When the scale
+  changes, set each `theme` made with the new fonts, call `reloadFonts(_:)` on each view, and then unload the old ones.
+- `SetTextureFilter(texture, .bilinear)` on pictures it draws at sizes such as 125%. raylib's own setting repeats some
+  pixels and not others.
 - Opening and moving windows goes inside `apply` too, so they're placed by the scaled screen.
 
 ## What it can't do
@@ -50,6 +56,6 @@ Make room. An 800×600 window at 150% has 533×400 to fit the interface in, so a
 ## Phases
 
 - [x] Phase 1: The scale: drawing, pointer, clipping, and screen size
-- [ ] Phase 2: Sharp lines, fonts, and pictures
+- [x] Phase 2: Sharp lines, fonts, and pictures
 - [ ] Phase 3: Snapshots, and windows left off the screen when the size changes
 - [ ] Phase 4: A Text size setting in the city demo, and docs

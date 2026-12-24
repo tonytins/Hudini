@@ -577,3 +577,31 @@ private final class FontLoader {
     #expect(base.withFonts(from: try appearance("<Font name='a' path='a.ttf' size='9'/>"), loadFont: loader.load).font?.baseSize == 10)
     #expect(loader.requested.isEmpty)
 }
+
+@Test func aViewLoadsItsFontsAgainForALargerInterface() throws {
+    let board = try window("""
+        <List name='tiles' x='0' y='0' width='200' height='100' style='tile'/>
+        <List name='labels' x='0' y='100' width='200' height='50'/>
+        """, appearance: try Appearance(data: Data(fontAppearance.utf8)))
+    let scale = InterfaceScale(1.25)
+    let loader = FontLoader(failing: ["nothing"])
+    let view = UIView(script: board, theme: InterfaceTheme(font: fakeFont(10)), loadFont: loader.load)
+
+    view.reloadFonts { loader.load($0.scaled(by: scale)) }
+    #expect(loader.requested.last == UIScript.FontResource(path: "fonts/tiles.ttf", size: 60))
+    #expect(view.list(named: "tiles")?.theme.font?.baseSize == 60)
+    #expect(view.missingFonts.isEmpty)
+    // The theme's font is the host's to change.
+    #expect(view.list(named: "labels")?.theme.font?.baseSize == 10)
+
+    // One that can't be loaded falls back to the theme's, as at first.
+    view.reloadFonts { _ in nil }
+    #expect(view.list(named: "tiles")?.theme.font?.baseSize == 10)
+    #expect(view.missingFonts == ["tiles"])
+}
+
+@Test func aScaledFontIsNeverSmallerThanItsText() {
+    let font = UIScript.FontResource(path: "a.ttf", size: 15)
+    #expect(font.scaled(by: .normal) == font)
+    #expect(font.scaled(by: InterfaceScale(1.25)).size == 19)
+}

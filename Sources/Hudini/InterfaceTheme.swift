@@ -408,11 +408,16 @@ public struct InterfaceTheme: Sendable {
     ///   - color: The text's color.
     @MainActor
     public func drawText(_ text: String, x: Int, y: Int, size: Int, color: Color) {
+        // On whole pixels, so its letters stay as sharp as the font.
+        let corner = InterfaceScale.current.onPixels(Rectangle(x: Float(x), y: Float(y), width: 0, height: 0))
+        let place = Vector2(x: corner.x, y: corner.y)
         guard let font = loadedFont else {
-            DrawText(text, x, y, size, color)
+            // As raylib's DrawText does, but with a place that may be between units.
+            let size = max(size, 10)
+            DrawTextEx(GetFontDefault(), text, place, Float(size), Float(size / 10), color)
             return
         }
-        DrawTextEx(font, text, Vector2(x: Float(x), y: Float(y)), Float(size), fontSpacing, color)
+        DrawTextEx(font, text, place, Float(size), fontSpacing, color)
     }
 
     /// Returns how wide ``drawText(_:x:y:size:color:)`` draws `text`, in pixels.
@@ -471,10 +476,6 @@ public struct InterfaceTheme: Sendable {
         DrawLineEx(bottom, Vector2(x: left.x + unit * 7, y: left.y - unit * 3), 2, color)
     }
 
-    // raylib's automatic count falls to one segment per corner at small radii, which draws a
-    // straight diagonal, so a slider thumb would come out as a diamond.
-    private static let cornerSegments = 8
-
     /// Fills a shape with the theme's corners, or a plain rectangle when `cornerRadius` is zero.
     ///
     /// - Parameters:
@@ -484,10 +485,11 @@ public struct InterfaceTheme: Sendable {
     public func fillRectangle(_ bounds: Rectangle, _ color: Color) {
         let radius = cornerRadius(for: bounds)
         guard radius > 0 else {
-            DrawRectangleRec(bounds, color)
+            Shape.fill(bounds, color)
             return
         }
-        DrawRectangleRounded(bounds, radius * 2 / min(bounds.width, bounds.height), Self.cornerSegments, color)
+        let bounds = InterfaceScale.current.onPixels(bounds)
+        DrawRectangleRounded(bounds, radius * 2 / min(bounds.width, bounds.height), Shape.cornerSegments, color)
     }
 
     /// Outlines a shape with the theme's corners, drawing inside `bounds` as a square outline does.
@@ -498,19 +500,7 @@ public struct InterfaceTheme: Sendable {
     ///   - thickness: The outline's width, in pixels.
     @MainActor
     public func outlineRectangle(_ bounds: Rectangle, _ color: Color, thickness: Float = 1) {
-        // raylib draws a rounded outline outside its rectangle and a square one inside.
-        let inner = Rectangle(
-            x: bounds.x + thickness,
-            y: bounds.y + thickness,
-            width: bounds.width - (thickness * 2),
-            height: bounds.height - (thickness * 2)
-        )
-        let radius = cornerRadius(for: bounds) - thickness
-        guard radius > 0, inner.width > 0, inner.height > 0 else {
-            DrawRectangleLinesEx(bounds, thickness, color)
-            return
-        }
-        DrawRectangleRoundedLinesEx(inner, radius * 2 / min(inner.width, inner.height), Self.cornerSegments, thickness, color)
+        Shape.outline(bounds, color, thickness: thickness, radius: cornerRadius(for: bounds))
     }
 
     /// Fills a title bar, rounding only its top corners, from `titleBar` to `titleBarBottom`, the way
@@ -519,15 +509,18 @@ public struct InterfaceTheme: Sendable {
     public func fillTitleBar(_ bar: Rectangle) {
         let radius = cornerRadius(for: bar)
         guard radius > 0 || titleBarBottom != nil else {
-            DrawRectangleRec(bar, titleBar)
+            Shape.fill(bar, titleBar)
             return
         }
-        // raylib has no rounded gradient, so each row is its own rectangle, inset to follow the corner.
+        // raylib has no rounded gradient, so each row of pixels is its own rectangle, inset to follow the
+        // corner.
+        let scale = InterfaceScale.current
+        let bar = scale.pixels(under: bar)
         let rowCount = Int(clamping: bar.height)
         for row in 0..<max(rowCount, 0) {
-            let inset = Self.cornerInset(ofRow: row, radius: radius)
+            let inset = Self.cornerInset(ofRow: row, radius: radius * scale.factor)
             DrawRectangleRec(
-                Rectangle(x: bar.x + inset, y: bar.y + Float(row), width: bar.width - (inset * 2), height: 1),
+                scale.units(over: Rectangle(x: bar.x + inset, y: bar.y + Float(row), width: bar.width - (inset * 2), height: 1)),
                 titleBarColor(ofRow: row, rowCount: rowCount)
             )
         }
@@ -537,17 +530,20 @@ public struct InterfaceTheme: Sendable {
     /// corner by `radius` to follow the window's.
     @MainActor
     func fillSidebar(_ strip: Rectangle, radius: Float) {
+        let scale = InterfaceScale.current
+        let strip = scale.pixels(under: strip)
+        let radius = radius * scale.factor
         let rowCount = Int(clamping: strip.height)
         let cornerRows = min(Int(radius.rounded(.up)), rowCount)
         DrawRectangleRec(
-            Rectangle(x: strip.x, y: strip.y, width: strip.width, height: Float(rowCount - cornerRows)),
+            scale.units(over: Rectangle(x: strip.x, y: strip.y, width: strip.width, height: Float(rowCount - cornerRows))),
             titleBar
         )
         for row in 0..<cornerRows {
             // Counted up from the bottom, which is where the corner is.
             let inset = Self.cornerInset(ofRow: row, radius: radius)
             DrawRectangleRec(
-                Rectangle(x: strip.x + inset, y: strip.y + Float(rowCount - 1 - row), width: strip.width - inset, height: 1),
+                scale.units(over: Rectangle(x: strip.x + inset, y: strip.y + Float(rowCount - 1 - row), width: strip.width - inset, height: 1)),
                 titleBar
             )
         }

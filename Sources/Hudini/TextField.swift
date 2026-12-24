@@ -297,7 +297,7 @@ public final class TextField: FormLayoutControl {
         }
         if isFocused, Int(clamping: GetTime() * 2) % 2 == 0 {
             let caretX = x + textWidth + 2
-            DrawRectangle(caretX, y, 2, fontSize, textColor)
+            Shape.strip(Rectangle(x: Float(caretX), y: Float(y), width: 2, height: Float(fontSize)), textColor)
         }
     }
 

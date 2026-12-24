@@ -647,7 +647,7 @@ public final class MenuBar {
             let title = titleBounds(index, in: bounds)
             let isOpen = openMenu == index
             if isOpen {
-                DrawRectangleRec(title, theme.menuHighlight)
+                Shape.fill(title, theme.menuHighlight)
             }
             let color = isDisabled(named: menus[index].name) ? theme.secondaryText : isOpen ? theme.menuHighlightedText : theme.text
             drawLabel(
@@ -664,20 +664,21 @@ public final class MenuBar {
     private func drawStatusItem(_ item: StatusItem, in bounds: Rectangle) {
         if let drawStatusItem {
             drawStatusItem(item, bounds)
+            InterfaceScale.restore()
             return
         }
         if item.isSelected {
-            DrawRectangleRec(bounds, theme.selectedItem)
+            Shape.fill(bounds, theme.selectedItem)
         }
         var x = bounds.x + Self.statusPadding
         let top = bounds.y + (bounds.height - Float(fontSize)) / 2
         if let image = item.image {
             let width = Float(image.width) * Float(fontSize) / Float(max(image.height, 1))
-            DrawTexturePro(
+            Shape.picture(
                 image,
                 Rectangle(x: 0, y: 0, width: Float(image.width), height: Float(image.height)),
-                Rectangle(x: x, y: top, width: width, height: Float(fontSize)),
-                .zero, 0, theme.text
+                in: Rectangle(x: x, y: top, width: width, height: Float(fontSize)),
+                tint: theme.text
             )
             x += width + (item.title == nil ? 0 : Self.statusGap)
         }
@@ -706,7 +707,7 @@ public final class MenuBar {
             let row = entryBounds(index, of: menu, in: bar)
             guard case let .item(item) = entry else {
                 let y = Int(row.y + row.height / 2)
-                DrawRectangle(Int(row.x) + 4, y, Int(row.width) - 8, 1, theme.border)
+                Shape.strip(Rectangle(x: row.x.rounded(.towardZero) + 4, y: Float(y), width: row.width.rounded(.towardZero) - 8, height: 1), theme.border)
                 continue
             }
             let isHighlighted = highlightedEntry == index
@@ -743,7 +744,7 @@ public final class MenuBar {
         }
         let start = Int(textWidth(String(text[..<letter])))
         let width = Int(textWidth(String(text[letter])))
-        DrawRectangle(x + start, y + fontSize + 1, width, 1, color)
+        Shape.strip(Rectangle(x: Float(x + start), y: Float(y + fontSize + 1), width: Float(width), height: 1), color)
     }
 
     private static func matches(_ hotkey: Character?, _ character: Character) -> Bool {

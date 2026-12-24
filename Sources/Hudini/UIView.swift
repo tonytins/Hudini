@@ -69,6 +69,43 @@ public final class UIView {
     }
     private var labels: [String: String]
 
+    /// Loads the fonts the document's styles name again, such as larger ones for a new
+    /// ``InterfaceScale``.
+    ///
+    /// The theme's own fonts stay, so set ``theme`` as well. The host still owns the old fonts, and
+    /// unloads them once nothing draws with them.
+    ///
+    /// - Parameter loadFont: Supplies each font, as for
+    ///   ``init(script:theme:resolveString:loadImage:loadFont:)``. ``missingFonts`` lists those it can't.
+    public func reloadFonts(_ loadFont: (UIScript.FontResource) -> Font?) {
+        (namedFonts, missingFonts) = Self.loadFonts(of: script, with: loadFont)
+        // Setting the theme hands each control its font, and measures its text again.
+        let theme = theme
+        self.theme = theme
+    }
+
+    // The font of each control whose style names one, and the names of those that couldn't be loaded.
+    private static func loadFonts(
+        of script: UIScript,
+        with loadFont: (UIScript.FontResource) -> Font?
+    ) -> (byControl: [String: Font], missing: [String]) {
+        var fonts: [String: Font] = [:]
+        var missing: [String] = []
+        for (name, resource) in script.resources.fonts {
+            if let font = loadFont(resource), font.texture.id != 0 {
+                fonts[name] = font
+            } else {
+                missing.append(name)
+            }
+        }
+        let byControl: [String: Font] = script.controls.reduce(into: [:]) { result, control in
+            if let fontName = script.style(for: control)?.fontName, let font = fonts[fontName] {
+                result[control.name] = font
+            }
+        }
+        return (byControl, missing.sorted())
+    }
+
     // What a control with an `overflow` shows, kept until its text, room, or size changes. The
     // theme's fonts aren't compared, so setting the theme empties it.
     private struct ShownText {
@@ -113,7 +150,7 @@ public final class UIView {
     // Controls whose style asks for `font="monospace"`.
     private let monospaceNames: Set<String>
     // The appearance font each control's style names, for those whose font loaded.
-    private let namedFonts: [String: Font]
+    private var namedFonts: [String: Font]
     private let textures: [String: Texture2D]
     // The pictures the host supplies, which draw in place of the document's images.
     private var pictures: [String: Texture2D] = [:]
@@ -207,7 +244,7 @@ public final class UIView {
     /// The names of appearance fonts the host could not supply, in sorted order.
     ///
     /// Text in a style naming one of these draws in the theme's font instead.
-    public let missingFonts: [String]
+    public private(set) var missingFonts: [String]
 
     /// The names of string resources the host could not supply, in sorted order.
     ///
@@ -305,20 +342,7 @@ public final class UIView {
         var textAreas: [String: TextArea] = [:]
         let monospaceNames = Set(script.controls.filter { script.style(for: $0)?.font == .monospace }.map(\.name))
 
-        var fonts: [String: Font] = [:]
-        var missingFonts: [String] = []
-        for (name, resource) in script.resources.fonts {
-            if let font = loadFont(resource), font.texture.id != 0 {
-                fonts[name] = font
-            } else {
-                missingFonts.append(name)
-            }
-        }
-        let namedFonts: [String: Font] = script.controls.reduce(into: [:]) { result, control in
-            if let fontName = script.style(for: control)?.fontName, let font = fonts[fontName] {
-                result[control.name] = font
-            }
-        }
+        let (namedFonts, missingFonts) = Self.loadFonts(of: script, with: loadFont)
 
         let resolvedStyles = self.resolvedStyles
         for control in script.controls {
@@ -455,7 +479,7 @@ public final class UIView {
         self.textAreas = textAreas
         self.monospaceNames = monospaceNames
         self.namedFonts = namedFonts
-        self.missingFonts = missingFonts.sorted()
+        self.missingFonts = missingFonts
         self.textures = textures
         self.sizes = sizes
         // The appearance's scroll bar art, from the same textures as any image. A part whose
@@ -2656,8 +2680,8 @@ public final class UIView {
         }
         let bounds = panelBounds(at: origin)
         let style = resolvedStyles[name]
-        DrawRectangleRec(bounds, style?.backgroundColor ?? theme.panel)
-        DrawRectangleRec(Self.panelLine(of: bounds, edge: edge), style?.borderColor ?? theme.border)
+        Shape.fill(bounds, style?.backgroundColor ?? theme.panel)
+        Shape.strip(Self.panelLine(of: bounds, edge: edge), style?.borderColor ?? theme.border, keepsFarSide: edge != .bottom)
     }
 
     /// Draws the tooltip of the control the pointer has rested on, if any.
@@ -2705,16 +2729,13 @@ public final class UIView {
 
     private func drawImage(named name: String, state: UIScript.ButtonState, in bounds: Rectangle) {
         guard let texture = textures[name], let resource = script.resources.images[name] else {
-            DrawRectangleLinesEx(bounds, 1, theme.error)
+            Shape.outline(bounds, theme.error)
             return
         }
-        DrawTexturePro(
+        Shape.picture(
             texture,
             resource.sourceRectangle(for: state, textureWidth: Float(texture.width), textureHeight: Float(texture.height)),
-            bounds,
-            .zero,
-            0,
-            .white
+            in: bounds
         )
     }
 
@@ -2736,17 +2757,15 @@ public final class UIView {
 
     private func drawPicture(_ picture: Texture2D, in bounds: Rectangle, tint: Color = .white) {
         guard picture.id != 0, picture.width > 0, picture.height > 0 else {
-            DrawRectangleLinesEx(bounds, 1, theme.error)
+            Shape.outline(bounds, theme.error)
             return
         }
         let size = Vector2(x: Float(picture.width), y: Float(picture.height))
-        DrawTexturePro(
+        Shape.picture(
             picture,
             Rectangle(x: 0, y: 0, width: size.x, height: size.y),
-            Self.pictureBounds(size: size, in: bounds),
-            .zero,
-            0,
-            tint
+            in: Self.pictureBounds(size: size, in: bounds),
+            tint: tint
         )
     }
 

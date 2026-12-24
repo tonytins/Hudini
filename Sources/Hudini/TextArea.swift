@@ -514,11 +514,13 @@ public final class TextArea: FormLayoutControl {
         if isFocused, Int(clamping: GetTime() * 2) % 2 == 0,
            caretLine >= firstLine, caretLine < firstLine + visibleLineCount {
             let last = lines.last ?? ""
-            DrawRectangle(
-                lineX(last) + theme.textWidth(of: last, size: fontSize) + 2,
-                top + ((caretLine - firstLine) * lineHeight),
-                2,
-                fontSize,
+            Shape.strip(
+                Rectangle(
+                    x: Float(lineX(last) + theme.textWidth(of: last, size: fontSize) + 2),
+                    y: Float(top + ((caretLine - firstLine) * lineHeight)),
+                    width: 2,
+                    height: Float(fontSize)
+                ),
                 textColor
             )
         }

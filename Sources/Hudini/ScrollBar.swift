@@ -316,15 +316,16 @@ struct ScrollBar {
             Self.drawImage(track, in: geometry.track, source: Self.source(of: track, state: .normal))
         } else {
             let bar = geometry.bar
-            DrawRectangleGradientV(
-                Int(clamping: bar.x),
-                Int(clamping: bar.y),
-                Int(clamping: bar.width),
-                Int(clamping: bar.height),
-                Self.blend(theme.inputBackground, theme.border, 0.35),
-                Self.blend(theme.inputBackground, theme.border, 0.15)
+            let whole = Rectangle(
+                x: bar.x.rounded(.towardZero),
+                y: bar.y.rounded(.towardZero),
+                width: bar.width.rounded(.towardZero),
+                height: bar.height.rounded(.towardZero)
             )
-            DrawRectangleRec(Rectangle(x: bar.x, y: bar.y, width: 1, height: bar.height), theme.border)
+            let top = Self.blend(theme.inputBackground, theme.border, 0.35)
+            let bottom = Self.blend(theme.inputBackground, theme.border, 0.15)
+            DrawRectangleGradientEx(InterfaceScale.current.onPixels(whole), top, bottom, bottom, top)
+            Shape.strip(Rectangle(x: bar.x, y: bar.y, width: 1, height: bar.height), theme.border)
         }
 
         for (part, box, image) in [(Part.up, geometry.up, art?.up), (.down, geometry.down, art?.down)] {
@@ -358,7 +359,7 @@ struct ScrollBar {
         guard box.width > 0, box.height > 0 else {
             return
         }
-        DrawTexturePro(image.texture, source, box, Vector2(x: 0, y: 0), 0, Color(r: 255, g: 255, b: 255, a: 255))
+        Shape.picture(image.texture, source, in: box)
     }
 
     /// Draws a thumb image in three slices: its top and bottom `cap` pixels keep their height and
@@ -414,7 +415,7 @@ struct ScrollBar {
         DrawRectangleRounded(thumb, 1, 8, blend(theme.accent, white, 0.2))
         // The gloss: a bright stripe down the thumb's left, short of its rounded ends.
         if thumb.height > thumb.width + 2 {
-            DrawRectangleRec(
+            Shape.strip(
                 Rectangle(x: thumb.x + 2, y: thumb.y + (thumb.width / 2), width: 2, height: thumb.height - thumb.width),
                 blend(theme.accent, white, 0.6)
             )
@@ -426,18 +427,18 @@ struct ScrollBar {
         guard box.height >= 4 else {
             return
         }
-        let x = Int(clamping: box.x), y = Int(clamping: box.y)
-        let width = Int(clamping: box.width), height = Int(clamping: box.height)
-        DrawRectangle(x + 1, y, width - 1, height, blend(theme.inputBackground, theme.border, 0.1))
-        DrawRectangle(x + 1, pointsUp ? y + height - 1 : y, width - 1, 1, theme.border)
+        let x = box.x.rounded(.towardZero), y = box.y.rounded(.towardZero)
+        let width = box.width.rounded(.towardZero), height = box.height.rounded(.towardZero)
+        Shape.fill(Rectangle(x: x + 1, y: y, width: width - 1, height: height), blend(theme.inputBackground, theme.border, 0.1))
+        Shape.strip(Rectangle(x: x + 1, y: pointsUp ? y + height - 1 : y, width: width - 1, height: 1), theme.border, keepsFarSide: pointsUp)
 
-        // Four rows, one to seven pixels wide, centered.
+        // Four rows, one to seven units wide, centered.
         let rows = 4
-        let middle = x + 1 + ((width - 1) / 2)
-        let top = y + ((height - rows) / 2)
+        let middle = x + 1 + ((width - 1) / 2).rounded(.towardZero)
+        let top = y + ((height - Float(rows)) / 2).rounded(.towardZero)
         for row in 0..<rows {
-            let half = pointsUp ? row : rows - 1 - row
-            DrawRectangle(middle - half, top + row, (2 * half) + 1, 1, theme.text)
+            let half = Float(pointsUp ? row : rows - 1 - row)
+            Shape.fill(Rectangle(x: middle - half, y: top + Float(row), width: (2 * half) + 1, height: 1), theme.text)
         }
     }
 

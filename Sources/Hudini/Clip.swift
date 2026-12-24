@@ -9,8 +9,7 @@ enum Clip {
 
     /// The part of the screen drawing is kept to, or `nil` when it's kept to none.
     static var room: Rectangle? {
-        let factor = InterfaceScale.current.factor
-        return rooms.last.map { Rectangle(x: $0.x / factor, y: $0.y / factor, width: $0.width / factor, height: $0.height / factor) }
+        rooms.last.map(InterfaceScale.current.units(over:))
     }
 
     /// Keeps drawing inside `room`, and inside the room around it, until the matching ``end()``.

@@ -418,7 +418,15 @@ public final class TextList {
         for index in firstLine..<endLine {
             let y = Int(clamping: bounds.y) + Self.padding + ((index - firstLine) * lineHeight)
             if lineItems[index] == selectedIndex {
-                DrawRectangle(Int(clamping: textBounds.x), y, Int(clamping: textBounds.width), lineHeight, theme.selectedItem)
+                Shape.fill(
+                    Rectangle(
+                        x: textBounds.x.rounded(.towardZero),
+                        y: Float(y),
+                        width: textBounds.width.rounded(.towardZero),
+                        height: Float(lineHeight)
+                    ),
+                    theme.selectedItem
+                )
             }
             theme.drawText(lines[index], x: Int(clamping: bounds.x) + Self.padding, y: y, size: fontSize, color: textColor)
         }

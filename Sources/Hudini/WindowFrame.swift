@@ -801,8 +801,8 @@ public final class WindowFrame {
         if let view {
             let strip = menuBarBounds(in: bounds)
             if let strip {
-                let bottom = Int(clamping: strip.y + strip.height) - 1
-                DrawLine(Int(clamping: strip.x), bottom, Int(clamping: strip.x + strip.width), bottom, theme.border)
+                let bottom = (strip.y + strip.height).rounded(.towardZero) - 1
+                Shape.line(Vector2(x: strip.x.rounded(.towardZero), y: bottom), Vector2(x: (strip.x + strip.width).rounded(.towardZero), y: bottom), theme.border)
             }
             drawSidebar(in: bounds)
             let content = viewBounds(in: bounds)
@@ -826,7 +826,7 @@ public final class WindowFrame {
         let bottom = Int(clamping: grip.y + grip.height) - 4
         for row in 0..<3 {
             for column in 0...row {
-                DrawRectangle(right - (column * 4) - 1, bottom - ((row - column) * 4) - 1, 2, 2, color)
+                Shape.fill(Rectangle(x: Float(right - (column * 4) - 1), y: Float(bottom - ((row - column) * 4) - 1), width: 2, height: 2), color)
             }
         }
     }
@@ -839,8 +839,8 @@ public final class WindowFrame {
             return
         }
         theme.fillSidebar(strip, radius: theme.cornerRadius(for: bounds))
-        let edge = Int(clamping: strip.x + strip.width)
-        DrawLine(edge, Int(clamping: strip.y), edge, Int(clamping: strip.y + strip.height), theme.border)
+        let edge = (strip.x + strip.width).rounded(.towardZero)
+        Shape.line(Vector2(x: edge, y: strip.y.rounded(.towardZero)), Vector2(x: edge, y: (strip.y + strip.height).rounded(.towardZero)), theme.border)
         theme.outlineRectangle(bounds, theme.border)
         let mouse = UIView.drawingPointer
         Clip.begin(strip)
@@ -885,7 +885,8 @@ public final class WindowFrame {
         var bar = bounds
         bar.height = Float(WindowFrame.titleHeight)
         theme.fillTitleBar(bar)
-        DrawLine(Int(clamping: bounds.x), Int(clamping: bounds.y + Float(WindowFrame.titleHeight)), Int(clamping: bounds.x + bounds.width), Int(clamping: bounds.y + Float(WindowFrame.titleHeight)), theme.border)
+        let edge = (bounds.y + Float(WindowFrame.titleHeight)).rounded(.towardZero)
+        Shape.line(Vector2(x: bounds.x.rounded(.towardZero), y: edge), Vector2(x: (bounds.x + bounds.width).rounded(.towardZero), y: edge), theme.border)
         theme.outlineRectangle(bounds, theme.border)
         if showsCloseButton {
             drawButton(in: buttonBounds(bounds, slot: 0), fill: theme.closeButton, mark: theme.closeMark, mouse: mouse, isClose: true)
@@ -935,16 +936,17 @@ public final class WindowFrame {
     // A colored dot, as macOS has it: marked with an x for close, or a dash for minimize, while the
     // pointer is over it.
     private func drawButton(in button: Rectangle, fill: Color, mark: Color, mouse: Vector2, isClose: Bool) {
-        let (centerX, centerY) = (Int(clamping: button.x + Float(WindowFrame.buttonHit / 2)), Int(clamping: button.y + Float(WindowFrame.buttonHit / 2)))
-        DrawCircle(centerX, centerY, Float(WindowFrame.buttonRadius), fill)
+        let half = Float(WindowFrame.buttonHit / 2)
+        let center = Vector2(x: (button.x + half).rounded(.towardZero), y: (button.y + half).rounded(.towardZero))
+        DrawCircleV(center, Float(WindowFrame.buttonRadius), fill)
         guard CheckCollisionPointRec(mouse, button) else {
             return
         }
         if isClose {
-            DrawLine(centerX - 3, centerY - 3, centerX + 3, centerY + 3, mark)
-            DrawLine(centerX - 3, centerY + 3, centerX + 3, centerY - 3, mark)
+            Shape.line(Vector2(x: center.x - 3, y: center.y - 3), Vector2(x: center.x + 3, y: center.y + 3), mark)
+            Shape.line(Vector2(x: center.x - 3, y: center.y + 3), Vector2(x: center.x + 3, y: center.y - 3), mark)
         } else {
-            DrawLine(centerX - 3, centerY, centerX + 4, centerY, mark)
+            Shape.line(Vector2(x: center.x - 3, y: center.y), Vector2(x: center.x + 4, y: center.y), mark)
         }
     }
 
