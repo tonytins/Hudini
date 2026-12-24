@@ -116,6 +116,11 @@ private func demoResource(_ name: String) -> URL {
         .standardizedFileURL
 }
 
+/// One of the Sims demo's documents, which lean on the styles of the appearance they share.
+private func simsDocument(_ name: String) throws -> UIScript {
+    try UIScript(contentsOf: demoResource(name), appearance: Appearance(contentsOf: demoResource("appearance.xml")))
+}
+
 nonisolated private let tenByTen = "x='0' y='0' width='10' height='10'"
 
 private func document(_ body: String, root: String = "") -> Data {
@@ -643,7 +648,7 @@ func controlsWithoutAnImageNeedASize(element: String) {
 }
 
 @Test func viewBuildsControlsAndFindsThemByKind() throws {
-    let view = UIView(script: try UIScript(contentsOf: demoResource("chatdialog.uix")))
+    let view = UIView(script: try simsDocument("chatdialog.uix"))
 
     #expect(view.list(named: "chatHistory") != nil)
     #expect(view.textField(named: "chatEntry") != nil)
@@ -652,7 +657,7 @@ func controlsWithoutAnImageNeedASize(element: String) {
 }
 
 @Test func viewAppliesDocumentSettingsToTextFields() throws {
-    let view = UIView(script: try UIScript(contentsOf: demoResource("chatdialog.uix")))
+    let view = UIView(script: try simsDocument("chatdialog.uix"))
     let entry = try #require(view.textField(named: "chatEntry"))
 
     entry.text = String(repeating: "a", count: 500)
@@ -660,7 +665,7 @@ func controlsWithoutAnImageNeedASize(element: String) {
 }
 
 @Test func theChatHistoryScrollsByItsOwnBar() throws {
-    let view = UIView(script: try UIScript(contentsOf: demoResource("chatdialog.uix")))
+    let view = UIView(script: try simsDocument("chatdialog.uix"))
     let history = try #require(view.list(named: "chatHistory"))
     let origin = Vector2(x: 1000, y: 1000)
     let bounds = try #require(view.bounds(named: "chatHistory", at: origin))
@@ -711,7 +716,7 @@ func controlsWithoutAnImageNeedASize(element: String) {
 }
 
 @Test func chatDialogControlsFitInsideItsWindow() throws {
-    let chat = try UIScript(contentsOf: demoResource("chatdialog.uix"))
+    let chat = try simsDocument("chatdialog.uix")
     let view = UIView(script: chat)
 
     for control in chat.controls {
@@ -723,8 +728,8 @@ func controlsWithoutAnImageNeedASize(element: String) {
 
 // Both roadmap examples must work through the same model and view, with different compositions.
 @Test func chatAndLivePanelShareOneModelWithoutSharingALayout() throws {
-    let chat = try UIScript(contentsOf: demoResource("chatdialog.uix"))
-    let panel = try UIScript(contentsOf: demoResource("livepanel1024.uix"))
+    let chat = try simsDocument("chatdialog.uix")
+    let panel = try simsDocument("livepanel1024.uix")
     let chatView = UIView(script: chat)
     let panelView = UIView(script: panel)
 
@@ -732,27 +737,28 @@ func controlsWithoutAnImageNeedASize(element: String) {
     #expect(!chat.controls.contains { $0.type == .slider })
     #expect(panel.controls.contains { $0.type == .region })
     #expect(!chat.controls.contains { $0.type == .region })
-    #expect(chatView.missingImages.isEmpty)
+    #expect(chatView.missingImages.count == chat.resources.images.count)
     #expect(panelView.missingImages.count == panel.resources.images.count)
-    #expect(panelView.textField(named: "statusBarTimerEntry") != nil)
+    #expect(chatView.textField(named: "chatEntry") != nil)
+    #expect(panel.control(named: "status")?.type == .text)
 }
 
 @Test func demoDocumentsUseNoAttributesTheReaderIgnores() throws {
-    for name in ["chatdialog.uix", "livepanel1024.uix"] {
-        #expect(try UIScript(contentsOf: demoResource(name)).ignoredAttributes.isEmpty, "\(name)")
+    for name in ["chatdialog.uix", "livepanel1024.uix", "modes.uix"] {
+        #expect(try simsDocument(name).ignoredAttributes.isEmpty, "\(name)")
     }
 }
 
 @Test func livePanelReadsWithTheCurrentModel() throws {
-    let panel = try UIScript(contentsOf: demoResource("livepanel1024.uix"))
+    let panel = try simsDocument("livepanel1024.uix")
 
     #expect(panel.window.size.width == 1024)
-    #expect(panel.controls.count == 14)
-    #expect(panel.visuals.count == 4)
+    #expect(panel.boxes.map(\.name) == ["needsBox", "peopleBox", "eodBox"])
+    #expect(panel.control(named: "face")?.type == .region)
     #expect(panel.control(named: "peopleList")?.type == .region)
-    #expect(panel.resources.images["nextPage"]?.stateCount == 4)
+    #expect(panel.resources.images["eodHelp"]?.stateCount == 4)
     #expect(panel.resources.images.values.allSatisfy { $0.assetID == nil && $0.path?.hasPrefix("demo/") == true })
-    #expect(panel.control(named: "nextPage")?.frame.width == nil)
+    #expect(panel.control(named: "eodHelp")?.frame.width == nil)
 }
 
 // MARK: Text list
@@ -895,7 +901,7 @@ private func row(_ row: Int, of bounds: Rectangle) -> Vector2 {
 }
 
 @Test func demoMoveWindowDeclaresWhatItNeeds() throws {
-    let moveLot = try UIScript(contentsOf: demoResource("movelot.uix"))
+    let moveLot = try simsDocument("movelot.uix")
 
     #expect(moveLot.ignoredAttributes.isEmpty)
     #expect(moveLot.control(named: "lotChoices")?.isSelectable == true)
@@ -2075,7 +2081,7 @@ private func tooltipView() throws -> UIView {
 
 @Test func theDemoModePanelsLoadCleanly() throws {
     for name in ["statspanel.uix", "optionspanel.uix"] {
-        let panel = try UIScript(contentsOf: demoResource(name))
+        let panel = try simsDocument(name)
         #expect(panel.ignoredAttributes.isEmpty)
         #expect(panel.window.size.height == 160)
     }
@@ -2525,11 +2531,34 @@ private func managedFrame(_ body: String = "<TextField name='entry' x='0' y='0' 
     ])
 }
 
-@Test(arguments: ["menu.uix"]
-    + ["tools", "overview", "status", "budget", "confirm", "demand", "help", "citypanel", "meet", "petition", "opinion"].map { "city/\($0).uix" }
+@Test func theDemoMenuNeedsNoAppearance() throws {
+    let menu = try UIScript(contentsOf: demoResource("menu.uix"))
+
+    #expect(menu.ignoredAttributes.isEmpty)
+    #expect(menu.forms.map(\.cancelButton) == ["quit"])
+}
+
+// Every pair of colors the Sims demo's windows put text in, whatever accent its options pick.
+@Test func theSimsDemosColorsRead() throws {
+    let appearance = try Appearance(contentsOf: demoResource("appearance.xml"))
+    let theme = InterfaceTheme.standard.withAppearance(appearance, mode: nil) { _ in nil }
+    let grounds = [theme.panel, try #require(theme.panelBottom), theme.page, theme.inputBackground]
+
+    for ground in grounds {
+        for text in [theme.text, theme.secondaryText, theme.good, theme.error] {
+            #expect(InterfaceTheme.contrast(text, ground) >= 4.5, "\(text) on \(ground)")
+        }
+    }
+    for bar in [theme.titleBar, try #require(theme.titleBarBottom)] {
+        #expect(InterfaceTheme.contrast(theme.titleText, bar) >= 4.5)
+    }
+    #expect(InterfaceTheme.contrast(theme.backTitleText, theme.backTitleBar) >= 4.5)
+}
+
+@Test(arguments: ["tools", "overview", "status", "budget", "confirm", "demand", "help", "citypanel", "meet", "petition", "opinion", "settings"].map { "city/\($0).uix" }
     + ["notes", "lamp", "about", "help"].map { "pearos/\($0).uix" })
-func demoMenuCityAndPearOSDocumentsLoadCleanly(name: String) throws {
-    // The menu and the city lean on the styles of the appearance they share.
+func demoCityAndPearOSDocumentsLoadCleanly(name: String) throws {
+    // The city leans on the styles of the appearance its documents share.
     let appearance = name.hasPrefix("pearos/") ? nil : try Appearance(contentsOf: demoResource("city/appearance.xml"))
     let loaded = try UIScript(contentsOf: demoResource(name), appearance: appearance)
 

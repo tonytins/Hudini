@@ -393,7 +393,8 @@ windows.workArea = Rectangle(x: 0, y: 30, width: screenWidth, height: screenHeig
 The demo in [`Demo`](Demo) opens on a menu with four runnable demos. It's a package
 of its own, so games that depend on Hudini don't build it. From the repository's
 root, run it with `swift run --package-path Demo hudini-demo`, or skip the menu with
-`--demo sims`, `--demo city`, `--demo pearos`, or `--demo opal`.
+`--demo sims`, `--demo city`, `--demo pearos`, or `--demo opal`. The menu is in Hudini's
+default look, and its Look buttons switch between the dark one and its light twin.
 
 - **The Sims style:** a property chat window over a control panel with live,
   statistics, and options modes, all loaded from UIScript XML. Click the lemonade

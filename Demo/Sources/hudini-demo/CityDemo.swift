@@ -8,7 +8,7 @@
 //   keeps clicks on them off the map. The manager's work area ends above the status bar, so windows
 //   can't be dragged under it. The tool palette is a <Grid> of buttons. The demo draws the
 //   zones' buttons itself, as circles in their map colors, through UIView.drawButton. Pressing a
-//   button chooses that tool, and the demo selects it.
+//   button chooses that tool, and the demo selects it, which fills it with the accent.
 // - Windows run by a WindowManager, each a small class with its own handler, so its logic lives with
 //   it rather than in one big switch in the game loop:
 //   - BudgetWindow (city/budget.uix) is modal, and the city pauses while any modal window is open.
@@ -43,7 +43,7 @@ import Foundation
 import Hudini
 import Raylib
 
-/// The look the menu and the city share, from CityLimits.
+/// The city's look, from CityLimits.
 let cityAppearance: Appearance = {
     do {
         guard let url = Bundle.module.url(forResource: "appearance", withExtension: "xml", subdirectory: "city") else {
@@ -89,6 +89,11 @@ private func show(_ theme: InterfaceTheme, in frame: WindowFrame, at scale: Inte
     if let view = frame.view {
         show(theme, in: view, at: scale)
     }
+}
+
+/// Writes money coming in or going out, such as +$35 or -$1,200.
+func signed(_ amount: Int) -> String {
+    "\(amount < 0 ? "-" : "+")$\(grouped(abs(amount)))"
 }
 
 /// Writes a whole number with thousands separators, such as 20,000.
@@ -163,12 +168,12 @@ enum Tool: String, CaseIterable {
 
     var label: String {
         switch self {
-        case .residential: "Homes, $\(cost)"
-        case .commercial: "Shops, $\(cost)"
-        case .industrial: "Industry, $\(cost)"
-        case .road: "Road, $\(cost)"
-        case .park: "Park, $\(cost)"
-        case .bulldoze: "Bulldoze, $\(cost)"
+        case .residential: "Homes"
+        case .commercial: "Shops"
+        case .industrial: "Industry"
+        case .road: "Road"
+        case .park: "Park"
+        case .bulldoze: "Bulldoze"
         }
     }
 }
@@ -263,6 +268,11 @@ final class City {
     /// What roads and parks cost each month, at their funding.
     var upkeep: Int {
         Int((Float(count(.road)) * roadFunding / 100) + (Float(count(.park)) * 5 * parkFunding / 100))
+    }
+
+    /// What's left each month, below zero when the city spends more than it takes in.
+    var balance: Int {
+        income - upkeep
     }
 
     func resetBudget() {
@@ -654,11 +664,9 @@ final class BudgetWindow {
         view.setText("\(Int(city.taxRate))%", named: "taxValue")
         view.setText("\(Int(city.roadFunding))%", named: "roadsValue")
         view.setText("\(Int(city.parkFunding))%", named: "parksValue")
-        view.setText("Taxes bring in $\(grouped(city.income)) a month", named: "income")
-        view.setText("Roads and parks cost $\(grouped(city.upkeep)) a month", named: "upkeep")
-        let balance = city.income - city.upkeep
-        view.setText("Each month: \(balance < 0 ? "-" : "+")$\(grouped(abs(balance)))", named: "balance")
-        view.setStyle(balance < 0 ? "loss" : "gain", named: "balance")
+        view.setText("\(signed(city.balance)) a month", named: "balance")
+        view.setStyle(city.balance < 0 ? "largeLoss" : "largeGain", named: "balance")
+        view.setText("Taxes bring in $\(grouped(city.income)), and upkeep costs $\(grouped(city.upkeep))", named: "summary")
     }
 }
 
@@ -983,8 +991,8 @@ final class CityPanelWindow {
     }
 
     func show(_ city: City) {
-        view.setText(city.founded, named: "founded")
-        view.setText(grouped(city.population), named: "population")
+        view.setText("\(grouped(city.population)) \(city.population == 1 ? "person" : "people")", named: "population")
+        view.setText("Founded in \(city.founded)", named: "founded")
         view.setText(grouped(city.zonedCount), named: "zones")
         view.setText(grouped(city.count(.road)), named: "roads")
         showLevels()
@@ -1103,12 +1111,15 @@ final class CityDemo {
             guard let zone = Tool(rawValue: name), [.residential, .commercial, .industrial].contains(zone) else {
                 return false
             }
+            let theme = tools.theme
             let center = Vector2(x: bounds.x + (bounds.width / 2), y: bounds.y + (bounds.height / 2))
-            DrawCircleV(center, (min(bounds.width, bounds.height) / 2) - 3, zone.tile.color)
-            if state == .pressed || state == .hovered {
-                let theme = tools.theme
-                theme.outlineRectangle(bounds, state == .pressed ? theme.accent : theme.border)
+            let radius = (min(bounds.width, bounds.height) / 2) - 5
+            theme.fillRectangle(bounds, state == .pressed ? theme.accent : theme.inputBackground)
+            theme.outlineRectangle(bounds, state == .normal ? theme.border : theme.accent)
+            if state == .pressed {
+                DrawCircleV(center, radius + 2, theme.accentText)
             }
+            DrawCircleV(center, radius, zone.tile.color)
             return true
         }
         overview = makeCityView(loadCityScript(named: "overview"), theme: theme)
@@ -1387,6 +1398,7 @@ final class CityDemo {
             tools.setSelected(each == chosen, named: each.rawValue)
         }
         tools.setText(chosen.label, named: "toolName")
+        tools.setText("$\(chosen.cost) a tile", named: "toolCost")
     }
 
     private func setSpeed(_ chosen: Int) {
@@ -1400,6 +1412,8 @@ final class CityDemo {
         status.setText(city.date, named: "date")
         status.setText(city.name, named: "cityName")
         status.setText("$\(grouped(city.funds))", named: "funds")
+        status.setText(signed(city.balance), named: "net")
+        status.setStyle(city.balance < 0 ? "loss" : "gain", named: "net")
         status.setText("Pop \(grouped(city.population))", named: "population")
         status.setText(windows.hasModal ? "Paused" : ["Paused", "Normal", "Fast"][speed], named: "state")
         demand.show(city)

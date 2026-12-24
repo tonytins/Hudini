@@ -294,8 +294,9 @@ game's. The rules are in [UIScript Extended](uiscript/UIX.md#keyboard). In Swift
 - `WindowManager` gives Tab to a modal window always, and to any other front window once a
   control in it has the keyboard. When a window closes, the one behind it gets back the
   place Tab had reached.
-- On its own, a view takes Tab once one of its controls has the keyboard, such as a field
-  given it with `setFocused(true)`.
+- On its own, a view takes Tab once one of its controls has the keyboard. Give it to one
+  with `focus(named:)` when the view is first shown, as the demo's menu does with its first
+  row.
 - `clearFocus()` takes the keyboard away from every control.
 - The ring is in the theme's accent, just outside the control, buttons the game draws
   itself included. Leave 3 pixels around a control so nothing important is under it.
@@ -654,7 +655,7 @@ let view = UIView(script: chat, loadImage: textures.load) // Cache: windows shar
 A part with no image, or whose image couldn't be loaded, is drawn as the classic bar
 draws it, from the theme. The demo's Sims windows read with
 [`appearance.xml`](../Demo/Sources/hudini-demo/Resources/appearance.xml), which uses
-packed art, and Move Lot overrides its slider.
+packed art, and Find a Lot overrides its slider.
 
 #### Packed art
 

@@ -373,7 +373,10 @@ together: one thing leads, what's chosen is filled, and color means something. T
 - [x] Make slate the default look, with a light twin and ready-made styles. Tests hold every
   pair of colors in both to a contrast of 4.5, and both were checked on Linux beside the
   mock-ups, at 100% and 200%.
-- [ ] Give the demo's menu the default look, and its Sims style a look of its own.
+- [x] Give the demo's menu the default look, dark or light, and its Sims style a look of its
+  own, and let what matters lead in the CityLimits style's budget and city panel. Checked on
+  Linux in every scene, and with keys and clicks in the menu, the Sims style's chat, modes,
+  and Find a Lot, and the city's budget and tools.
 
 ## Later
 

@@ -12,15 +12,13 @@
   <ToolbarItem name="neighboursTab" title="Neighbours" tab="neighbours"/>
 
   <Tab name="city">
-    <Box name="figures" x="12" y="12" width="396" height="106" style="list"/>
-    <Text name="foundedLabel" x="24" y="22" width="120" height="14" style="dim" text="Founded"/>
-    <Text name="founded" x="152" y="22" width="244" height="14" style="value"/>
-    <Text name="populationLabel" x="24" y="46" width="120" height="14" style="dim" text="Population"/>
-    <Text name="population" x="152" y="46" width="244" height="14" style="value"/>
-    <Text name="zonesLabel" x="24" y="70" width="120" height="14" style="dim" text="Zoned tiles"/>
-    <Text name="zones" x="152" y="70" width="244" height="14" style="value"/>
-    <Text name="roadsLabel" x="24" y="94" width="120" height="14" style="dim" text="Road tiles"/>
-    <Text name="roads" x="152" y="94" width="244" height="14" style="value"/>
+    <Text name="population" x="14" y="10" width="392" height="22" style="largeHeading"/>
+    <Text name="founded" x="14" y="35" width="392" height="16" style="dim"/>
+    <Box name="figures" x="12" y="62" width="396" height="62" style="list"/>
+    <Text name="zonesLabel" x="24" y="72" width="120" height="16" style="dim" text="Zoned tiles"/>
+    <Text name="zones" x="152" y="72" width="244" height="16" style="value"/>
+    <Text name="roadsLabel" x="24" y="98" width="120" height="16" style="dim" text="Road tiles"/>
+    <Text name="roads" x="152" y="98" width="244" height="16" style="value"/>
   </Tab>
 
   <Tab name="ordinances">

@@ -2048,6 +2048,23 @@ public final class UIView {
         return true
     }
 
+    /// Gives a control the keyboard as Tab would, with the ring around it, so Tab goes on from there.
+    ///
+    /// Use it when a view without a ``WindowManager`` is first shown and has no field to type in, such as a
+    /// game's menu: Tab is the game's until something in the view has the keyboard.
+    ///
+    /// - Returns: `false`, with nothing changed, for a control that's hidden, disabled, or never takes the
+    ///   keyboard, or a name the document doesn't have.
+    @discardableResult
+    public func focus(named name: String) -> Bool {
+        guard takesKeyboard(name) else {
+            return false
+        }
+        focus(name)
+        scrollIntoView(name)
+        return true
+    }
+
     private func focus(_ name: String) {
         clearFocus()
         tabPlace = name

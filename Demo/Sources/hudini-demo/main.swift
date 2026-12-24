@@ -22,7 +22,7 @@
 //
 // --demo skips the menu. A scene also picks its demo, and a screenshot with neither shows the Sims
 // demo's live scene. Scenes are for checking the interface without input:
-// - menu: the opening menu.
+// - menu and menulight: the opening menu, in the default look and its light twin.
 // - The Sims demo: live, stats, options, stand, standwindow, movelot, and accent, which shows the
 //   options panel after its Accent Color button is pressed.
 // - The city demo: city, citybudget, cityconfirm, cityordinances, citylevels, citypetition,
@@ -30,8 +30,8 @@
 // - PearOS: pearos, pearosmenu, pearoshelp, pearoswindow, and pearosdark. See PearOS.swift.
 // - Opal 3.1: opal, opalmenu, and opalstep. See Opal.swift.
 // --pointer holds the pointer in place, and a screenshot then waits long enough to show a tooltip.
-// --font draws the interface in a font file, such as a .ttf. The menu, the
-// city, the Sims demo, and PearOS take their fonts from their appearances, which win over --font, so it shows on Opal.
+// --font draws the interface in a font file, such as a .ttf. The menu shows Hudini's own font, and the
+// city, the Sims demo, and PearOS take theirs from their appearances, which win over --font, so it shows on Opal.
 // --monospace-font draws text whose style asks for `font="monospace"`, such as the options panel's
 // notes, in a fixed-width font file.
 
@@ -59,7 +59,7 @@ func logProblems(in script: UIScript, file: String) {
     }
 }
 
-/// The Sims demo's shared appearance: its windows' scroll bar art.
+/// The Sims demo's shared appearance: its windows' colors, fonts, styles, and scroll bar art.
 func loadAppearance() -> Appearance {
     do {
         guard let url = Bundle.module.url(forResource: "appearance", withExtension: "xml") else {
@@ -155,27 +155,26 @@ func makePlaceholderTexture(for resource: UIScript.ImageResource) -> Texture2D {
 /// Placeholder scroll bar art for appearance.xml, shaped like The Sims Online's gizmo bar. Arrows
 /// are four 21x8 slices (normal, pressed, hovered, disabled) with a flat triangle in each. The
 /// slider is one 13x96 image: a channel with rounded ends in its top 72 rows, which the bar cuts in
-/// thirds so the ends keep their shape, and an 11x18 thumb with grip lines in its bottom 24.
-/// Move Lot's own slider has an orange thumb.
+/// thirds so the ends keep their shape, and an 11x18 thumb in its bottom 24.
+/// Find a Lot's own slider has a blue thumb.
 func makeScrollBarPlaceholder(path: String, stateCount: Int) -> Texture2D {
-    let ink = Color(r: 255, g: 249, b: 157, a: 255)
-    let edge = Color(r: 119, g: 136, b: 153, a: 255)
+    let ink = Color(r: 255, g: 255, b: 255, a: 255)
     let clear = Color(r: 0, g: 0, b: 0, a: 0)
     if path.contains("up") || path.contains("down") {
         let (width, height) = (21, 8)
         let states = [
-            Color(r: 55, g: 72, b: 90, a: 255),
-            Color(r: 30, g: 42, b: 54, a: 255),
-            Color(r: 82, g: 104, b: 128, a: 255),
-            Color(r: 46, g: 50, b: 56, a: 255),
+            Color(r: 85, g: 96, b: 188, a: 255),
+            Color(r: 67, g: 77, b: 166, a: 255),
+            Color(r: 95, g: 107, b: 200, a: 255),
+            Color(r: 135, g: 146, b: 210, a: 255),
         ]
-        var image = GenImageColor(width * max(stateCount, 1), height, states[0])
+        var image = GenImageColor(width * max(stateCount, 1), height, clear)
         defer { UnloadImage(image) }
         for slice in 0..<max(stateCount, 1) {
             let x = slice * width
-            ImageDrawRectangle(&image, x, 0, width, height, states[min(slice, states.count - 1)])
-            ImageDrawRectangleLines(&image, Rectangle(x: Float(x), y: 0, width: Float(width), height: Float(height)), 1, edge)
-            let triangleInk = slice == 3 ? Color(r: 110, g: 110, b: 110, a: 255) : ink
+            let color = states[min(slice, states.count - 1)]
+            drawRounded(&image, x: x, y: 0, width: width, height: height, color)
+            let triangleInk = slice == 3 ? Color(r: 198, g: 206, b: 243, a: 255) : ink
             // Four rows, 1 to 7 pixels wide, wide and flat like TSO's.
             for row in 0..<4 {
                 let half = path.contains("up") ? row : 3 - row
@@ -188,35 +187,26 @@ func makeScrollBarPlaceholder(path: String, stateCount: Int) -> Texture2D {
     let (width, height) = (13, 96)
     var image = GenImageColor(width, height, clear)
     defer { UnloadImage(image) }
-    let channel = Color(r: 203, g: 214, b: 228, a: 255)
-    ImageDrawRectangle(&image, 0, 4, width, 64, channel)
-    ImageDrawRectangle(&image, 0, 4, 1, 64, edge)
-    ImageDrawRectangle(&image, width - 1, 4, 1, 64, edge)
-    // Rounded ends, narrowing over four rows at the top and bottom of the 72-row track.
-    for row in 0..<4 {
-        let inset = 3 - row
-        ImageDrawRectangle(&image, inset, row, width - (2 * inset), 1, row == 0 ? edge : channel)
-        ImageDrawRectangle(&image, inset, 71 - row, width - (2 * inset), 1, row == 0 ? edge : channel)
-        ImageDrawRectangle(&image, inset, row, 1, 1, edge)
-        ImageDrawRectangle(&image, width - 1 - inset, row, 1, 1, edge)
-        ImageDrawRectangle(&image, inset, 71 - row, 1, 1, edge)
-        ImageDrawRectangle(&image, width - 1 - inset, 71 - row, 1, 1, edge)
-    }
-    let fill = path.contains("private") ? Color(r: 214, g: 120, b: 48, a: 255) : Color(r: 64, g: 150, b: 170, a: 255)
-    let cap = Color(r: fill.r / 2, g: fill.g / 2, b: fill.b / 2, a: 255)
+    // A channel narrower than the thumb, so the thumb stands out on it.
+    drawRounded(&image, x: 3, y: 0, width: 7, height: 72, Color(r: 135, g: 146, b: 210, a: 255))
+    let fill = path.contains("private") ? Color(r: 67, g: 77, b: 166, a: 255) : Color(r: 28, g: 122, b: 60, a: 255)
     // The thumb fills rows 75 to 92, 11 wide and centered, as TSO's art does.
-    ImageDrawRectangle(&image, 1, 75, 11, 18, fill)
-    ImageDrawRectangle(&image, 1, 75, 11, 2, cap)
-    ImageDrawRectangle(&image, 1, 91, 11, 2, cap)
-    for y in [80, 83, 86] {
-        ImageDrawRectangle(&image, 3, y, 7, 1, ink)
-    }
+    drawRounded(&image, x: 1, y: 75, width: 11, height: 18, fill)
     return LoadTextureFromImage(image)
+}
+
+/// Fills a rectangle of placeholder art with its corners cut by two pixels.
+func drawRounded(_ image: inout Image, x: Int, y: Int, width: Int, height: Int, _ color: Color) {
+    ImageDrawRectangle(&image, x + 2, y, width - 4, height, color)
+    ImageDrawRectangle(&image, x + 1, y + 1, width - 2, height - 2, color)
+    ImageDrawRectangle(&image, x, y + 2, width, height - 4, color)
 }
 
 func makeButtonPlaceholder(path: String, stateCount: Int) -> Texture2D {
     let sliceSize = placeholderSliceSize(forPath: path)
-    var image = GenImageColor(sliceSize * stateCount, sliceSize, placeholderColor(forPath: "bar"))
+    // The debug bar's buttons sit on its own gray, and the rest on whatever is behind them.
+    let ground = path.contains("debug") ? placeholderColor(forPath: "bar") : Color(r: 0, g: 0, b: 0, a: 0)
+    var image = GenImageColor(sliceSize * stateCount, sliceSize, ground)
     defer { UnloadImage(image) }
     for (slice, color) in placeholderStateColors(forPath: path).enumerated() {
         let x = slice * sliceSize
@@ -229,12 +219,8 @@ func makeButtonPlaceholder(path: String, stateCount: Int) -> Texture2D {
         } else if path.contains("debugHelp") {
             ImageDrawCircle(&image, x + (sliceSize / 2), sliceSize / 2, sliceSize / 2, color)
         } else {
-            ImageDrawRectangle(&image, x, 0, sliceSize, sliceSize, color)
             // These buttons carry their own labels.
-            if !path.contains("eod") {
-                let mark = sliceSize / 3
-                ImageDrawRectangle(&image, x + mark, mark, mark, mark, Color(r: 255, g: 249, b: 157, a: 255))
-            }
+            drawRounded(&image, x: x, y: 0, width: sliceSize, height: sliceSize, color)
         }
     }
     return LoadTextureFromImage(image)
@@ -258,23 +244,14 @@ func placeholderStateColors(forPath path: String) -> [Color] {
         ]
     }
     return [
-        Color(r: 74, g: 104, b: 142, a: 255),
-        Color(r: 40, g: 62, b: 92, a: 255),
-        Color(r: 112, g: 150, b: 196, a: 255),
-        Color(r: 70, g: 72, b: 78, a: 255)
+        Color(r: 85, g: 96, b: 188, a: 255),
+        Color(r: 67, g: 77, b: 166, a: 255),
+        Color(r: 95, g: 107, b: 200, a: 255),
+        Color(r: 135, g: 146, b: 210, a: 255)
     ]
 }
 
 func placeholderColor(forPath path: String) -> Color {
-    if path.contains("moodPositive") {
-        return Color(r: 76, g: 175, b: 96, a: 255)
-    }
-    if path.contains("moodNegative") {
-        return Color(r: 201, g: 82, b: 74, a: 255)
-    }
-    if path.contains("divider") {
-        return Color(r: 96, g: 118, b: 148, a: 255)
-    }
     if path.contains("standOpen") {
         return Color(r: 240, g: 214, b: 90, a: 255)
     }
@@ -288,12 +265,6 @@ func placeholderColor(forPath path: String) -> Color {
 }
 
 func placeholderSize(forPath path: String) -> (width: Int, height: Int) {
-    if path.contains("mood") {
-        return (30, 30)
-    }
-    if path.contains("divider") {
-        return (2, 100)
-    }
     if path.contains("debugBackground") {
         return (2, 2)
     }
@@ -304,16 +275,13 @@ func placeholderSize(forPath path: String) -> (width: Int, height: Int) {
 }
 
 func placeholderSliceSize(forPath path: String) -> Int {
-    if path.contains("moodPanel") {
-        return 48
-    }
     if path.contains("debugSpeedArrow") {
         return 14
     }
     if path.contains("debugHelp") {
         return 20
     }
-    return path.contains("Page") ? 24 : 23
+    return 23
 }
 
 // The host's game state.
@@ -324,47 +292,76 @@ let residents = [
     "Maya", "Jordan", "Sam", "Riley", "Alex", "Casey", "Drew", "Taylor", "Morgan", "Quinn",
     "Avery", "Parker", "Reese", "Rowan", "Skyler", "Emery", "Finley", "Harper", "Jules", "Kai"
 ]
-let peoplePerPage = 16
-let peopleMarginX: Float = 12
-let peopleMarginY: Float = 11
+let peoplePerPage = 15
+let personStep: Float = 32
+let personRadius: Float = 14
 let lastPeoplePage = (residents.count - 1) / peoplePerPage
 var peoplePage = 0
 
+/// Draws text centered on `x`, in the theme's title font when it's bold.
+func drawCentered(_ text: String, x: Float, y: Float, size: Int, color: Color, isBold: Bool) {
+    let width = if isBold, let font = theme.titleFont {
+        MeasureTextEx(font, text, Float(size), theme.fontSpacing).x
+    } else {
+        Float(theme.textWidth(of: text, size: size))
+    }
+    drawText(text, x: x - (width / 2), y: y, size: size, color: color, isBold: isBold)
+}
+
+/// Draws text from `x`, in the theme's title font when it's bold.
+func drawText(_ text: String, x: Float, y: Float, size: Int, color: Color, isBold: Bool) {
+    if isBold, let font = theme.titleFont {
+        DrawTextEx(font, text, Vector2(x: x.rounded(), y: y.rounded()), Float(size), theme.fontSpacing, color)
+    } else {
+        theme.drawText(text, x: Int(x), y: Int(y), size: size, color: color)
+    }
+}
+
+/// Draws the face of whoever is being played, as their first initial, in a green ring while they're happy.
+func drawFace(in bounds: Rectangle) {
+    let center = Vector2(x: bounds.x + (bounds.width / 2), y: bounds.y + (bounds.height / 2))
+    let radius = min(bounds.width, bounds.height) / 2
+    DrawCircleV(center, radius, Color(r: 28, g: 122, b: 60, a: 255))
+    DrawCircleV(center, radius - 3, Color(r: 240, g: 201, b: 160, a: 255))
+    drawCentered(String(residents[0].prefix(1)), x: center.x, y: center.y - 14, size: 28, color: theme.text, isBold: true)
+}
+
+/// Draws each need over its bar. One that's low says so, and turns red.
 func drawNeeds(in bounds: Rectangle) {
     let columnWidth = bounds.width / 2
     let rowHeight = bounds.height / 4
     for (index, name) in needNames.enumerated() {
-        let x = bounds.x + (Float(index % 2) * columnWidth)
+        let x = bounds.x + (Float(index % 2) * (columnWidth + 6))
         let y = bounds.y + (Float(index / 2) * rowHeight)
-        theme.drawText(name, x: Int(x), y: Int(y) - 1, size: 11, color: theme.text)
-        let bar = Rectangle(x: x, y: y + 11, width: columnWidth - 10, height: 7)
-        DrawRectangleRec(bar, theme.inputBackground)
+        let isLow = needLevels[index] < 0.4
+        drawText(isLow ? "\(name) is low" : name, x: x, y: y, size: 13, color: isLow ? theme.error : theme.text, isBold: isLow)
+        let bar = Rectangle(x: x, y: y + 18, width: columnWidth - 6, height: 7)
+        theme.fillRectangle(bar, Color(r: 135, g: 146, b: 210, a: 255))
         var level = bar
         level.width *= needLevels[index]
-        DrawRectangleRec(level, needLevels[index] < 0.4 ? theme.error : Color(r: 63, g: 154, b: 75, a: 255))
+        theme.fillRectangle(level, isLow ? theme.error : Color(r: 46, g: 154, b: 80, a: 255))
     }
 }
 
+/// Draws this page's people as their initials, and names the one under the pointer, or the first.
 func drawPeople(in bounds: Rectangle) {
     let first = peoplePage * peoplePerPage
-    let onPage = residents[first..<min(first + peoplePerPage, residents.count)]
-    let spacing = (bounds.width - peopleMarginX) / Float(peoplePerPage)
-    for (offset, resident) in onPage.enumerated() {
-        let hue = Float((first + offset) * 47 % 360)
-        DrawCircle(
-            Int(bounds.x + peopleMarginX + (Float(offset) * spacing)),
-            Int(bounds.y + peopleMarginY),
-            10,
-            ColorFromHSV(hue, 0.45, 0.85)
-        )
-        theme.drawText(
-            String(resident.prefix(1)),
-            x: Int(bounds.x + peopleMarginX + (Float(offset) * spacing)) - 3,
-            y: Int(bounds.y + peopleMarginY) - 5,
-            size: 10,
-            color: Color(r: 23, g: 33, b: 42, a: 255)
-        )
+    let onPage = Array(residents[first..<min(first + peoplePerPage, residents.count)])
+    func center(_ offset: Int) -> Vector2 {
+        Vector2(x: bounds.x + personRadius + (Float(offset) * personStep), y: bounds.y + personRadius)
     }
+    let pointer = GetMousePosition()
+    let named = onPage.indices.first { CheckCollisionPointCircle(pointer, center($0), personRadius) } ?? 0
+    for (offset, resident) in onPage.enumerated() {
+        let place = center(offset)
+        let hue = Float((first + offset) * 47 % 360)
+        DrawCircleV(place, personRadius, offset == named ? theme.text : theme.titleBarBottom ?? theme.border)
+        DrawCircleV(place, personRadius - (offset == named ? 2 : 1), ColorFromHSV(hue, 0.4, 0.88))
+        drawCentered(String(resident.prefix(1)), x: place.x, y: place.y - 6, size: 12, color: theme.text, isBold: false)
+    }
+    // Kept inside the box at its left edge, where a long name would hang out of it.
+    let place = center(named)
+    drawCentered(onPage[named], x: max(place.x, bounds.x + 14), y: place.y + personRadius + 6, size: 14, color: theme.text, isBold: true)
 }
 
 var screenshot: String?
@@ -410,13 +407,14 @@ while let argument = arguments.popFirst() {
         fail("usage: hudini-demo [--demo sims|city|pearos|opal] [--screenshot <file.png>] [--scene <name>] [--pointer <x> <y>] [--font <file>] [--monospace-font <file>]")
     }
 }
+let menuScenes = ["menu", "menulight"]
 let simsScenes = ["live", "stats", "options", "stand", "standwindow", "movelot", "accent"]
 let cityScenes = ["city", "citybudget", "cityconfirm", "cityordinances", "citylevels", "citypetition", "citysettings", "citylarge"]
 let pearScenes = ["pearos", "pearosmenu", "pearoshelp", "pearoswindow", "pearosdark"]
 let opalScenes = ["opal", "opalmenu", "opalstep"]
 if let sceneArgument {
     let sceneDemo: DemoChoice?
-    if sceneArgument == "menu" {
+    if menuScenes.contains(sceneArgument) {
         sceneDemo = nil
     } else if simsScenes.contains(sceneArgument) {
         sceneDemo = .sims
@@ -464,6 +462,7 @@ func demoString(_ resource: UIScript.StringResource) -> String? {
 let appearance = loadAppearance()
 let chatScript = loadUIScript(named: "chatdialog", appearance: appearance)
 let panelScript = loadUIScript(named: "livepanel1024", appearance: appearance)
+let modesScript = loadUIScript(named: "modes", appearance: appearance)
 let statsScript = loadUIScript(named: "statspanel", appearance: appearance)
 let optionsScript = loadUIScript(named: "optionspanel", appearance: appearance)
 let moveLotScript = loadUIScript(named: "movelot", appearance: appearance)
@@ -510,17 +509,17 @@ func loadAppearanceFont(_ resource: UIScript.FontResource) -> Font? {
     return font
 }
 
-// The accents the options panel's Accent Color button steps through, starting with the city's. Each
-// is dark enough to read on the pale windows.
+// The accents the options panel's Accent Color button steps through. White words read on each, and each
+// stands out from the pale windows.
 let accents = [
+    Color(r: 28, g: 122, b: 60, a: 255),
     Color(r: 10, g: 82, b: 122, a: 255),
-    Color(r: 20, g: 80, b: 26, a: 255),
     Color(r: 122, g: 58, b: 10, a: 255),
     Color(r: 138, g: 30, b: 92, a: 255),
 ]
 var accentIndex = 0
 
-/// The menu and the city's look. The Sims demo makes its own once it starts.
+/// The city's look. The Sims demo makes its own once it starts.
 var theme = InterfaceTheme(monospaceFont: monospaceFont)
     .withAppearance(cityAppearance, mode: nil, loadFont: loadAppearanceFont)
 SetExitKey(.null)
@@ -535,9 +534,10 @@ func finishWithoutSimsDemo() -> Never {
     exit(screenshotFailed ? 1 : 0)
 }
 
+isMenuLight = sceneArgument == "menulight"
 // The menu picks a demo, unless --demo or --scene already did. The city demo and the desktops run
 // here and can come back to the menu. The Sims demo is the rest of this file, so it runs last.
-var demo = requestedDemo ?? showMenu(theme: theme, screenshot: sceneArgument == "menu" ? screenshot : nil)
+var demo = requestedDemo ?? showMenu(screenshot: menuScenes.contains(sceneArgument ?? "") ? screenshot : nil)
 var demoScene = sceneArgument
 while let current = demo, current != .sims {
     let backToMenu = switch current {
@@ -554,7 +554,7 @@ while let current = demo, current != .sims {
             .run(scene: demoScene, screenshot: screenshot) == .menu
     }
     demoScene = nil
-    demo = backToMenu ? showMenu(theme: theme, screenshot: nil) : nil
+    demo = backToMenu ? showMenu(screenshot: nil) : nil
 }
 guard demo == .sims else {
     finishWithoutSimsDemo()
@@ -562,9 +562,9 @@ guard demo == .sims else {
 SetWindowTitle("Hudini Demo - The Sims Style")
 
 /// The Sims demo's theme: its appearance's look and Comic Neue, in this accent, which the
-/// appearance leaves out.
+/// appearance leaves out. A chosen row in a list is filled with it.
 func makeSimsTheme(accent: Color) -> InterfaceTheme {
-    InterfaceTheme(accent: accent, monospaceFont: monospaceFont)
+    InterfaceTheme(accent: accent, selectedItem: accent, selectedItemText: .white, monospaceFont: monospaceFont)
         .withAppearance(appearance, mode: nil, loadFont: loadAppearanceFont)
 }
 theme = makeSimsTheme(accent: accents[accentIndex])
@@ -593,6 +593,7 @@ func makeView(_ script: UIScript) -> UIView {
 
 let chat = makeView(chatScript)
 let panel = makeView(panelScript)
+let modes = makeView(modesScript)
 let stats = makeView(statsScript)
 let options = makeView(optionsScript)
 let moveLot = makeView(moveLotScript)
@@ -604,11 +605,10 @@ guard let history = chat.list(named: "chatHistory"),
       chat.textField(named: "chatEntry") != nil else {
     fail("chatdialog.uix is missing a required property-chat control")
 }
-guard let statusMessage = panel.list(named: "statusBarMessageWindow"),
-      panel.textField(named: "statusBarTimerEntry") != nil,
-      panelScript.control(named: "previousPage") != nil,
-      panelScript.control(named: "nextPage") != nil else {
-    fail("livepanel1024.uix is missing a required live-panel control")
+let requiredPanelControls = ["face", "motives", "peopleList", "previousPage", "nextPage", "status", "eodMessage", "eodTimer"]
+guard requiredPanelControls.allSatisfy({ panelScript.control(named: $0) != nil }),
+      Mode.allCases.allSatisfy({ modesScript.control(named: $0.rawValue) != nil }) else {
+    fail("livepanel1024.uix or modes.uix is missing a required control")
 }
 let barSpeedButtons = ["SpeedSlow", "SpeedMedium", "SpeedFast"]
 let requiredBarControls = barSpeedButtons + ["LotName", "GameClock", "FloorName", "ObjectCount", "ErrorCount", "HelpButton"]
@@ -626,26 +626,18 @@ guard requiredStandControls.allSatisfy({ standScript.control(named: $0) != nil }
     fail("lemonadestand.uis is missing a required control or setting")
 }
 
-statusMessage.items = ["Maya is visiting"]
+panel.setText(residents[0], named: "personName")
+panel.setText("Happy", named: "moodValue")
+panel.setText("Here now, \(residents.count)", named: "peopleCount")
 
-guard let standMessage = panel.list(named: "messageWindow") else {
-    fail("livepanel1024.uix is missing a required live-panel control")
-}
-
-// The control panel shows one mode's panel at a time, chosen from the icon toolbar.
-enum Mode: Int, CaseIterable {
+// The control panel shows one mode's panel at a time, chosen from the strip over the lot. A mode's raw
+// value is its button's name in modes.uix.
+enum Mode: String, CaseIterable {
     case live, stats, options
-
-    var icon: String {
-        switch self {
-        case .live: "L"
-        case .stats: "S"
-        case .options: "O"
-        }
-    }
 }
 
 var mode = Mode.live
+modes.setSelected(true, named: mode.rawValue)
 
 func showMode(_ newMode: Mode) {
     guard newMode != mode else {
@@ -655,6 +647,8 @@ func showMode(_ newMode: Mode) {
     stats.clearFocus()
     options.clearFocus()
     stand.clearFocus()
+    modes.setSelected(false, named: mode.rawValue)
+    modes.setSelected(true, named: newMode.rawValue)
     mode = newMode
 }
 
@@ -664,10 +658,9 @@ enum StandPlacement {
 }
 
 var standPlacement = StandPlacement.closed
-let panelControlsBesideStand = ["eodHelp", "eodClose", "eodExpand", "timerEntry", "messageWindow"]
+let panelControlsBesideStand = ["eodBox", "eodHelp", "eodClose", "eodExpand", "eodTimer", "eodMessage"]
 let panelControlsWithoutStand = [
-    "needsLabel", "motives", "previousPage", "nextPage", "peopleList", "peopleListBackgroundImage",
-    "dividerImage", "statusBarTimerEntry", "statusBarMessageWindow"
+    "needsBox", "motives", "peopleCount", "status", "peopleBox", "previousPage", "nextPage", "peopleList"
 ]
 
 func placeStand(_ placement: StandPlacement) {
@@ -699,7 +692,7 @@ func showStand() {
     stand.setDisabled(standCups == 0, named: "ServeButton")
     stand.setHidden(standCups == 0, named: "StandOpenArt")
     stand.setHidden(standCups > 0, named: "StandClosedArt")
-    standMessage.items = [standCups > 0 ? "Thirsty customers are waiting." : "The jug is empty."]
+    panel.setText(standCups > 0 ? "Thirsty customers are waiting." : "The jug is empty.", named: "eodMessage")
 }
 
 stand.setValue(3, named: "PriceSlider")
@@ -707,6 +700,9 @@ showStand()
 
 for (name, score) in [("garden", 72), ("kitchen", 45), ("livingRoom", 88), ("bedroom", 30)] as [(String, Float)] {
     stats.setValue(score, named: name)
+    stats.setText("\(Int(score))", named: "\(name)Value")
+    stats.setStyle(score < 40 ? "lowScore" : "score", named: name)
+    stats.setStyle(score < 40 ? "warning" : "value", named: "\(name)Value")
 }
 
 func showVolume(_ value: Float, of slider: String) {
@@ -784,7 +780,7 @@ bar.setText("1st Floor", named: "FloorName")
 bar.setText("\(residents.count) Objects", named: "ObjectCount")
 reportSimulatedError("A simulated error, so the demo can show the bar opening by itself.")
 
-let window = WindowFrame(title: "Maple Street - Property Chat", theme: theme)
+let window = WindowFrame(title: "Maple Street", theme: theme)
 // A choice the player has to make or cancel on purpose, so the window has no close button. The
 // document's title field finds lots, so the frame wraps the view and drives it.
 let moveLotWindow = WindowFrame(view: moveLot)
@@ -835,7 +831,7 @@ func confirmMoveLot() {
     guard let selected = lotChoices.selectedIndex else {
         return
     }
-    window.title = "\(lotChoices.items[selected]) - Property Chat"
+    window.title = lotChoices.items[selected]
     closeMoveLot()
 }
 
@@ -847,7 +843,7 @@ standWindow.toolbarItems = ["Dock"]
 func showNextAccent() {
     accentIndex = (accentIndex + 1) % accents.count
     theme = makeSimsTheme(accent: accents[accentIndex])
-    for view in [chat, panel, stats, options, moveLot, bar, stand] {
+    for view in [chat, panel, modes, stats, options, moveLot, bar, stand] {
         view.theme = theme
     }
     for frame in [window, moveLotWindow, standWindow] {
@@ -902,10 +898,11 @@ while running && !WindowShouldClose() {
         at: Vector2(x: (screenSize.x - chatSize.x) / 2, y: (panelTop - chatSize.y) / 2)
     )
     let chatOrigin = Vector2(x: bounds.x, y: bounds.y)
-    let lotArea = Rectangle(x: 0, y: 0, width: screenSize.x, height: panelTop)
-    let toolbarItemCount = Mode.allCases.count
-    let toolbarBounds = IconToolbar.bounds(itemCount: toolbarItemCount, in: lotArea)
-    let isOverToolbar = CheckCollisionPointRec(pointer, toolbarBounds)
+    let modesBounds = Rectangle(
+        x: 12, y: panelTop - 12 - modes.windowSize.y, width: modes.windowSize.x, height: modes.windowSize.y
+    )
+    let modesOrigin = Vector2(x: modesBounds.x, y: modesBounds.y)
+    let isOverModes = CheckCollisionPointRec(pointer, modesBounds)
 
     let standPadding: Float = 8
     let standSize = Vector2(
@@ -994,10 +991,11 @@ while running && !WindowShouldClose() {
             }
         }
 
-        if IsMouseButtonPressed(MouseButton.left), !isOverBar, !isOverStandWindow, !CheckCollisionPointRec(pointer, bounds) {
-            if let index = IconToolbar.buttonIndex(at: pointer, itemCount: toolbarItemCount, in: lotArea),
-               let selected = Mode(rawValue: index) {
-                showMode(selected)
+        if !isOverBar, !isOverStandWindow, !CheckCollisionPointRec(pointer, bounds) {
+            for case let .pressed(control: name) in modes.update(at: modesOrigin) {
+                if let selected = Mode(rawValue: name) {
+                    showMode(selected)
+                }
             }
         }
 
@@ -1014,14 +1012,14 @@ while running && !WindowShouldClose() {
                 case .changed(control: "PriceSlider", value: _):
                     showStand()
                 case let .submitted(control: "SignEntry", text: sign):
-                    standMessage.items = ["The sign now reads: \(sign)"]
+                    panel.setText("The sign now reads: \(sign)", named: "eodMessage")
                 default:
                     break
                 }
             }
         }
 
-        if !CheckCollisionPointRec(pointer, bounds), !isOverBar, !isOverStandWindow, !isOverToolbar {
+        if !CheckCollisionPointRec(pointer, bounds), !isOverBar, !isOverStandWindow, !isOverModes {
             for event in modePanel.update(at: panelOrigin) {
                 switch event {
                 case .pressed(control: "moveLot"):
@@ -1068,7 +1066,7 @@ while running && !WindowShouldClose() {
 
     let isOverInterface = isOverBar
         || isOverStandWindow
-        || isOverToolbar
+        || isOverModes
         || CheckCollisionPointRec(pointer, bounds)
         || modePanel.containsPoint(pointer, origin: panelOrigin)
         || pointer.y >= panelTop
@@ -1082,8 +1080,8 @@ while running && !WindowShouldClose() {
     gameMinutes += Double(frameTime) * speedRates[speedIndex]
     let totalMinutes = Int(gameMinutes)
     let clock = String(format: "%02d:%02d", (totalMinutes / 60) % 24, totalMinutes % 60)
-    panel.setText(clock, named: "statusBarTimerEntry")
-    panel.setText(clock, named: "timerEntry")
+    panel.setText("\(residents[0]) is visiting, \(clock)", named: "status")
+    panel.setText(clock, named: "eodTimer")
     bar.setText(clock, named: "GameClock")
 
     if GetTime() > nextSimulatedError {
@@ -1100,9 +1098,13 @@ while running && !WindowShouldClose() {
         size: 14,
         color: Color(r: 255, g: 255, b: 255, a: 255)
     )
-    DrawRectangle(0, Int(panelTop), Int(screenSize.x), Int(panelHeight), theme.titleBarBottom ?? theme.titleBar)
+    // As tall as the screen has left, and fading as the windows do, under a line that ends the lot.
+    DrawRectangleGradientV(0, Int(panelTop), Int(screenSize.x), Int(panelHeight), theme.panel, theme.panelBottom ?? theme.panel)
+    DrawRectangle(0, Int(panelTop), Int(screenSize.x), 2, theme.titleBarBottom ?? theme.titleBar)
     modePanel.draw(at: panelOrigin) { name, regionBounds in
         switch name {
+        case "face":
+            drawFace(in: regionBounds)
         case "motives":
             drawNeeds(in: regionBounds)
         case "peopleList":
@@ -1114,23 +1116,11 @@ while running && !WindowShouldClose() {
     if standPlacement == .inPanel, mode == .live {
         stand.draw(at: standOrigin)
     }
-    IconToolbar.draw(
-        itemCount: toolbarItemCount,
-        selectedIndex: mode.rawValue,
-        mousePosition: pointer,
-        in: lotArea,
-        theme: theme
-    ) { index, iconBounds, color in
-        theme.drawText(
-            Mode.allCases[index].icon,
-            x: Int(iconBounds.x) + 15,
-            y: Int(iconBounds.y) + 11,
-            size: 20,
-            color: color
-        )
-    }
-    // The demo keeps these windows itself, so it says which is in front.
-    window.isInFront = !isMoveLotOpen
+    theme.fillRectangle(modesBounds, theme.panel)
+    theme.outlineRectangle(modesBounds, theme.border)
+    modes.draw(at: modesOrigin)
+    // The demo keeps these windows itself, so it says which is in front. The stand's is always over the chat.
+    window.isInFront = !isMoveLotOpen && standPlacement != .inWindow
     standWindow.isInFront = !isMoveLotOpen
     window.draw(in: bounds)
     chat.draw(at: chatOrigin)

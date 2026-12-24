@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- The look of the demo's menu and its city, taken from CityLimits: the theme, the fonts, and the
-     text styles their documents share. A window that needs a style to differ defines its own of
+<!-- The look of the demo's city, taken from CityLimits: the theme, the fonts, and the text styles its
+     documents share. A window that needs a style to differ defines its own of
      the same name. The colors of the map and the portraits are in CityDemo.swift.
 
      The fonts are Figtree, under the SIL Open Font License in fonts/Figtree-OFL.txt, with
@@ -25,9 +25,13 @@
   <Style name="figure" textColor="text" fontSize="body"/>
   <Style name="gain" textColor="good" font="bold" fontSize="body"/>
   <Style name="loss" textColor="warning" font="bold" fontSize="body"/>
+  <!-- The same two for the figure that leads a window. -->
+  <Style name="largeGain" textColor="good" font="bold" fontSize="largeTitle"/>
+  <Style name="largeLoss" textColor="warning" font="bold" fontSize="largeTitle"/>
   <Style name="cost" textColor="#96101A" fontSize="body"/>
   <Style name="dim" textColor="secondaryText" fontSize="body"/>
   <Style name="small" textColor="secondaryText" fontSize="caption"/>
+  <Style name="smallValue" textColor="text" font="bold" fontSize="caption"/>
 
   <!-- A list, or a box behind what belongs together, paler than the window it's in. -->
   <Style name="list" backgroundColor="inputBackground"/>
@@ -39,7 +43,7 @@
 
   <!-- Buttons. primary is a window's way on. -->
   <Style name="button" textColor="text" highlightedTextColor="accent" selectedTextColor="highlightedText" selectedBackgroundColor="accent" disabledTextColor="#6B7A93" backgroundColor="inputBackground" borderColor="border" fontSize="body"/>
-  <Style name="primary" textColor="#FFFFFF" highlightedTextColor="#C6DDEC" disabledTextColor="#9FB6C8" backgroundColor="accent" borderColor="accent" fontSize="body"/>
+  <Style name="primary" textColor="#FFFFFF" highlightedTextColor="#C6DDEC" disabledTextColor="#9FB6C8" backgroundColor="accent" borderColor="accent" font="bold" fontSize="body"/>
 
   <!-- The status bar's background. -->
   <Style name="bar" backgroundColor="panel" borderColor="border"/>

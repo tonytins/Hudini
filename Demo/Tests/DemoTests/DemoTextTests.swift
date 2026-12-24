@@ -18,11 +18,12 @@ private func demoResource(_ name: String) -> URL {
     let text = UIText(directory: directory)
     let tableIDs = try FileManager.default.contentsOfDirectory(atPath: directory.path)
         .compactMap { name in name.split(separator: "_").first.flatMap { Int($0) } }
+    let appearance = try Appearance(contentsOf: demoResource("appearance.xml"))
     let documents = [
-        try UIScript(contentsOf: demoResource("livepanel1024.uix")),
-        try UIScript(contentsOf: demoResource("statspanel.uix")),
-        try UIScript(contentsOf: demoResource("optionspanel.uix")),
-        try UIScript(contentsOf: demoResource("movelot.uix")),
+        try UIScript(contentsOf: demoResource("livepanel1024.uix"), appearance: appearance),
+        try UIScript(contentsOf: demoResource("statspanel.uix"), appearance: appearance),
+        try UIScript(contentsOf: demoResource("optionspanel.uix"), appearance: appearance),
+        try UIScript(contentsOf: demoResource("movelot.uix"), appearance: appearance),
         try UIScript(uisContentsOf: demoResource("lemonadestand.uis")),
         try UIScript(uisContentsOf: demoResource("debugbar.uis")),
         try UIScript(contentsOf: demoResource("pearos/notes.uix"))

@@ -44,6 +44,27 @@ private let everyKind = """
     #expect(view.snapshot(at: .zero).filter(\.isFocused).map(\.name) == ["field"])
 }
 
+@Test func aGameCanGiveAControlTheKeyboardAndTabGoesOnFromIt() throws {
+    let view = try view(everyKind)
+    #expect(!view.takesTab(.normal))
+    #expect(view.focus(named: "inRow"))
+    #expect(view.focusedControl == "inRow")
+    #expect(view.ringedControl == "inRow")
+    #expect(view.takesTab(.normal))
+    #expect(tabbing(view, count: 1) == ["slide"])
+}
+
+@Test func whatCantTakeTheKeyboardIsntGivenIt() throws {
+    let view = try view(everyKind)
+    view.setDisabled(true, named: "check")
+    view.setHidden(true, named: "last")
+    #expect(view.focus(named: "field"))
+    for name in ["label", "check", "last", "empty", "missing"] {
+        #expect(!view.focus(named: name), "\(name)")
+        #expect(view.focusedControl == "field")
+    }
+}
+
 @Test func shiftTabStartsAtTheLast() throws {
     #expect(tabbing(try view(everyKind), .backward, count: 1) == ["last"])
 }
