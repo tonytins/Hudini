@@ -27,7 +27,8 @@
 //     frame's drawRegion.
 //   - SettingsWindow (city/settings.uix) stays open too. Its page is longer than the window, so it's in a
 //     <Scroll>, which scrolls with no code of the demo's. The demo reads the choices each frame, so
-//     they show at once.
+//     they show at once. Its text size draws the HUD and the windows larger, through an InterfaceScale,
+//     and leaves the map alone. The sizes the screen has no room for can't be picked.
 //
 // Its look is CityLimits', from city/appearance.xml: pale blue windows in Figtree, bold for what
 // matters, and the accent only for what can be clicked.
@@ -35,7 +36,8 @@
 // Scenes for screenshots: city (windows open, help minimized), citybudget (the budget open),
 // cityconfirm (a confirm stacked over the budget), cityordinances (the city panel on its
 // Ordinances tab, with two passed), citylevels (the same, with an ordinance's list of levels open),
-// citypetition (a petition, with an advisor asked), and citysettings (the settings, partway down).
+// citypetition (a petition, with an advisor asked), citysettings (the settings, partway down), and
+// citylarge (the settings, with the text at 150%).
 
 import Foundation
 import Hudini
@@ -74,6 +76,19 @@ func loadCityScript(named name: String) -> UIScript {
 /// Makes a view of a document in the city's look, with the fonts its styles name.
 func makeCityView(_ script: UIScript, theme: InterfaceTheme) -> UIView {
     UIView(script: script, theme: theme, loadFont: loadAppearanceFont)
+}
+
+/// Gives a view or window a theme made for a new scale, and loads its document's fonts for it.
+private func show(_ theme: InterfaceTheme, in view: UIView, at scale: InterfaceScale) {
+    view.theme = theme
+    view.reloadFonts { loadAppearanceFont($0.scaled(by: scale)) }
+}
+
+private func show(_ theme: InterfaceTheme, in frame: WindowFrame, at scale: InterfaceScale) {
+    frame.theme = theme
+    if let view = frame.view {
+        show(theme, in: view, at: scale)
+    }
 }
 
 /// Writes a whole number with thousands separators, such as 20,000.
@@ -373,7 +388,7 @@ final class PetitionWindow {
     private let view: UIView
     // An advisor's view, a sheet over the petition: the petition waits, and the city doesn't.
     private let opinion: UIView
-    private let opinionFrame: WindowFrame
+    let opinionFrame: WindowFrame
     private let advisors: [Advisor]
     private let petitions: [Petition]
     private var shown = 0
@@ -515,6 +530,12 @@ final class PetitionWindow {
         fitHeight(of: view)
     }
 
+    /// Fits the windows to their words again, which can wrap elsewhere in a font loaded at another size.
+    func refit() {
+        fitHeight(of: view)
+        fitHeight(of: opinion)
+    }
+
     // The stacks place everything, and the window is as tall as they come to.
     private func fitHeight(of view: UIView) {
         view.setWindowSize(Vector2(x: view.windowSize.x, y: view.fittingHeight(margin: 12)))
@@ -568,6 +589,11 @@ final class MeetWindow {
         view.setHidden(summaries.isEmpty, named: "heading")
         view.setHidden(summaries.isEmpty, named: "waiting")
         view.setHidden(!summaries.isEmpty, named: "nobody")
+        refit()
+    }
+
+    /// Fits the window to its words again, as ``PetitionWindow/refit()`` does.
+    func refit() {
         view.setWindowSize(Vector2(x: view.windowSize.x, y: view.fittingHeight(margin: 12)))
     }
 }
@@ -745,6 +771,10 @@ struct CitySettings {
         }
     }
 
+    /// The sizes to pick from, smallest first, each a row in the pop-up list.
+    static let textSizes: [InterfaceScale] = [.normal, InterfaceScale(1.25), InterfaceScale(1.5), InterfaceScale(2)]
+
+    var textSize = InterfaceScale.normal
     var showsLetters = true
     var showsLines = true
     var showsSquare = true
@@ -777,6 +807,7 @@ final class SettingsWindow {
     /// What's chosen now.
     var settings: CitySettings {
         CitySettings(
+            textSize: CitySettings.textSizes.first { Self.name(of: $0) == view.picked(named: "textSize") } ?? .normal,
             showsLetters: view.isSelected(named: "letters"),
             showsLines: view.isSelected(named: "lines"),
             showsSquare: view.isSelected(named: "square"),
@@ -812,12 +843,44 @@ final class SettingsWindow {
         }
     }
 
+    /// Offers the text sizes with room for `room`, and says why when there's none for a larger one.
+    ///
+    /// Called every frame, since resizing the screen changes what fits. The size the player picked stays
+    /// picked, and comes back once there's room for it again.
+    func showTextSizes(using used: InterfaceScale, fitting room: Vector2) {
+        view.setRows(CitySettings.textSizes.map { size in
+            let fits = size == .normal || size.fits(room)
+            return PopupRow(
+                name: Self.name(of: size),
+                title: Self.name(of: size),
+                detail: fits ? nil : "Needs a larger window",
+                isDisabled: !fits
+            )
+        }, named: "textSize")
+        view.setText(
+            settings.textSize == used
+                ? "Windows and buttons grow with it. The map doesn't."
+                : "Shown at \(Self.name(of: used)) until the game's window is larger.",
+            named: "textSizeAbout"
+        )
+    }
+
+    /// Picks a text size, for a scene.
+    func pick(textSize: InterfaceScale) {
+        view.setPicked(Self.name(of: textSize), named: "textSize")
+    }
+
+    private static func name(of size: InterfaceScale) -> String {
+        "\(Int((size.factor * 100).rounded()))%"
+    }
+
     /// Scrolls down to a setting, for a scene.
     func scroll(to name: String) {
         view.scrollIntoView(name)
     }
 
     private func show(_ settings: CitySettings) {
+        pick(textSize: settings.textSize)
         view.setSelected(settings.showsLetters, named: "letters")
         view.setSelected(settings.showsLines, named: "lines")
         view.setSelected(settings.showsSquare, named: "square")
@@ -995,6 +1058,9 @@ enum CityDemoEnding {
 final class CityDemo {
     private static let tileSize: Float = 16
     private static let iconSize = Vector2(x: 110, y: 22)
+    // The least the interface can do with: the status bar's own minimum across, and the settings, the
+    // tallest window, above it.
+    private static let roomNeeded = Vector2(x: 640, y: 420)
     private static let headlines = [
         "Council Votes To Paint Every Fire Hydrant A Different Color",
         "Local Pigeon Elected Honorary Traffic Warden",
@@ -1003,7 +1069,9 @@ final class CityDemo {
         "Bridgeport Bakery Sells Out Of Bread Shaped Like Bridges",
     ]
 
-    private let theme: InterfaceTheme
+    private var theme: InterfaceTheme
+    // How large the HUD and the windows are. The map stays at its own size, in the screen's pixels.
+    private var scale = InterfaceScale.normal
     private let city = City()
     private let windows = WindowManager()
     private let tools: UIView
@@ -1030,13 +1098,14 @@ final class CityDemo {
         tools = makeCityView(loadCityScript(named: "tools"), theme: theme)
         // The zones' buttons are circles in the colors the map draws them, which come from the
         // game's tiles rather than the document. The other tools draw as plain buttons.
-        tools.drawButton = { name, bounds, state in
+        tools.drawButton = { [unowned tools] name, bounds, state in
             guard let zone = Tool(rawValue: name), [.residential, .commercial, .industrial].contains(zone) else {
                 return false
             }
             let center = Vector2(x: bounds.x + (bounds.width / 2), y: bounds.y + (bounds.height / 2))
             DrawCircleV(center, (min(bounds.width, bounds.height) / 2) - 3, zone.tile.color)
             if state == .pressed || state == .hovered {
+                let theme = tools.theme
                 theme.outlineRectangle(bounds, state == .pressed ? theme.accent : theme.border)
             }
             return true
@@ -1057,7 +1126,7 @@ final class CityDemo {
 
     /// Runs the demo until the player leaves or the window closes. A `scene` sets up what a
     /// screenshot shows: city, citybudget, cityconfirm, cityordinances, citylevels,
-    /// citypetition, or citysettings.
+    /// citypetition, citysettings, or citylarge.
     func run(scene: String?, screenshot: String?) -> CityDemoEnding {
         SetWindowTitle("Hudini Demo - CityLimits Style")
         setUp(scene: scene)
@@ -1080,7 +1149,7 @@ final class CityDemo {
 
     private func setUp(scene: String?) {
         keepWindowsAboveStatusBar()
-        let width = Float(GetScreenWidth())
+        let width = screen.x
         cityPanel.open(in: windows, at: Vector2(x: 130, y: 70))
         demand.open(in: windows, at: Vector2(x: width - 216, y: 226))
         help.open(in: windows, at: Vector2(x: width - 336, y: 340))
@@ -1109,15 +1178,45 @@ final class CityDemo {
             windows.minimize(help.frame)
             settingsWindow.open(in: windows, at: Vector2(x: 380, y: 270))
             settingsWindow.scroll(to: "monthRow")
+        case "citylarge":
+            windows.minimize(help.frame)
+            settingsWindow.open(in: windows, at: Vector2(x: 380, y: 270))
+            settingsWindow.pick(textSize: InterfaceScale(1.5))
         default:
             windows.minimize(help.frame)
         }
     }
 
+    // MARK: Text size
+
+    // Takes the size the player picked, or the largest below it that the screen has room for.
+    private func followTextSize() {
+        let picked = settingsWindow.settings.textSize
+        let used = CitySettings.textSizes.last { $0.factor <= picked.factor && $0.fits(Self.roomNeeded) } ?? .normal
+        settingsWindow.showTextSizes(using: used, fitting: Self.roomNeeded)
+        guard used != scale else {
+            return
+        }
+        scale = used
+        // Fonts made for the size keep the text sharp. The demo keeps each size's until it ends, so going
+        // back to one loads nothing.
+        theme = theme.withAppearance(cityAppearance, mode: nil) { loadAppearanceFont($0.scaled(by: used)) }
+        for view in [tools, overview, status] {
+            show(theme, in: view, at: scale)
+        }
+        for frame in [confirm.frame, budget.frame, demand.frame, help.frame, cityPanel.frame, petition.frame,
+                      petition.opinionFrame, meet.frame, settingsWindow.frame] {
+            show(theme, in: frame, at: scale)
+        }
+        petition.refit()
+        meet.refit()
+    }
+
     // MARK: Layout
 
+    // Everything here is in the interface's units, apart from the map's tiles.
     private var screen: Vector2 {
-        Vector2(x: Float(GetScreenWidth()), y: Float(GetScreenHeight()))
+        scale.screenSize
     }
 
     private var toolsOrigin: Vector2 {
@@ -1152,10 +1251,13 @@ final class CityDemo {
             || minimizedIcon(at: point) != nil
     }
 
+    // A row along the status bar, and more above it when there isn't room for them all.
     private func iconBounds(_ index: Int) -> Rectangle {
-        Rectangle(
-            x: 8 + (Float(index) * (Self.iconSize.x + 6)),
-            y: statusOrigin.y - Self.iconSize.y - 6,
+        let step = Vector2(x: Self.iconSize.x + 6, y: Self.iconSize.y + 6)
+        let perRow = max(1, Int((screen.x - 8) / step.x))
+        return Rectangle(
+            x: 8 + (Float(index % perRow) * step.x),
+            y: statusOrigin.y - (Float((index / perRow) + 1) * step.y),
             width: Self.iconSize.x,
             height: Self.iconSize.y
         )
@@ -1169,9 +1271,10 @@ final class CityDemo {
         frame === cityPanel.frame ? city.name : frame.title
     }
 
+    // The point is in the screen's pixels, as the map is.
     private func tile(at point: Vector2) -> (x: Int, y: Int)? {
         let (x, y) = (Int(point.x / Self.tileSize), Int(point.y / Self.tileSize))
-        guard point.x >= 0, point.y >= 0, x < City.width, y < City.height, point.y < statusOrigin.y else {
+        guard point.x >= 0, point.y >= 0, x < City.width, y < City.height, point.y < statusOrigin.y * scale.factor else {
             return nil
         }
         return (x, y)
@@ -1180,10 +1283,18 @@ final class CityDemo {
     // MARK: Input and simulation
 
     private func update() {
+        followTextSize()
+        scale.apply {
+            updateInterfaceAndCity()
+        }
+    }
+
+    private func updateInterfaceAndCity() {
         // The status bar is a panel along the bottom, stretched to the screen's width.
         status.setWindowSize(Vector2(x: screen.x, y: status.windowSize.y))
         keepWindowsAboveStatusBar()
-        let pointer = GetMousePosition()
+        let pointer = scale.pointer
+        let mapPointer = GetMousePosition()
         let isPressed = IsMouseButtonPressed(.left)
         let wasTyping = cityPanel.isTyping || settingsWindow.isTyping
         let isOverWindow = windows.contains(pointer)
@@ -1202,13 +1313,13 @@ final class CityDemo {
                 windows.restore(pressedIcon)
             }
         }
-        if isPressed, hudTakesInput, pressedIcon == nil, !isOverHUD(pointer), tile(at: pointer) != nil {
+        if isPressed, hudTakesInput, pressedIcon == nil, !isOverHUD(pointer), tile(at: mapPointer) != nil {
             isPainting = true
         }
         if !IsMouseButtonDown(.left) {
             isPainting = false
         }
-        if isPainting, let square = tile(at: pointer) {
+        if isPainting, let square = tile(at: mapPointer) {
             city.apply(tool, square.x, square.y)
         }
 
@@ -1300,7 +1411,13 @@ final class CityDemo {
         BeginDrawing()
         ClearBackground(Color(r: 12, g: 14, b: 18, a: 255))
         drawMap()
+        scale.apply {
+            drawInterface()
+        }
+        EndDrawing()
+    }
 
+    private func drawInterface() {
         // HUD panels go under every window.
         for (view, origin) in [(tools, toolsOrigin), (overview, overviewOrigin)] {
             let bounds = panelBounds(view, at: origin)
@@ -1320,7 +1437,6 @@ final class CityDemo {
         // Resting on a tool names it, since the palette shows no titles.
         tools.drawTooltip(at: toolsOrigin)
         windows.drawTooltip()
-        EndDrawing()
     }
 
     private func drawMap() {
@@ -1339,8 +1455,9 @@ final class CityDemo {
                 }
             }
         }
-        let pointer = GetMousePosition()
-        if settings.showsSquare, !windows.hasModal, !windows.contains(pointer), !isOverHUD(pointer), let square = tile(at: pointer) {
+        let pointer = scale.pointer
+        if settings.showsSquare, !windows.hasModal, !windows.contains(pointer), !isOverHUD(pointer),
+           let square = tile(at: GetMousePosition()) {
             DrawRectangleLinesEx(
                 Rectangle(x: Float(square.x) * Self.tileSize, y: Float(square.y) * Self.tileSize, width: Self.tileSize, height: Self.tileSize),
                 2,
@@ -1374,7 +1491,9 @@ final class CityDemo {
         let size = theme.textSizes.body
         let width = Float(max(1, theme.textWidth(of: text, size: size)))
         let start = bounds.x - tickerOffset.truncatingRemainder(dividingBy: width)
-        BeginScissorMode(Int(bounds.x), Int(bounds.y), Int(bounds.width), Int(bounds.height))
+        // raylib clips to the screen's pixels, whatever the scale.
+        let room = scale.pixels(under: bounds)
+        BeginScissorMode(Int(room.x), Int(room.y), Int(room.width), Int(room.height))
         var x = start
         while x < bounds.x + bounds.width {
             theme.drawText(text, x: Int(x), y: Int(bounds.y) + 1, size: size, color: theme.secondaryText)
@@ -1386,7 +1505,7 @@ final class CityDemo {
     // Minimized windows wait as icons above the status bar, as The Sims Online kept its minimized
     // message windows at the screen's edge. A click restores one.
     private func drawMinimizedIcons() {
-        let pointer = GetMousePosition()
+        let pointer = scale.pointer
         for (index, frame) in windows.minimizedWindows.enumerated() {
             let bounds = iconBounds(index)
             let isHovered = CheckCollisionPointRec(pointer, bounds)

@@ -27,6 +27,7 @@ form layout.
   with buttons the host can draw itself
 - Pop-up lists to pick from, which can leave their window and work from the keyboard
 - Pages of controls longer than their window, which scroll with the wheel, a bar, or the keyboard
+- The whole interface drawn larger, from 100% to 300%, for people who can't read small text
 - Boxes that group what belongs together, and follow a stack as its words change
 - Stacks that lay out rows and columns by their words, with text that wraps or
   shortens, and pictures from the game's own data
@@ -370,8 +371,8 @@ root, run it with `swift run --package-path Demo hudini-demo`, or skip the menu 
   a petition picked from a list while the city goes on, and the city, demand, and help windows
   stay open and minimize to icons. The city window's City, Ordinances, and Neighbours
   tabs switch from its toolbar by themselves, and pop-up lists pick how far an ordinance
-  goes. Each window is a small class with its
-  own handler.
+  goes. Its settings draw the windows and panels larger, and leave the map alone. Each
+  window is a small class with its own handler.
 - **PearOS:** a pretend desktop with a global menu bar. PearOS's own menus come
   first, then the menus of the window in front, read from its document: Notes, whose
   Help menu merges into PearOS's by its role, and Lamp, whose lights are checked

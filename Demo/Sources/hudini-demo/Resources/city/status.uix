@@ -10,9 +10,9 @@
   <Button name="normal" x="38" y="4" width="28" height="20" style="button" text="&gt;"/>
   <Button name="fast" x="68" y="4" width="34" height="20" style="button" text="&gt;&gt;"/>
   <Text name="date" x="112" y="7" width="80" height="14" style="value"/>
-  <Text name="cityName" x="196" y="7" width="200" height="14" style="value" overflow="shorten"/>
-  <Button name="funds" x="400" y="4" width="120" height="20" style="barFunds"/>
-  <Text name="population" x="530" y="7" width="160" height="14" style="value"/>
-  <Text name="state" x="0" y="7" width="120" height="14" style="dim" edgeOffsetRight="8"/>
+  <Text name="cityName" x="196" y="7" width="130" height="14" style="value" overflow="shorten"/>
+  <Button name="funds" x="330" y="4" width="110" height="20" style="barFunds"/>
+  <Text name="population" x="446" y="7" width="110" height="14" style="value"/>
+  <Text name="state" x="0" y="7" width="70" height="14" style="dim" edgeOffsetRight="8"/>
   <Region name="ticker" x="8" y="28" width="1008" height="16" edgeOffsetLeft="8" edgeOffsetRight="8"/>
 </UIScript>

@@ -56,6 +56,30 @@ public struct InterfaceScale: Sendable, Equatable {
         GetMousePosition() / factor
     }
 
+    /// Whether the screen has room for this much interface at this scale.
+    ///
+    /// A larger interface has less room, and a window too big for the screen can have buttons nobody can
+    /// reach. Offer the sizes that fit, and ask again when the screen changes size:
+    ///
+    /// ```swift
+    /// // The status bar's least width, and the tallest window above it.
+    /// let room = Vector2(x: 640, y: 420)
+    /// let sizes = [1, 1.25, 1.5, 2].map { InterfaceScale($0) }
+    /// let scale = sizes.last { $0.factor <= chosen.factor && $0.fits(room) } ?? .normal
+    /// ```
+    ///
+    /// - Parameter room: The least the interface can do with, in its own units.
+    /// - Returns: Whether the screen is at least that large, both across and down.
+    @MainActor
+    public func fits(_ room: Vector2) -> Bool {
+        fits(room, onScreen: Self.normal.screenSize)
+    }
+
+    // Compared in pixels, where 1280 at 125% is exactly 1600.
+    func fits(_ room: Vector2, onScreen screen: Vector2) -> Bool {
+        room.x * factor <= screen.x && room.y * factor <= screen.y
+    }
+
     /// The screen's pixels under a rectangle of the interface.
     ///
     /// raylib's `BeginScissorMode` takes these, and so does drawing inside its `BeginMode2D`, where

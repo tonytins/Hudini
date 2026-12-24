@@ -52,6 +52,16 @@ func aScaleStaysInRange(asked: Float, used: Float) {
     #expect(InterfaceScale.current == .normal)
 }
 
+@Test(arguments: [
+    (1, 1024, 768, true), (1.25, 1024, 768, true), (1.5, 1024, 768, true), (2, 1024, 768, false),
+    // Exactly enough, and a pixel short either way.
+    (2, 1280, 840, true), (2, 1279, 840, false), (2, 1280, 839, false), (1.25, 800, 525, true),
+    (1, 0, 0, false),
+] as [(Float, Float, Float, Bool)])
+func aScaleFitsWhereTheScreenHasRoom(factor: Float, width: Float, height: Float, fits: Bool) {
+    #expect(InterfaceScale(factor).fits(Vector2(x: 640, y: 420), onScreen: Vector2(x: width, y: height)) == fits)
+}
+
 // MARK: Sharp edges
 
 @Test func linesOfOneThicknessComeOutTheSameWhereverTheyFall() {

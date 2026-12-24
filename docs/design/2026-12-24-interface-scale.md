@@ -1,6 +1,6 @@
 # Interface scale
 
-**Status:** approved 2026-12-24. Phases 1 to 3 are built. **Date:** 2026-12-24.
+**Status:** approved 2026-12-24, and built. **Date:** 2026-12-24.
 
 `InterfaceScale` draws the whole interface larger, for people who can't read small text and for dense screens.
 
@@ -57,11 +57,13 @@ and buttons. CityLimits has over 800 placed controls, and a second set of them i
 
 ## What it can't do
 
-Make room. An 800×600 window at 150% has 533×400 to fit the interface in, so a game offers only the sizes that fit.
+Make room. An 800×600 window at 150% has 533×400 to fit the interface in, so a game offers only the sizes that fit,
+which `fits(_:)` tells it. The city demo greys out the others and says why. When its window shrinks, it uses the largest
+size that still fits, and goes back to the one picked once there's room.
 
 ## Phases
 
 - [x] Phase 1: The scale: drawing, pointer, clipping, and screen size
 - [x] Phase 2: Sharp lines, fonts, and pictures
 - [x] Phase 3: Snapshots, and windows left off the screen when the size changes
-- [ ] Phase 4: A Text size setting in the city demo, and docs
+- [x] Phase 4: A Text size setting in the city demo, and docs

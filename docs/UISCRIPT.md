@@ -761,6 +761,49 @@ Depot's two built-in looks, `.depot` and `.depotLight`, can be written this way:
 and Opal 3.1 its one look from
 [`opal/appearance.xml`](../Demo/Sources/hudini-demo/Resources/opal/appearance.xml).
 
+## Drawing the interface larger
+
+`InterfaceScale` draws everything Hudini draws at 100% to 300%, for people who can't read
+small text and for dense screens. Documents and positions keep their own units, so nothing
+in them changes. The [design note](design/2026-12-24-interface-scale.md) explains the
+choices.
+
+Wrap whatever updates, opens, or draws the interface in `apply(_:)`, and leave the game's
+world out of it:
+
+```swift
+let scale = InterfaceScale(1.25)
+
+let screen = scale.screenSize
+windows.workArea = Rectangle(x: 0, y: 0, width: screen.x, height: screen.y - 48)
+scale.apply { windows.update() }
+drawMap()
+scale.apply {
+    windows.draw()
+    windows.drawTooltip()
+}
+```
+
+- **Use the scale's own pointer and screen** for what belongs to the interface: `scale.pointer`
+  in place of `GetMousePosition`, such as for `windows.contains(_:)`, and `scale.screenSize`
+  in place of `GetScreenWidth` and `GetScreenHeight`. The game's world keeps raylib's.
+- **Offer only the sizes that fit.** A larger interface has less room: an 800×600 screen at 150%
+  has 533×400. `fits(_:)` says whether the screen has room for the least your interface can do
+  with. Ask again when the screen changes size, and use the largest that still fits.
+- **Load the fonts again** to keep text sharp. Pass `resource.scaled(by: scale)` to whatever
+  loads them. When the scale changes, set the new `theme` on every window and view, call
+  `reloadFonts(_:)` on each view, and only then unload the old fonts. A window you sized to its
+  words with `fittingHeight(margin:)` needs sizing again, since a line can wrap elsewhere.
+- **Clip in the screen's pixels.** raylib's `BeginScissorMode` knows nothing of the scale, so
+  give it `scale.pixels(under:)`. A camera or a render texture in a region ends the scale until
+  your closure returns: draw what's left in another `apply(_:)`.
+- **Windows keep their place** when the scale changes. One against an edge stays against it.
+- **Snapshots are in the screen's pixels** when they're taken inside `apply(_:)`, so a tool can
+  click where they say.
+
+The CityLimits demo's Settings window has a Text size to pick, and `followTextSize` in
+[`CityDemo.swift`](../Demo/Sources/hudini-demo/CityDemo.swift) puts it to use.
+
 ## Errors
 
 `UIScript(data:)` and `UIScript(contentsOf:)` throw `UIScriptError`, whose
@@ -828,6 +871,9 @@ PearOS opens a window for Inbox's message.
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2026-12-24:** `InterfaceScale` draws the whole interface larger, with
+  `UIScript.FontResource.scaled(by:)` and `UIView.reloadFonts(_:)` to load its fonts to match.
+  A game that doesn't use it sees no change.
 - **2026-12-24:** `<Box>`, read into `UIScript.boxes`, and `style` on `<Panel>`, read into
   `panelStyle`. `UIView` draws both.
 - **2026-12-24:** `<Scroll>`, read into `UIScript.scrolls`, with `UIView.scrollToTop(named:)`

@@ -354,7 +354,9 @@ items.
 - [x] Scroll a page of controls, with the wheel, its bar, or the keyboard. The CityLimits
   demo's settings are one, checked with clicks, the wheel, and keys on Linux. See the
   [design note](design/2026-12-24-scrolling-pages.md).
-- [ ] Draw the whole interface larger, for people who can't read small text.
+- [x] Draw the whole interface larger, for people who can't read small text. The CityLimits
+  demo's settings have a text size, checked with clicks, keys, and resizing on Linux. See
+  the [design note](design/2026-12-24-interface-scale.md).
 
 ## Later
 

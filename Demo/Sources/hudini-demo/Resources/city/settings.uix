@@ -3,20 +3,29 @@
      Its page is longer than the window, so it's in a <Scroll>, with the buttons below that always in
      reach. Everything stretches with the window, and makes room for the page's scroll bar while it
      has one. Each group is a box around a stack, so it's as tall as its words, and the news settings
-     go away with the news. The host hides those, asks before putting everything back, and reads the
-     rest. -->
+     go away with the news. The host hides those, fills in the text sizes the screen has room for,
+     asks before putting everything back, and reads the rest. -->
 <UIScript version="1">
   <Window width="380" height="340" minWidth="320" minHeight="200" resizable="true"/>
 
   <Form name="settings" default="done" cancel="done">
     <Scroll name="page" x="0" y="0" width="379" height="292"
             edgeOffsetLeft="0" edgeOffsetRight="1" edgeOffsetTop="0" edgeOffsetBottom="48">
+      <Box name="readingBox" around="reading" padding="10" style="list"/>
       <Box name="mapBox" around="map" padding="10" style="list"/>
       <Box name="newsBox" around="news" padding="10" style="list"/>
       <Box name="timeBox" around="time" padding="10" style="list"/>
       <Box name="leavingBox" around="leaving" padding="10" style="list"/>
 
       <VStack name="groups" x="22" y="22" width="336" spacing="30" edgeOffsetLeft="22" edgeOffsetRight="21">
+        <VStack name="reading" spacing="8">
+          <Text name="readingHeading" style="heading" text="Reading"/>
+          <HStack name="textSizeRow" align="center">
+            <Text name="textSizeLabel" width="90" style="dim" text="Text size"/>
+            <Popup name="textSize" height="24" style="button"/>
+          </HStack>
+          <Text name="textSizeAbout" style="dim" overflow="wrap"/>
+        </VStack>
         <VStack name="map" spacing="8">
           <Text name="mapHeading" style="heading" text="The map"/>
           <VStack name="lettersOption" spacing="2">
