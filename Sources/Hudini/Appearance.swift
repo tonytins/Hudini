@@ -63,7 +63,7 @@ public struct Appearance: Sendable {
     public let themes: [Theme]
 
     /// Names a style's `font` takes for the theme's fonts, which a `<Font>` can't use.
-    static let reservedFontNames: Set<String> = ["interface", "monospace"]
+    static let reservedFontNames: Set<String> = ["interface", "monospace", "title"]
 
     /// Attributes this reader did not recognize and ignored.
     public let ignoredAttributes: [UIScript.IgnoredAttribute]
@@ -166,6 +166,8 @@ public struct Appearance: Sendable {
             case accent
             /// Sets ``InterfaceTheme/accentText``.
             case accentText
+            /// Sets ``InterfaceTheme/page``.
+            case page
             /// Sets ``InterfaceTheme/inputBackground``.
             case inputBackground
             /// Sets ``InterfaceTheme/closeButton``.

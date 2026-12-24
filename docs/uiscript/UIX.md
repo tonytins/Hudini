@@ -223,9 +223,30 @@ take on Dark Mode with no changes. Colors written as hex still work, and each ha
 | `fillColor` | The filled part of a progress bar or a slider, with its thumb, or a checkbox's drawn check. |
 | `darkTextColor`, `darkBackgroundColor`, and the rest | A color's `dark` twin: the same attribute with `dark` before it, used in place of it on a dark theme. |
 | `fontSize` | A size role, or a positive size in pixels. Without one, text uses the `body` size. |
-| `font` | `interface` (the default) or `monospace`, a fixed-width typeface for code and terminals. The host picks the actual fonts. Any other value refuses the document. |
+| `font` | `interface` (the default), `monospace`, a fixed-width typeface for code and terminals, or `title`, the typeface of window titles, which is usually bolder. The host picks the actual fonts. Any other value refuses the document. |
 
 A reader that ignores `font` draws the text in the interface font, which is plainer but still correct.
+
+### Ready-made styles
+
+A document can use these without defining them. They take the host's colors, sizes, and fonts:
+
+| Style | For | Text |
+| --- | --- | --- |
+| `heading` | What a window or a group is about | `text`, in the title typeface at the `title` size |
+| `value` | A figure or an answer beside its label | `text`, in the title typeface |
+| `dim` | A note that steps back | `secondaryText` |
+| `primary` | The button that leads | `highlightedText` on `accent` |
+| `good` | Good news | `good`, in the title typeface |
+| `warning` | Bad news | `warning`, in the title typeface |
+
+`good` and `warning` also fill a progress bar or a slider in their color. A document that defines a style with one
+of these names uses its own.
+
+One thing should lead: give a window one `primary` button, or none when its form has a `default`, which the host
+already marks.
+
+A reader from before refuses a document that uses one without defining it, as an undefined style.
 
 ### Colors
 
@@ -701,7 +722,8 @@ submits nothing.
   over.
 - A host may show the keys on the buttons. Hudini does once the player uses the keyboard, and stops at the next press
   of the mouse.
-- The host marks the default button when the document gives it no `style` or `image`. A styled one looks as its style
+- The host marks the default button when the document gives it no `style` or `image`; Hudini fills it with the
+  accent. A styled one looks as its style
   says, so style it as the one to press.
 
 Don't make a button that loses work the `default`. Leave both off a window that stays open beside a game that uses
@@ -1096,7 +1118,7 @@ The format leaves to the host everything about live data and drawing. A host:
   when views overlap.
 - Draws any window frame or background behind the view.
 - Chooses the fonts, default text sizes, and corners. A document sets sizes through `<Style>`, and asks for a
-  fixed-width font with `font="monospace"`, but can't name a font file.
+  fixed-width font with `font="monospace"` and the titles' with `font="title"`, but can't name a font file.
 
 ## Readers
 
@@ -1113,6 +1135,9 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
+- **2026-12-24:** `heading`, `value`, `dim`, `primary`, `good`, and `warning` are styles a document can use without
+  defining them. A reader from before refuses one that does, as an undefined style; `version` stays `1`.
+- **2026-12-24:** `font="title"` on `<Style>`. A reader from before refuses it as an invalid value; `version` stays `1`.
 - **2026-12-24:** `selectedBackgroundColor` on `<Style>`, with its `dark` twin. A reader from before ignores it and
   lists it, and a selected button keeps its background: if its `selectedTextColor` was picked for the fill, its words
   may be hard to read there. `version` stays `1`.

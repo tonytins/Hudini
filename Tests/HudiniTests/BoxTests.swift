@@ -191,5 +191,5 @@ private func panel(_ attributes: String) -> String {
         <Appearance version='1'><Style name='pale' backgroundColor='#FFFFFF'/><Style name='bar' backgroundColor='#000000'/></Appearance>
         """.utf8))
     let script = try script("<Box name='a' \(placed) style='pale'/>", root: panel("edge='top' style='bar'"), appearance: appearance)
-    #expect(Set(script.styles.keys) == ["pale", "bar"])
+    #expect(Set(script.styles.keys).isSuperset(of: ["pale", "bar"]))
 }

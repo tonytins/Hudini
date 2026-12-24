@@ -966,16 +966,16 @@ nonisolated private let lotList = "<List name='lots' x='0' y='0' width='100' hei
     layout.layout(in: Rectangle(x: 10, y: 20, width: 300, height: 200))
 
     #expect(layout.fields[0].labelPosition == Vector2(x: 20, y: 32))
-    #expect(layout.fields[0].controlBounds == Rectangle(x: 20, y: 54, width: 280, height: 24))
+    #expect(layout.fields[0].controlBounds == Rectangle(x: 20, y: 52, width: 280, height: 24))
     #expect(name.bounds == layout.fields[0].controlBounds)
-    #expect(layout.fields[1].labelPosition == Vector2(x: 20, y: 86))
-    #expect(layout.fields[1].controlBounds == Rectangle(x: 20, y: 108, width: 280, height: 60))
+    #expect(layout.fields[1].labelPosition == Vector2(x: 20, y: 84))
+    #expect(layout.fields[1].controlBounds == Rectangle(x: 20, y: 104, width: 280, height: 60))
     #expect(description.bounds == layout.fields[1].controlBounds)
     #expect(layout.buttonRowCorner == Vector2(x: 300, y: 210))
 
     layout.layout(in: Rectangle(x: 30, y: 40, width: 400, height: 220))
     #expect(layout.fields[0].labelPosition == Vector2(x: 40, y: 52))
-    #expect(layout.fields[0].controlBounds == Rectangle(x: 40, y: 74, width: 380, height: 24))
+    #expect(layout.fields[0].controlBounds == Rectangle(x: 40, y: 72, width: 380, height: 24))
     #expect(layout.buttonRowCorner == Vector2(x: 420, y: 250))
 }
 
@@ -1091,10 +1091,15 @@ private func wrapped(_ text: String, maximumWidth: Int) -> [String] {
     #expect(field.text == "08:01")
 }
 
-@Test func standardThemeKeepsSquareCornersAndAFlatTitleBar() {
-    #expect(InterfaceTheme.standard.cornerRadius == 0)
-    #expect(InterfaceTheme.standard.titleBarBottom == nil)
-    #expect(InterfaceTheme.standard.cornerRadius(for: Rectangle(x: 0, y: 0, width: 100, height: 100)) == 0)
+@Test func hudinisOwnLooksAreOpaqueRoundedAndFlat() {
+    for theme in [InterfaceTheme.standard, .standardLight] {
+        #expect(theme.panel.a == 255)
+        #expect(theme.titleBar.a == 255)
+        #expect(theme.cornerRadius == 8)
+        #expect(theme.titleBarBottom == nil)
+    }
+    #expect(InterfaceTheme.standard.isDark)
+    #expect(!InterfaceTheme.standardLight.isDark)
 }
 
 @Test func depotThemesAreOpaqueRoundedAndFlat() {
@@ -1106,7 +1111,7 @@ private func wrapped(_ text: String, maximumWidth: Int) -> [String] {
     }
     #expect(InterfaceTheme.depot.isDark)
     #expect(!InterfaceTheme.depotLight.isDark)
-    // The dark one keeps the standard look's slate and amber.
+    // The dark one keeps the standard look's amber.
     #expect(InterfaceTheme.depot.accent == InterfaceTheme.standard.accent)
     #expect(InterfaceTheme.depot.text == InterfaceTheme.standard.text)
 }
@@ -1172,23 +1177,23 @@ private func contrast(_ first: Color, _ second: Color) -> Double {
     #expect(channels(flat.titleBarColor(ofRow: 29, rowCount: 30)) == channels(top))
 }
 
-@Test func standardTextSizesKeepHudinisLook() {
+@Test func standardTextIsOneSizeExceptTitlesAndNotes() {
     let sizes = InterfaceTheme.standard.textSizes
 
     #expect(sizes.title == 16)
-    #expect(sizes.label == 16)
+    #expect(sizes.label == 14)
     #expect(sizes.body == 14)
-    #expect(sizes.button == 20)
-    #expect(sizes.input == 20)
+    #expect(sizes.button == 14)
+    #expect(sizes.input == 14)
     #expect(sizes.tooltip == 12)
-    #expect(sizes.problem == 10)
+    #expect(sizes.problem == 12)
     #expect(InterfaceTheme.standard.font == nil)
 }
 
 @Test func controlsTakeTheirSizeFromTheThemeUnlessGivenOne() {
     let theme = InterfaceTheme(textSizes: .init(input: 30))
 
-    #expect(TextField(maximumLength: 8).height == 32)
+    #expect(TextField(maximumLength: 8).height == 26)
     #expect(TextField(maximumLength: 8, theme: theme).height == 42)
     #expect(TextField(maximumLength: 8, fontSize: 10, theme: theme).height == 22)
     #expect(TextArea(maximumLength: 8, theme: theme).formHeight == TextArea(maximumLength: 8, fontSize: 30).formHeight)
@@ -1217,7 +1222,7 @@ private func contrast(_ first: Color, _ second: Color) -> Double {
     standard.layout(in: bounds)
     larger.layout(in: bounds)
 
-    #expect(larger.fields[0].controlBounds.y == standard.fields[0].controlBounds.y + 10)
+    #expect(larger.fields[0].controlBounds.y == standard.fields[0].controlBounds.y + 12)
 }
 
 @Test func aFontWithoutATextureCountsAsNoFont() {
@@ -1324,14 +1329,14 @@ private func contrast(_ first: Color, _ second: Color) -> Double {
 
     layout.theme = InterfaceTheme(textSizes: .init(label: 26))
     layout.layout(in: bounds)
-    // Each label is 10 pixels taller, so each field moves down 10 more than the one above it.
-    #expect(layout.fields.map(\.controlBounds.y) == [before[0] + 10, before[1] + 20])
+    // Each label is 12 pixels taller, so each field moves down 12 more than the one above it.
+    #expect(layout.fields.map(\.controlBounds.y) == [before[0] + 12, before[1] + 24])
     let afterLabels = layout.fields.map(\.controlBounds.y)
 
     name.theme = InterfaceTheme(textSizes: .init(input: 30))
     layout.layout(in: bounds)
     #expect(layout.fields[0].controlBounds.height == 42)
-    #expect(layout.fields[1].controlBounds.y == afterLabels[1] + 10)
+    #expect(layout.fields[1].controlBounds.y == afterLabels[1] + 16)
 }
 
 @Test func hostsCanGiveAndRemoveFieldFocus() {

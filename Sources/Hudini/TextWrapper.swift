@@ -3,7 +3,8 @@ import Raylib
 
 /// Wraps text into lines that fit a measured pixel width.
 public enum TextWrapper {
-    /// Wraps text into lines measured with raylib's default font.
+    /// Wraps text into lines measured in the font Hudini carries, which a theme without a font of
+    /// its own draws in.
     ///
     /// - Parameters:
     ///   - text: The text to wrap.
@@ -12,7 +13,7 @@ public enum TextWrapper {
     /// - Returns: The lines, top to bottom.
     @MainActor
     public static func lines(for text: String, fontSize: Int, maximumWidth: Int) -> [String] {
-        lines(for: text, maximumWidth: maximumWidth) { MeasureText($0, fontSize) }
+        lines(for: text, maximumWidth: maximumWidth) { InterfaceTheme.standard.textWidth(of: $0, size: fontSize) }
     }
 
     /// Wraps text into lines no wider than a measure allows.

@@ -2221,7 +2221,11 @@ public final class UIView {
         if let font = style?.fontName.flatMap({ namedFonts[$0] }) {
             return theme.drawing(in: font)
         }
-        return style?.font == .monospace ? theme.monospaced : theme
+        return switch style?.font {
+        case .monospace?: theme.monospaced
+        case .title?: theme.titled
+        case .interface?, nil: theme
+        }
     }
 
     /// Tracks how long the pointer has rested on the topmost control under it that has a tooltip.
@@ -2593,7 +2597,7 @@ public final class UIView {
                 continue
             }
             let style = box.style.flatMap { resolvedStyles[$0] }
-            theme.fillRectangle(bounds, style?.backgroundColor ?? theme.inputBackground)
+            theme.fillRectangle(bounds, style?.backgroundColor ?? theme.page)
             theme.outlineRectangle(bounds, style?.borderColor ?? theme.border)
         }
         for visual in script.visuals where scrollsAround[visual.name] == page && isShown(visual.name) {
@@ -2916,15 +2920,20 @@ public final class UIView {
                 theme.outlineRectangle(box, theme.accent)
             }
         } else {
-            theme.fillRectangle(box, style?.backgroundColor ?? theme.inputBackground)
+            // A small box with a window's corners would look like a radio button.
+            let theme = theme.corners(atMost: 4)
+            // On, the box fills with the accent, unless a style colors the box or its tick.
+            let isFilled = isOn && state != .disabled && style?.fillColor == nil && style?.backgroundColor == nil
+            theme.fillRectangle(box, isFilled ? theme.accent : style?.backgroundColor ?? theme.inputBackground)
             let isLit = isFocused || state == .hovered || state == .pressed
-            theme.outlineRectangle(box, isLit ? theme.accent : (style?.borderColor ?? theme.border))
+            let outline = isLit ? (isFilled ? theme.text : theme.accent) : isFilled ? theme.accent : (style?.borderColor ?? theme.border)
+            theme.outlineRectangle(box, outline)
             if isOn {
                 let size = max(0, box.width - 4)
                 theme.drawCheck(
                     at: Vector2(x: box.x + 2, y: box.y + (box.height / 2)),
                     size: size,
-                    color: state == .disabled ? theme.secondaryText : (style?.fillColor ?? theme.accent)
+                    color: state == .disabled ? theme.secondaryText : isFilled ? theme.accentText : (style?.fillColor ?? theme.accent)
                 )
             }
         }
@@ -3052,8 +3061,8 @@ public final class UIView {
         }
     }
 
-    // The button Enter presses has a thicker outline in the accent, unless the document gave it a look of
-    // its own with a style or image.
+    // The button Enter presses is filled with the accent, unless the document gave it a look of its own
+    // with a style or image.
     private func drawButton(_ control: UIScript.Control, in bounds: Rectangle, isDefault: Bool, key: String?) {
         let state = buttonState(of: control, in: bounds)
         if let drawButton {
@@ -3079,17 +3088,15 @@ public final class UIView {
             theme.outlineRectangle(bounds, isSelected ? theme.accent : (style?.borderColor ?? theme.border), thickness: border)
             return
         }
-        var chosen: (fill: Color, text: Color)?
+        let color: Color
         if let image = control.image {
             drawImage(named: image, state: state, in: bounds)
+            color = style?.textColor(for: state) ?? (state == .disabled ? theme.secondaryText : theme.text)
         } else {
-            chosen = chosenColors(of: control, style: style, state: state)
-            theme.fillRectangle(bounds, chosen?.fill ?? style?.backgroundColor ?? theme.panel)
-            if isDefault, style == nil, state != .disabled {
-                theme.outlineRectangle(bounds, theme.accent, thickness: 2)
-            } else {
-                theme.outlineRectangle(bounds, style?.borderColor ?? theme.border)
-            }
+            let look = buttonColors(of: control, style: style, state: state, isDefault: isDefault)
+            theme.fillRectangle(bounds, look.fill)
+            theme.outlineRectangle(bounds, look.outline)
+            color = look.text
         }
         guard var label = labels[control.name] else {
             return
@@ -3101,7 +3108,6 @@ public final class UIView {
             label = shownLines(of: control, label: label, in: room, fontSize: fontSize) { theme.textWidth(of: $0, size: fontSize) }
                 .joined(separator: "\n")
         }
-        let color = chosen?.text ?? style?.textColor(for: state) ?? (state == .disabled ? theme.secondaryText : theme.text)
         let width = Float(theme.textWidth(of: label, size: fontSize))
         var left = bounds.x + ((bounds.width - width) / 2)
         if control.image == nil, state != .disabled, let key {
@@ -3153,6 +3159,36 @@ public final class UIView {
             keys[enter] = "Enter"
         }
         return keys
+    }
+
+    /// The colors of a button with no image, in the theme's unless its style says otherwise.
+    ///
+    /// The default button without a style fills with the accent, and the pointer tints a button whose style
+    /// doesn't say how its words change under it.
+    func buttonColors(
+        of control: UIScript.Control,
+        style: UIScript.Style?,
+        state: UIScript.ButtonState,
+        isDefault: Bool
+    ) -> (fill: Color, outline: Color, text: Color) {
+        let outline = style?.borderColor ?? theme.border
+        if let chosen = chosenColors(of: control, style: style, state: state) {
+            return (chosen.fill, outline, chosen.text)
+        }
+        if state == .disabled {
+            let fill = style?.backgroundColor ?? theme.raised
+            if style?.disabledTextColor == nil, fill.a > 127, InterfaceTheme.contrast(theme.secondaryText, fill) < 3 {
+                // Quiet words wouldn't read on a bright fill, so the button loses it.
+                return (theme.raised, theme.border, theme.secondaryText)
+            }
+            return (fill, outline, style?.disabledTextColor ?? theme.secondaryText)
+        }
+        let leads = isDefault && style == nil
+        let fill = style?.backgroundColor ?? (leads ? theme.accent : theme.raised)
+        let text = style?.textColor(for: state) ?? (leads ? theme.accentText : theme.text)
+        let isPointedAt = state == .hovered && style?.highlightedTextColor == nil
+            || state == .pressed && style?.selectedTextColor == nil
+        return (isPointedAt ? InterfaceTheme.pointedAt(fill, text: text) : fill, leads ? theme.accent : outline, text)
     }
 
     /// What a selected or pressed button is filled with and draws its words in, or `nil` to look as it does

@@ -90,12 +90,7 @@ public final class NoticePanel {
             theme.drawText(line, x: x, y: y, size: theme.textSizes.body, color: theme.secondaryText)
             y += lineHeight
         }
-        let button = Self.buttonBounds(bounds)
-        let hovered = CheckCollisionPointRec(InterfaceScale.current.pointer, button)
-        theme.fillRectangle(button, hovered ? theme.border : theme.panel)
-        theme.outlineRectangle(button, theme.accent)
-        let textX = Int(clamping: button.x + Float((Self.buttonWidth - theme.textWidth(of: Self.buttonText, size: theme.textSizes.body)) / 2))
-        theme.drawText(Self.buttonText, x: textX, y: Int(clamping: button.y) + ((Self.buttonHeight - theme.textSizes.body) / 2), size: theme.textSizes.body, color: hovered ? theme.accent : theme.text)
+        theme.drawPanelButton(Self.buttonText, in: Self.buttonBounds(bounds), size: theme.textSizes.body, leads: true)
     }
 
     private var lineHeight: Int {

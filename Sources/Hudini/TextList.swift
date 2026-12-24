@@ -56,7 +56,7 @@ public final class TextList {
     }
 
     var backgroundColor: Color {
-        backgroundColorOverride ?? theme.panel
+        backgroundColorOverride ?? theme.raised
     }
 
     var borderColor: Color {

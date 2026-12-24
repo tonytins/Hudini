@@ -131,8 +131,8 @@ import Raylib
 InitWindow(800, 600, "Game")
 SetExitKey(.null)
 
-// Or start from one of Hudini's looks: .standard, or .depot and .depotLight, which
-// Depot, the UIScript designer, gives new documents.
+// Hudini's own look is slate with an amber accent, .standard, or its light twin,
+// .standardLight. This is the dark one with a blue accent.
 let theme = InterfaceTheme(
     accent: Color(r: 120, g: 180, b: 240, a: 255)
 )
@@ -173,8 +173,9 @@ so Escape can cancel title edits and dismiss panels instead of quitting the game
 
 ### Fonts and text sizes
 
-A theme draws in raylib's default font unless you give it another. Your game owns the
-font, so load it after `InitWindow` and unload it before `CloseWindow`:
+Hudini carries a font, Figtree, with a medium cut for text and a bold one for titles. A
+theme without a font of its own draws in it, so there's nothing to load. To use another,
+load it after `InitWindow` and unload it before `CloseWindow`, since your game owns it:
 
 ```swift
 let font = LoadFontEx("ui.ttf", 32, nil, 0)
@@ -191,20 +192,15 @@ UnloadFont(font)
 CloseWindow()
 ```
 
-A theme given a font that failed to load draws in the default font instead, so check
+A theme given a font that failed to load draws in Hudini's instead, so check
 it with `IsFontValid` as above. Pass a fixed-width font as `monospaceFont` too, and
 text whose UIScript style says `font="monospace"`, such as a terminal or code, draws
-in it. Without one, that text uses `font`. Window titles draw in `titleFont`, if you
-give one, such as a bolder cut.
+in it. Without one, that text uses `font`. Window titles, and text whose style says
+`font="title"`, draw in `titleFont`, if you give one, such as a bolder cut. For
+raylib's pixel font, pass `GetFontDefault()`.
 
-Hudini carries a font for games that don't have one yet, Figtree, with a medium cut for
-text and a bold one for titles. It loads and unloads like your own:
-
-```swift
-let text = BuiltInFont.text.load()
-let title = BuiltInFont.title.load()
-let theme = InterfaceTheme(font: text, titleFont: title, fontSpacing: 0)
-```
+To draw your game's own text in Hudini's font, use the theme's `drawText`, or load it
+with `BuiltInFont.text.load()` and unload it like your own.
 
 A game reading its windows with an [appearance](docs/UISCRIPT.md#fonts) can name its
 fonts there instead, so a designer changes them without touching Swift. The game
@@ -222,9 +218,32 @@ dark, which makes a style's `dark` color twins apply, when its `panel` is dark o
 `isDark` says so, and its `largeTitle` size is there for the role of that name. A different font changes text widths, so check your
 layouts after switching. Use one theme for every component in a screen.
 
+### Colors
+
+Change the accent and the rest of the look stays. Give a theme any other surface or text
+color, and the look becomes yours: the colors you leave out follow the ones you give, so
+Hudini's amber and slate don't turn up beside them. Set the main ones together, so text
+reads on what it's drawn on:
+
+```swift
+let theme = InterfaceTheme(
+    accent: Color(r: 28, g: 122, b: 60, a: 255),
+    inputBackground: Color(r: 244, g: 246, b: 255, a: 255),
+    panel: Color(r: 179, g: 188, b: 234, a: 255),
+    border: Color(r: 90, g: 100, b: 176, a: 255),
+    text: Color(r: 28, g: 34, b: 87, a: 255),
+    secondaryText: Color(r: 46, g: 53, b: 118, a: 255),
+    titleBar: Color(r: 198, g: 206, b: 243, a: 255)
+)
+```
+
+Documents can use six styles without defining them: `heading`, `value`, `dim`, `primary`,
+`good`, and `warning`. They take the theme's colors, and a style of your own with the same
+name takes the place of one.
+
 ### Corners and title bars
 
-Controls have square corners and flat title bars unless the theme says otherwise:
+Corners are rounded by 8 pixels and title bars are flat unless the theme says otherwise:
 
 ```swift
 SetConfigFlags(.msaa4xHint) // Before InitWindow, for smooth curves.
@@ -233,7 +252,7 @@ InitWindow(800, 600, "Game")
 let theme = InterfaceTheme(
     titleBar: Color(r: 92, g: 112, b: 142, a: 245),
     titleBarBottom: Color(r: 30, g: 40, b: 58, a: 245),
-    cornerRadius: 8
+    cornerRadius: 4
 )
 ```
 

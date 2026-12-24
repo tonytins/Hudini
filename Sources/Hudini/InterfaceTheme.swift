@@ -16,6 +16,16 @@ public struct InterfaceTheme: Sendable {
     private var givenAccentText: Color?
     /// Fills text fields and other editable controls.
     public private(set) var inputBackground: Color
+    /// Fills a UIScript `<Box>`, the page a window's content sits on. Unless the theme is given one,
+    /// it's `inputBackground`.
+    public var page: Color {
+        givenPage ?? look?.page ?? inputBackground
+    }
+    private var givenPage: Color?
+    /// Fills lists and buttons no style colors: `page` when the theme has one of its own, or `panel`.
+    var raised: Color {
+        givenPage ?? look?.page ?? panel
+    }
     /// Fills window close controls.
     public private(set) var closeButton: Color
     /// Marks a hovered close control.
@@ -51,7 +61,7 @@ public struct InterfaceTheme: Sendable {
     public private(set) var titleBarBottom: Color?
     /// Draws window titles. Unless the theme is given one, it's `text`.
     public var titleText: Color {
-        givenTitleText ?? text
+        givenTitleText ?? look?.titleText ?? text
     }
     private var givenTitleText: Color?
     /// Fills the title bar of a window behind the one in front. Unless the theme is given one, it's
@@ -63,7 +73,7 @@ public struct InterfaceTheme: Sendable {
     /// Draws the title of a window behind the one in front. Unless the theme is given one, it's
     /// `secondaryText`.
     public var backTitleText: Color {
-        givenBackTitleText ?? secondaryText
+        givenBackTitleText ?? look?.backTitleText ?? secondaryText
     }
     private var givenBackTitleText: Color?
     /// The shadow around the window in front. A see-through color, such as one with an alpha of
@@ -72,17 +82,25 @@ public struct InterfaceTheme: Sendable {
     /// Fills the chosen tab, toolbar item, and sidebar row. Unless the theme is given one, it's
     /// `accent`.
     public var chosenTab: Color {
-        givenChosenTab ?? accent
+        givenChosenTab ?? look?.chosenTab ?? accent
     }
     private var givenChosenTab: Color?
     /// Draws the words of the chosen tab, toolbar item, and sidebar row. Unless the theme is given
     /// one, it's `accentText`, or what reads on the `chosenTab` it was given.
     public var chosenTabText: Color {
-        givenChosenTabText ?? givenChosenTab.map(Self.readable) ?? accentText
+        givenChosenTabText ?? givenChosenTab.map(Self.readable) ?? look.map { $0.chosenTabText ?? accent } ?? accentText
     }
     private var givenChosenTabText: Color?
-    /// Fills a list's selected item.
-    public private(set) var selectedItem: Color
+    /// Fills a list's selected item. Unless the theme is given one, it's `panel` tinted with `accent`.
+    public var selectedItem: Color {
+        if let color = givenSelectedItem ?? look?.selectedItem {
+            return color
+        }
+        var tint = ScrollBar.blend(panel, accent, 0.2)
+        tint.a = 255
+        return tint
+    }
+    private var givenSelectedItem: Color?
     /// Draws a list's selected item, or `nil` to leave it the list's own color. A solid
     /// `selectedItem` needs one, and a pale tint doesn't.
     public private(set) var selectedItemText: Color?
@@ -100,10 +118,44 @@ public struct InterfaceTheme: Sendable {
     // `selectedItem` or `accent` still follows it.
     private var givenMenuHighlight: Color?
     private var givenMenuHighlightedText: Color?
+
+    /// What Hudini's own looks draw in colors no other theme could guess. A theme that sets a surface or
+    /// text color of its own drops these, so they never show up beside a game's colors.
+    private struct Look: Sendable {
+        let page: Color
+        let titleText: Color
+        let backTitleText: Color
+        let chosenTab: Color
+        /// The chosen tab's words, or `nil` for the accent.
+        let chosenTabText: Color?
+        /// The tint of a selected row, until the theme has another accent.
+        var selectedItem: Color?
+
+        static let dark = Look(
+            page: Color(r: 44, g: 52, b: 63, a: 255),
+            titleText: Color(r: 255, g: 255, b: 255, a: 255),
+            backTitleText: Color(r: 134, g: 147, b: 165, a: 255),
+            chosenTab: Color(r: 34, g: 40, b: 49, a: 255),
+            chosenTabText: nil,
+            selectedItem: Color(r: 74, g: 64, b: 40, a: 255)
+        )
+        static let light = Look(
+            page: Color(r: 255, g: 255, b: 255, a: 255),
+            titleText: Color(r: 255, g: 255, b: 255, a: 255),
+            backTitleText: Color(r: 90, g: 102, b: 115, a: 255),
+            chosenTab: Color(r: 230, g: 233, b: 237, a: 255),
+            chosenTabText: Color(r: 32, g: 38, b: 46, a: 255),
+            selectedItem: Color(r: 246, g: 227, b: 184, a: 255)
+        )
+    }
+    private var look: Look?
     /// The shadow under an open menu, or `nil`, the default, for none. It's drawn as the menu's
     /// shape, a few pixels down and to the right.
     public private(set) var menuShadow: Color?
-    /// The font every component draws with, or `nil` for raylib's default font.
+    /// The font every component draws with, or `nil` for the one Hudini carries, ``BuiltInFont``.
+    ///
+    /// Hudini loads, sharpens for the ``InterfaceScale``, and looks after its own. For raylib's pixel
+    /// font, pass `GetFontDefault()`.
     ///
     /// The host owns the font: load it after `InitWindow`, keep it loaded while the theme is in
     /// use, and unload it before `CloseWindow`. Load it at the size it is mostly drawn at, since
@@ -118,12 +170,13 @@ public struct InterfaceTheme: Sendable {
     ///
     /// The host owns it the same way as `font`, and it draws with the same `fontSpacing`.
     public private(set) nonisolated(unsafe) var monospaceFont: Font?
-    /// The font window titles draw in, such as a bolder one, or `nil` to draw them in `font`.
+    /// The font window titles draw in, such as a bolder one, or `nil` to draw them in `font`. A theme
+    /// with neither draws them in the bold cut of ``BuiltInFont``.
     ///
     /// The host owns it the same way as `font`, and it draws with the same `fontSpacing`.
     public private(set) nonisolated(unsafe) var titleFont: Font?
-    /// The pixels between characters when drawing with `font`. raylib's default font sets its own
-    /// spacing, so this has no effect without a `font`.
+    /// The pixels between characters when drawing with `font`. The built-in font and raylib's pixel
+    /// font have their own spacing, so it has no effect on them.
     public private(set) var fontSpacing: Float
     /// The sizes components draw their text at.
     public private(set) var textSizes: TextSizes
@@ -165,12 +218,12 @@ public struct InterfaceTheme: Sendable {
         /// Each parameter sets the property of the same name.
         public init(
             title: Int = 16,
-            label: Int = 16,
+            label: Int = 14,
             body: Int = 14,
-            button: Int = 20,
-            input: Int = 20,
+            button: Int = 14,
+            input: Int = 14,
             tooltip: Int = 12,
-            problem: Int = 10,
+            problem: Int = 12,
             largeTitle: Int = 22
         ) {
             precondition(
@@ -188,27 +241,34 @@ public struct InterfaceTheme: Sendable {
         }
     }
 
-    /// Creates a theme. Anything left out uses Hudini's standard look.
+    /// Creates a theme. Anything left out uses Hudini's standard look, or follows the colors given, as
+    /// each property says.
     ///
     /// Each parameter sets the property of the same name. Without `isDark`, the theme goes by how
     /// dark `panel` is.
+    ///
+    /// Giving any of `panel`, `panelBottom`, `inputBackground`, `text`, `secondaryText`, `titleBar`, or
+    /// `titleBarBottom` makes the look your own: `page`, `titleText`, `backTitleText`, and `chosenTab`
+    /// then follow your colors rather than the standard look's. Set the rest of those seven with it, so
+    /// text reads on what it's drawn on.
     public init(
-        accent: Color = Color(r: 240, g: 190, b: 90, a: 255),
+        accent: Color? = nil,
         accentText: Color? = nil,
-        inputBackground: Color = Color(r: 0, g: 0, b: 0, a: 255),
+        page: Color? = nil,
+        inputBackground: Color? = nil,
         closeButton: Color = Color(r: 236, g: 95, b: 86, a: 255),
         closeMark: Color = Color(r: 90, g: 20, b: 16, a: 255),
         minimizeButton: Color = Color(r: 245, g: 170, b: 60, a: 255),
         minimizeMark: Color = Color(r: 100, g: 60, b: 10, a: 255),
         overlay: Color = Color(r: 0, g: 0, b: 0, a: 140),
-        error: Color = Color(r: 232, g: 106, b: 96, a: 255),
+        error: Color = Color(r: 255, g: 143, b: 133, a: 255),
         good: Color? = nil,
-        panel: Color = Color(r: 22, g: 26, b: 32, a: 225),
+        panel: Color? = nil,
         panelBottom: Color? = nil,
-        border: Color = Color(r: 72, g: 80, b: 92, a: 255),
-        text: Color = Color(r: 228, g: 232, b: 238, a: 255),
-        secondaryText: Color = Color(r: 150, g: 158, b: 170, a: 255),
-        titleBar: Color = Color(r: 38, g: 43, b: 52, a: 245),
+        border: Color = Color(r: 70, g: 81, b: 96, a: 255),
+        text: Color? = nil,
+        secondaryText: Color? = nil,
+        titleBar: Color? = nil,
         titleBarBottom: Color? = nil,
         titleText: Color? = nil,
         backTitleBar: Color? = nil,
@@ -216,7 +276,7 @@ public struct InterfaceTheme: Sendable {
         windowShadow: Color = Color(r: 0, g: 0, b: 0, a: 110),
         chosenTab: Color? = nil,
         chosenTabText: Color? = nil,
-        selectedItem: Color = Color(r: 58, g: 66, b: 80, a: 255),
+        selectedItem: Color? = nil,
         selectedItemText: Color? = nil,
         menuHighlight: Color? = nil,
         menuHighlightedText: Color? = nil,
@@ -226,13 +286,14 @@ public struct InterfaceTheme: Sendable {
         titleFont: Font? = nil,
         fontSpacing: Float = 1,
         textSizes: TextSizes = TextSizes(),
-        cornerRadius: Float = 0,
+        cornerRadius: Float = 8,
         isDark: Bool? = nil
     ) {
         precondition(cornerRadius.isFinite && cornerRadius >= 0, "cornerRadius must not be negative")
-        self.accent = accent
+        self.accent = accent ?? Color(r: 240, g: 190, b: 90, a: 255)
         givenAccentText = accentText
-        self.inputBackground = inputBackground
+        givenPage = page
+        self.inputBackground = inputBackground ?? Color(r: 20, g: 24, b: 30, a: 255)
         self.closeButton = closeButton
         self.closeMark = closeMark
         self.minimizeButton = minimizeButton
@@ -240,12 +301,13 @@ public struct InterfaceTheme: Sendable {
         self.overlay = overlay
         self.error = error
         givenGood = good
-        self.panel = panel
+        let shownPanel = panel ?? Color(r: 34, g: 40, b: 49, a: 255)
+        self.panel = shownPanel
         self.panelBottom = panelBottom
         self.border = border
-        self.text = text
-        self.secondaryText = secondaryText
-        self.titleBar = titleBar
+        self.text = text ?? Color(r: 232, g: 236, b: 242, a: 255)
+        self.secondaryText = secondaryText ?? Color(r: 169, g: 180, b: 194, a: 255)
+        self.titleBar = titleBar ?? Color(r: 57, g: 67, b: 79, a: 255)
         self.titleBarBottom = titleBarBottom
         givenTitleText = titleText
         givenBackTitleBar = backTitleBar
@@ -253,7 +315,7 @@ public struct InterfaceTheme: Sendable {
         self.windowShadow = windowShadow
         givenChosenTab = chosenTab
         givenChosenTabText = chosenTabText
-        self.selectedItem = selectedItem
+        givenSelectedItem = selectedItem
         self.selectedItemText = selectedItemText
         givenMenuHighlight = menuHighlight
         givenMenuHighlightedText = menuHighlightedText
@@ -264,7 +326,12 @@ public struct InterfaceTheme: Sendable {
         self.fontSpacing = fontSpacing
         self.textSizes = textSizes
         self.cornerRadius = cornerRadius
-        self.isDark = isDark ?? Self.isDark(panel)
+        self.isDark = isDark ?? Self.isDark(shownPanel)
+        let ownColors = [panel, panelBottom, inputBackground, text, secondaryText, titleBar, titleBarBottom]
+        look = ownColors.contains { $0 != nil } ? nil : .dark
+        if accent != nil {
+            look?.selectedItem = nil
+        }
     }
 
     // Whether a background reads as dark: its brightness, weighted the way the eye sees each
@@ -295,11 +362,30 @@ public struct InterfaceTheme: Sendable {
         return contrast(white, background) >= contrast(dark, background) ? white : dark
     }
 
-    /// Hudini's default dark palette with a warm accent.
+    /// The look a game gets before it chooses one: slate, with an amber accent, rounded corners, and a
+    /// shadow under the window in front. ``standardLight`` is its light twin.
     public static let standard = InterfaceTheme()
 
-    /// The look Depot, the UIScript designer, gives new documents: the standard look's slate and
-    /// amber, made softer after GNOME's Adwaita, by way of VentureOS's HIG.
+    /// The light twin of ``standard``: a white page in a pale frame, under a dark title bar, with the
+    /// amber darkened until it reads on white.
+    public static let standardLight: InterfaceTheme = {
+        var theme = InterfaceTheme(
+            accent: Color(r: 138, g: 90, b: 0, a: 255),
+            inputBackground: Color(r: 255, g: 255, b: 255, a: 255),
+            overlay: Color(r: 0, g: 0, b: 0, a: 90),
+            error: Color(r: 163, g: 35, b: 28, a: 255),
+            panel: Color(r: 230, g: 233, b: 237, a: 255),
+            border: Color(r: 180, g: 188, b: 198, a: 255),
+            text: Color(r: 32, g: 38, b: 46, a: 255),
+            secondaryText: Color(r: 78, g: 89, b: 102, a: 255),
+            titleBar: Color(r: 44, g: 52, b: 63, a: 255)
+        )
+        theme.look = .light
+        return theme
+    }()
+
+    /// The look Depot, the UIScript designer, gives new documents: a darker slate with the standard
+    /// look's amber, made softer after GNOME's Adwaita, by way of VentureOS's HIG.
     ///
     /// Panels and title bars are opaque, so overlapping windows don't show through. Borders and
     /// quieter text are the text color at 20% and 58% over the panel rather than colors of their
@@ -344,11 +430,13 @@ public struct InterfaceTheme: Sendable {
         return drawing(in: monospaceFont)
     }
 
-    /// This theme drawing its text in `titleFont`, or the theme itself when it has none, or one with
-    /// no texture.
+    /// This theme drawing its text in `titleFont`. Without one, or with one that has no texture, it's the
+    /// theme itself, or the built-in font's bold cut when it has no `font` either.
     var titled: InterfaceTheme {
         guard let titleFont, titleFont.texture.id != 0 else {
-            return self
+            var theme = self
+            theme.builtInCut = .title
+            return theme
         }
         return drawing(in: titleFont)
     }
@@ -433,6 +521,9 @@ public struct InterfaceTheme: Sendable {
         var theme = self
         for (name, color) in settings.colors {
             theme.set(name, to: color)
+            if Self.surfaceColors.contains(name) {
+                theme.look = nil
+            }
         }
         let sizes = settings.textSizes
         theme.textSizes = TextSizes(
@@ -455,10 +546,18 @@ public struct InterfaceTheme: Sendable {
         return theme
     }
 
+    // The colors that make a look a game's own, the same ones `init` goes by.
+    private static let surfaceColors: Set<Appearance.Theme.ColorName> = [
+        .panel, .panelBottom, .inputBackground, .text, .secondaryText, .titleBar, .titleBarBottom,
+    ]
+
     private mutating func set(_ name: Appearance.Theme.ColorName, to color: Color) {
         switch name {
-        case .accent: accent = color
+        case .accent:
+            accent = color
+            look?.selectedItem = nil
         case .accentText: givenAccentText = color
+        case .page: givenPage = color
         case .inputBackground: inputBackground = color
         case .closeButton: closeButton = color
         case .closeMark: closeMark = color
@@ -480,7 +579,7 @@ public struct InterfaceTheme: Sendable {
         case .windowShadow: windowShadow = color
         case .chosenTab: givenChosenTab = color
         case .chosenTabText: givenChosenTabText = color
-        case .selectedItem: selectedItem = color
+        case .selectedItem: givenSelectedItem = color
         case .selectedItemText: selectedItemText = color
         case .menuHighlight: givenMenuHighlight = color
         case .menuHighlightedText: givenMenuHighlightedText = color
@@ -504,13 +603,16 @@ public struct InterfaceTheme: Sendable {
         // On whole pixels, so its letters stay as sharp as the font.
         let corner = InterfaceScale.current.onPixels(Rectangle(x: Float(x), y: Float(y), width: 0, height: 0))
         let place = Vector2(x: corner.x, y: corner.y)
-        guard let font = loadedFont else {
+        switch typeface {
+        case let .own(font):
+            DrawTextEx(font, text, place, Float(size), fontSpacing, color)
+        case let .builtIn(font):
+            DrawTextEx(font, text, place, Float(size), 0, color)
+        case .pixel:
             // As raylib's DrawText does, but with a place that may be between units.
             let size = max(size, 10)
             DrawTextEx(GetFontDefault(), text, place, Float(size), Float(size / 10), color)
-            return
         }
-        DrawTextEx(font, text, place, Float(size), fontSpacing, color)
     }
 
     /// Returns how wide ``drawText(_:x:y:size:color:)`` draws `text`, in pixels.
@@ -522,10 +624,14 @@ public struct InterfaceTheme: Sendable {
     ///   - size: The text size, in pixels.
     @MainActor
     public func textWidth(of text: String, size: Int) -> Int {
-        guard let font = loadedFont else {
-            return MeasureText(text, size)
+        switch typeface {
+        case let .own(font):
+            Int(clamping: MeasureTextEx(font, text, Float(size), fontSpacing).x.rounded(.up))
+        case let .builtIn(font):
+            Int(clamping: MeasureTextEx(font, text, Float(size), 0).x.rounded(.up))
+        case .pixel:
+            MeasureText(text, size)
         }
-        return Int(clamping: MeasureTextEx(font, text, Float(size), fontSpacing).x.rounded(.up))
     }
 
     /// Wraps `text` into lines that fit `maximumWidth` pixels when drawn with
@@ -559,7 +665,7 @@ public struct InterfaceTheme: Sendable {
     /// placeholder. It follows `titleText` when the theme sets one, since the title bar may be dark
     /// over a light page.
     var quietTitleText: Color {
-        givenTitleText.map { ScrollBar.blend($0, titleBar, 0.25) } ?? secondaryText
+        (givenTitleText ?? look?.titleText).map { ScrollBar.blend($0, titleBar, 0.25) } ?? secondaryText
     }
 
     /// Draws a tick as two lines, since a game's font may hold only ASCII.
@@ -592,6 +698,13 @@ public struct InterfaceTheme: Sendable {
         DrawRectangleRounded(bounds, radius * 2 / min(bounds.width, bounds.height), Shape.cornerSegments, color)
     }
 
+    /// This theme with corners no rounder than `radius`, for shapes that would turn into circles.
+    func corners(atMost radius: Float) -> InterfaceTheme {
+        var theme = self
+        theme.cornerRadius = min(cornerRadius, radius)
+        return theme
+    }
+
     /// Outlines a shape with the theme's corners, drawing inside `bounds` as a square outline does.
     ///
     /// - Parameters:
@@ -601,6 +714,29 @@ public struct InterfaceTheme: Sendable {
     @MainActor
     public func outlineRectangle(_ bounds: Rectangle, _ color: Color, thickness: Float = 1) {
         Shape.outline(bounds, color, thickness: thickness, radius: cornerRadius(for: bounds))
+    }
+
+    /// A button's fill while the pointer is on it: a step toward its words.
+    static func pointedAt(_ fill: Color, text: Color) -> Color {
+        ScrollBar.blend(fill, text, 0.12)
+    }
+
+    /// Draws a button of one of Hudini's own panels. The one that `leads`, which Enter presses, fills with
+    /// the accent.
+    @MainActor
+    func drawPanelButton(_ label: String, in bounds: Rectangle, size: Int, leads: Bool) {
+        let fill = leads ? accent : raised
+        let color = leads ? accentText : text
+        let isPointedAt = CheckCollisionPointRec(InterfaceScale.current.pointer, bounds)
+        fillRectangle(bounds, isPointedAt ? Self.pointedAt(fill, text: color) : fill)
+        outlineRectangle(bounds, leads ? accent : border)
+        drawText(
+            label,
+            x: Int(clamping: bounds.x + ((bounds.width - Float(textWidth(of: label, size: size))) / 2)),
+            y: Int(clamping: bounds.y + ((bounds.height - Float(size)) / 2)),
+            size: size,
+            color: color
+        )
     }
 
     /// Fills a title bar, rounding only its top corners, from `titleBar` to `titleBarBottom`, the way
@@ -738,12 +874,22 @@ public struct InterfaceTheme: Sendable {
         )
     }
 
+    // Which cut of the built-in font text draws in when the theme has no font.
+    private var builtInCut = BuiltInFont.text
+
+    private enum Typeface {
+        case own(Font)
+        case builtIn(Font)
+        case pixel
+    }
+
     // raylib draws a font with no texture in its default font but measures it as empty, so such a
     // font counts as none, which keeps drawing and measuring in step.
-    private var loadedFont: Font? {
-        guard let font, font.texture.id != 0 else {
-            return nil
+    @MainActor
+    private var typeface: Typeface {
+        if let font, font.texture.id != 0 {
+            return font.texture.id == GetFontDefault().texture.id ? .pixel : .own(font)
         }
-        return font
+        return BuiltInFont.shared(builtInCut).map(Typeface.builtIn) ?? .pixel
     }
 }

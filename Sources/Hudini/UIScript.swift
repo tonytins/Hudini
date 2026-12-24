@@ -135,10 +135,7 @@ public struct UIScript: Sendable {
     /// - Throws: ``UIScriptError`` when the document is malformed, uses something Hudini doesn't
     ///   read, or breaks one of the format's rules.
     public init(data: Data, appearance: Appearance? = nil) throws {
-        var document = try UIScriptParser.parse(data)
-        if let appearance {
-            document = document.inheriting(appearance)
-        }
+        let document = try UIScriptParser.parse(data).inheriting(appearance)
         try document.validate()
         self = document
     }
@@ -219,29 +216,60 @@ public struct UIScript: Sendable {
         self.conversionNotes = conversionNotes
     }
 
-    /// This document with the styles and their fonts from `appearance` added, and the images and scroll bar
-    /// it uses.
-    /// What the document defines itself wins. A reference neither defines is left for validation to
+    /// The styles every document can use without defining them, drawn in the theme's own colors and
+    /// fonts: `heading`, `value`, `dim`, `primary`, `good`, and `warning`.
+    ///
+    /// A document's or an appearance's style of the same name takes the place of one.
+    public static let readyMadeStyles: [String: Style] = [
+        "heading": Style(colors: StyleColors(textColor: .role(.text)), size: .role(.title), font: .title),
+        "value": Style(colors: StyleColors(textColor: .role(.text)), size: .role(.body), font: .title),
+        "dim": Style(colors: StyleColors(textColor: .role(.secondaryText)), size: .role(.body), font: nil),
+        "primary": Style(
+            colors: StyleColors(
+                textColor: .role(.highlightedText),
+                backgroundColor: .role(.accent),
+                borderColor: .role(.accent)
+            ),
+            size: .role(.body),
+            font: nil
+        ),
+        "good": Style(
+            colors: StyleColors(textColor: .role(.good), fillColor: .role(.good)),
+            size: .role(.body),
+            font: .title
+        ),
+        "warning": Style(
+            colors: StyleColors(textColor: .role(.warning), fillColor: .role(.warning)),
+            size: .role(.body),
+            font: .title
+        ),
+    ]
+
+    /// This document with the ready-made styles, the styles and their fonts from `appearance`, and the
+    /// images and scroll bar it uses added.
+    /// What the document defines itself wins, then the appearance. A reference neither defines is left for validation to
     /// refuse.
-    func inheriting(_ appearance: Appearance) -> UIScript {
+    func inheriting(_ appearance: Appearance?) -> UIScript {
         // All of them, since a control can be given another while the game runs.
-        let styles = self.styles.merging(appearance.styles) { own, _ in own }
+        let styles = self.styles
+            .merging(appearance?.styles ?? [:]) { own, _ in own }
+            .merging(Self.readyMadeStyles) { own, _ in own }
 
         let scrolls = controls.contains { $0.type == .list || $0.type == .textArea || $0.type == .popup }
             || !self.scrolls.isEmpty
-        let scrollBar = scrolls ? appearance.scrollBar : nil
+        let scrollBar = scrolls ? appearance?.scrollBar : nil
         var images = resources.images
         let usedImages = visuals.compactMap(\.image) + controls.compactMap(\.image) + controls.compactMap(\.checkedImage)
             + [statusItem?.image].compactMap { $0 }
             + (scrollBar?.imageNames ?? [])
         for name in usedImages where images[name] == nil {
-            images[name] = appearance.images[name]
+            images[name] = appearance?.images[name]
         }
         // A window's own style can't name a font, so only shared styles bring one.
         var fonts: [String: FontResource] = [:]
         for style in styles.values {
             if let fontName = style.fontName {
-                fonts[fontName] = appearance.fonts[fontName]
+                fonts[fontName] = appearance?.fonts[fontName]
             }
         }
 
@@ -1203,6 +1231,9 @@ public struct UIScript: Sendable {
         /// A fixed-width font, for code and terminals. Without one in the theme, text uses the
         /// interface font.
         case monospace
+
+        /// The font of window titles, which is usually bolder, for headings and values.
+        case title
     }
 
     /// A rectangle placed in the window's pixel coordinate space.

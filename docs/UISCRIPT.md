@@ -134,7 +134,8 @@ view.drawTooltip(at: origin) // After every view, so nothing covers it.
 - Draw any window frame or background behind the view.
 - Choose the fonts, default text sizes, and corners through the `InterfaceTheme`
   passed to the view. A document sets sizes through `<Style>`, and asks for the
-  theme's `monospaceFont` with `font="monospace"`, but can't name a font file. An
+  theme's `monospaceFont` with `font="monospace"` and its `titleFont` with
+  `font="title"`, but can't name a font file. An
   [appearance](#fonts) can: it names font files, fills the theme's fonts, and gives
   shared styles fonts of their own.
 
@@ -406,12 +407,18 @@ theme changes. A game reading colors out of its own document gets what was writt
 as hex from `Style`'s plain properties, and everything, roles included, from
 `Style.resolved(in:)`.
 
+The [ready-made styles](uiscript/UIX.md#ready-made-styles) are
+`UIScript.readyMadeStyles`. A document's own styles come first, then its appearance's, then
+these, so a game that already has a `heading` keeps it. They're in every document's
+`styles`, except those read from `.uis` files.
+
 To change how a control looks while the game runs, give it another style by name. It
-can be any the document or its appearance defines, whether or not the document uses it:
+can be any the document or its appearance defines, or a ready-made one, whether or not the
+document uses it:
 
 ```swift
 view.setText(balance < 0 ? "-$\(-balance)" : "+$\(balance)", named: "balance")
-view.setStyle(balance < 0 ? "loss" : "gain", named: "balance")
+view.setStyle(balance < 0 ? "warning" : "good", named: "balance")
 ```
 
 `nil` puts back the document's own. It returns `false`, and changes nothing, when the
@@ -420,6 +427,11 @@ view has no such control or style.
 A button chosen with `setSelected(_:named:)` fills with the theme's `accent` and draws
 its words in `accentText`. A style with a `selectedBackgroundColor` fills with that
 instead, and one with only a `selectedTextColor` keeps its background.
+
+The button Enter presses fills with the accent too, unless it has a style or an image. A
+button the pointer is on shifts a little toward the color of its words, unless its style
+has a `highlightedTextColor`. A filled button that's turned off loses its fill when its
+style has no `disabledTextColor` and the theme's quiet text wouldn't read on it.
 
 ### Boxes
 
@@ -692,12 +704,12 @@ design values instead of in Swift. The
 - `<Font>` takes a `name`, a `path` the game's `loadFont` interprets, and a `size`,
   the whole number of pixels the glyphs are made at when loaded. Text draws at its
   own size, scaled from that one, so load near the largest size you draw. The names
-  `interface` and `monospace` are taken, since a style's `font` means the theme's
+  `interface`, `monospace`, and `title` are taken, since a style's `font` means the theme's
   fonts by them.
 - `<Fonts>`, at most one, puts fonts in place of the theme's: `default` for
   `InterfaceTheme.font`, which text uses without a `font` or with
   `font="interface"`, `monospace` for `monospaceFont`, and `title` for `titleFont`,
-  which window titles draw in. Any can be left out to keep the theme's. An older
+  which window titles and text with `font="title"` draw in. Any can be left out to keep the theme's. An older
   Hudini skips `title` and lists it, and draws titles in `default`.
 - An appearance's `<Style>` can name one of its fonts in `font`. A window's style
   can't, so a window uses a named font through a shared style, such as
@@ -750,7 +762,7 @@ let theme = InterfaceTheme(font: font).withAppearance(appearance, mode: isDarkMo
 ```
 
 - **Every attribute is optional,** and one a theme leaves out keeps the host theme's
-  value. The colors are `accent`, `accentText`, `inputBackground`, `closeButton`,
+  value. The colors are `accent`, `accentText`, `page`, `inputBackground`, `closeButton`,
   `closeMark`, `minimizeButton`, `minimizeMark`, `overlay`, `error`, `good`, `panel`,
   `panelBottom`, `border`, `text`, `secondaryText`, `titleBar`, `titleBarBottom`,
   `titleText`, `backTitleBar`, `backTitleText`, `windowShadow`, `chosenTab`,
@@ -769,9 +781,19 @@ let theme = InterfaceTheme(font: font).withAppearance(appearance, mode: isDarkMo
   result's `isDark` follows it. With `mode: nil`, only the shared theme applies, and
   the result is dark when the `panel` it sets is.
 - Some colors follow others until a theme sets them: the menus' follow `selectedItem`
-  and `accent`, `chosenTab` follows `accent`, `titleText` follows `text`, and the back
+  and `accent`, `selectedItem` is `panel` tinted with `accent`, `chosenTab` follows
+  `accent`, `titleText` follows `text`, `page` follows `inputBackground`, and the back
   titles follow `panel` and `secondaryText`. `accentText` is white or near-black,
   whichever reads better.
+- `page` fills boxes. A theme that sets one fills its lists and unstyled buttons with it
+  too, which otherwise take `panel`.
+- **Hudini's own looks have a few colors that don't follow:** `page`, `titleText`,
+  `backTitleText`, and `chosenTab`. They go as soon as a theme sets any of `panel`,
+  `panelBottom`, `inputBackground`, `text`, `secondaryText`, `titleBar`, or
+  `titleBarBottom`, so they never show beside a game's own colors. Setting only the
+  `accent`, sizes, or corners keeps them.
+- To change the light look rather than the dark one, start from `.standardLight`. A
+  `mode="light"` theme over `.standard` has to set the light colors itself.
 - `windowShadow="#00000000"` draws no shadow around the front window.
 - **A theme can set a color but not remove one.** `titleBarBottom`, `panelBottom`,
   `selectedItemText`, and `menuShadow` are optional in `InterfaceTheme`, and a host theme that has them keeps them. Start
@@ -780,7 +802,7 @@ let theme = InterfaceTheme(font: font).withAppearance(appearance, mode: isDarkMo
 - Only appearances hold `<Theme>`. An older Hudini refuses an appearance with one,
   naming the element.
 
-Depot's two built-in looks, `.depot` and `.depotLight`, can be written this way:
+`.depot` and `.depotLight`, the looks Depot started with, can be written this way:
 `anAppearanceCanReplaceDepotsBuiltInThemes` in the tests applies that appearance to
 `.standard` and matches both. The demo's PearOS reads its light and dark looks from
 [`pearos/appearance.xml`](../Demo/Sources/hudini-demo/Resources/pearos/appearance.xml),
@@ -897,6 +919,18 @@ PearOS opens a window for Inbox's message.
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2026-12-24, breaking to look at:** a theme's default look is new: slate, with an amber
+  accent, 8-pixel corners, and the font Hudini carries in place of raylib's. Labels,
+  `ButtonRow` and panel buttons, and fields are 14 pixels, where they were 16, 20, and 20,
+  so fields are 26 pixels high without a size, not 32, and problems are 12, not 10.
+  `InterfaceTheme.standardLight` is new. A game that sets its colors, font, and sizes keeps
+  them. For the old font, pass `GetFontDefault()`.
+- **2026-12-24, breaking to look at:** in every look, the button Enter presses and a ticked
+  checkbox fill with the accent, checkbox corners are 4 pixels at most, and buttons
+  answer the pointer. A theme with no `selectedItem` tints its panel with its accent.
+- **2026-12-24:** the ready-made styles, `font="title"`, and `InterfaceTheme.page` with `page`
+  on `<Theme>`. An appearance can't name a font `title` now. A game that switches over
+  every `Typeface` or `ColorName` adds the new cases.
 - **2026-12-24, breaking to look at:** every look changes how it draws. Windows behind the
   front one have faded titles, and the front one a shadow. Chosen tabs, sidebar rows,
   toolbar items, and buttons fill with the accent. Sliders are thin and filled up to the

@@ -3,7 +3,9 @@ import Raylib
 
 /// The font Hudini carries, Figtree, so a game's text reads well before it has a font of its own.
 ///
-/// Load it as you would your own: after `InitWindow`, keeping it until just before `CloseWindow`.
+/// An ``InterfaceTheme`` without a font draws in it, and there's nothing to load. To use it for your own
+/// drawing, load it as you would your own: after `InitWindow`, keeping it until just before
+/// `CloseWindow`.
 ///
 /// ```swift
 /// let text = BuiltInFont.text.load()
@@ -50,6 +52,43 @@ public enum BuiltInFont: Sendable, CaseIterable {
         // Without mipmaps, thin strokes such as an "l" drop out when text is drawn smaller.
         GenTextureMipmaps(&font.texture)
         SetTextureFilter(font.texture, .trilinear)
+        return font
+    }
+
+    // What themes without a font draw in, by cut and size. A `nil` is a font raylib couldn't make,
+    // kept so it isn't tried again every frame.
+    @MainActor private static var loaded: [Cut: Font?] = [:]
+    @MainActor private static var loadedAt = 0.0
+    @MainActor private static var loadedBeside: UnsafeMutablePointer<Rectangle>?
+
+    private struct Cut: Hashable {
+        let font: BuiltInFont
+        let size: Int
+    }
+
+    /// The font themes share, made large enough for the current ``InterfaceScale``, or `nil` without a
+    /// window. Hudini owns it, and closing the window frees it with everything else on the graphics
+    /// card.
+    @MainActor
+    static func shared(_ cut: BuiltInFont) -> Font? {
+        guard IsWindowReady() else {
+            loaded = [:]
+            return nil
+        }
+        // A game that closes its window and opens another leaves these fonts pointing at textures that
+        // are gone. raylib's clock starts over with each window, and its own font is made again.
+        let now = GetTime(), beside = GetFontDefault().recs
+        if now < loadedAt || beside != loadedBeside {
+            loaded = [:]
+        }
+        loadedAt = now
+        loadedBeside = beside
+        let key = Cut(font: cut, size: min(28 * Int(InterfaceScale.current.factor.rounded(.up)), largestSize))
+        if let font = loaded[key] {
+            return font
+        }
+        let font = cut.load(size: key.size)
+        loaded[key] = .some(font)
         return font
     }
 

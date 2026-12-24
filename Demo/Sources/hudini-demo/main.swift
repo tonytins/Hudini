@@ -549,7 +549,8 @@ while let current = demo, current != .sims {
         PearOS(baseTheme: InterfaceTheme(font: font, monospaceFont: monospaceFont))
             .run(scene: demoScene, screenshot: screenshot) == .menu
     case .opal, .sims:
-        Opal(theme: makeOpalTheme(baseTheme: InterfaceTheme(font: font, monospaceFont: monospaceFont)))
+        // Opal is as old as raylib's pixel font looks.
+        Opal(theme: makeOpalTheme(baseTheme: InterfaceTheme(font: font ?? GetFontDefault(), monospaceFont: monospaceFont)))
             .run(scene: demoScene, screenshot: screenshot) == .menu
     }
     demoScene = nil

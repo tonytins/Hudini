@@ -1,6 +1,6 @@
 # The default look
 
-**Status:** approved 2026-12-24. Phases 1 and 2 are built. **Date:** 2026-12-24.
+**Status:** approved 2026-12-24. Phases 1 to 3 are built. **Date:** 2026-12-24.
 
 Hudini's own look, what a game gets before it chooses anything, should show how a good interface is put together.
 Today it's a dark theme in raylib's pixel font, where the title bar, the page, and every button weigh the same. CityLimits
@@ -45,6 +45,11 @@ A game can break any of them. They're where it starts.
 - **A color a theme doesn't set comes from the ones it does**, never from slate. A pale blue game shouldn't grow an amber
   tab.
 
+- **Text is one size**, 14, apart from titles and small notes. The old sizes made up for the pixel font, and left
+  buttons and fields larger than what they were about.
+- **The button Enter presses is filled**, and so is a ticked checkbox, in every look.
+- **The slate look's own colors go as soon as a theme sets a surface or text color.** Changing only the accent keeps them.
+
 ## What the games will see
 
 Checked against each game's code on 2026-12-24. Phase 1 changes nothing they draw. Phase 2's drawing
@@ -72,5 +77,5 @@ A game that wants to stay as it is sets its colors in an appearance's `<Theme>`.
 - [x] **Phase 1: Theme parts.** The built-in font, a title font, `good` and `warning`, and the check of the games above.
 - [x] **Phase 2: Drawing the rules.** Front and back windows, the shadow, filled buttons and tabs, sliders, scroll bars,
   key hints, a panel that fades from one color to another, and changing a control's style while the game runs.
-- [ ] **Phase 3: The new default.** Slate, its light twin, and the ready-made styles.
+- [x] **Phase 3: The new default.** Slate, its light twin, and the ready-made styles.
 - [ ] **Phase 4: The demos.** The menu, The Sims style, CityLimits style, and what the guides say about them.

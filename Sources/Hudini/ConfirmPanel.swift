@@ -119,9 +119,8 @@ public final class ConfirmPanel {
             theme.drawText(line, x: Int(clamping: bounds.x) + Self.padding, y: y, size: theme.textSizes.body, color: theme.secondaryText)
             y += lineHeight
         }
-        let mouse = InterfaceScale.current.pointer
-        ConfirmPanel.drawButton(confirmBounds(), confirmTitle, mouse, theme: theme)
-        ConfirmPanel.drawButton(cancelBounds(), cancelTitle, mouse, theme: theme)
+        theme.drawPanelButton(confirmTitle, in: confirmBounds(), size: theme.textSizes.button, leads: true)
+        theme.drawPanelButton(cancelTitle, in: cancelBounds(), size: theme.textSizes.button, leads: false)
     }
 
     private func currentAnswer() -> ConfirmPanel.Answer {
@@ -142,14 +141,6 @@ public final class ConfirmPanel {
             return .confirmed
         }
         return CheckCollisionPointRec(mouse, cancelBounds()) ? .cancelled : .pending
-    }
-
-    private static func drawButton(_ bounds: Rectangle, _ label: String, _ mouse: Vector2, theme: InterfaceTheme) {
-        theme.fillRectangle(bounds, theme.border)
-        let size = theme.textSizes.button
-        let labelWidth = theme.textWidth(of: label, size: size)
-        let color = CheckCollisionPointRec(mouse, bounds) ? theme.accent : theme.text
-        theme.drawText(label, x: Int(clamping: bounds.x + ((bounds.width - Float(labelWidth)) / 2)), y: Int(clamping: bounds.y) + ((Int(clamping: bounds.height) - size) / 2), size: size, color: color)
     }
 
     private var lineHeight: Int {

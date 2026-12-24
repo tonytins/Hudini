@@ -22,7 +22,7 @@ private func values(_ theme: InterfaceTheme) -> [String] {
         theme.secondaryText, theme.titleBar, theme.titleBarBottom, theme.selectedItem, theme.menuHighlight,
         theme.menuHighlightedText, theme.menuShadow, theme.accentText, theme.panelBottom, theme.titleText,
         theme.backTitleBar, theme.backTitleText, theme.windowShadow, theme.chosenTab, theme.chosenTabText,
-        theme.selectedItemText,
+        theme.selectedItemText, theme.page,
     ]
     return colors.map { color in color.map { "\($0.r),\($0.g),\($0.b),\($0.a)" } ?? "none" }
         + ["\(theme.textSizes)", "\(theme.cornerRadius)", "\(theme.fontSpacing)", "\(theme.isDark)"]

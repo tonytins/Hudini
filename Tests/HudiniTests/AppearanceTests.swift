@@ -403,7 +403,7 @@ private func sharedAppearance() throws -> Appearance {
 
     #expect(Set(chat.resources.images.keys) == ["scrollThumb", "scrollUp"])
     // Any of them can be given to a control while the game runs.
-    #expect(Set(chat.styles.keys) == ["chatText", "unusedStyle"])
+    #expect(Set(chat.styles.keys) == Set(["chatText", "unusedStyle"]).union(UIScript.readyMadeStyles.keys))
 }
 
 @Test func aWindowWithoutAListOrTextAreaTakesNoScrollBar() throws {

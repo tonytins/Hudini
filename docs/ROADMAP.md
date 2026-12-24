@@ -370,7 +370,9 @@ together: one thing leads, what's chosen is filled, and color means something. T
 - [x] Tell the front window from the ones behind, fill what's chosen, and show which keys
   press a window's buttons. Checked in all four demos on Linux, with keys and clicks in the
   CityLimits demo's budget.
-- [ ] Make slate the default look, with a light twin and ready-made styles.
+- [x] Make slate the default look, with a light twin and ready-made styles. Tests hold every
+  pair of colors in both to a contrast of 4.5, and both were checked on Linux beside the
+  mock-ups, at 100% and 200%.
 - [ ] Give the demo's menu the default look, and its Sims style a look of its own.
 
 ## Later
