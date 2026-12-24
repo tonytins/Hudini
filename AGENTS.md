@@ -19,14 +19,14 @@ This file holds the rules every change follows. Read the guide for the work at h
 
 - `Sources/Hudini` holds the library: the UIScript model and its readers (`UIScript*.swift`, and `UISReader.swift` for
   `.uis` files), the views that lay a document out (`UIView.swift`), the windows and their manager, and the controls.
-  Its DocC catalogue is `Hudini.docc`.
+  Its DocC catalogue is `Hudini.docc`. `FigtreeData.swift` is the built-in font as text; don't open or edit it by hand.
 - `Tests/HudiniTests` covers it. Some tests read the demo's documents.
 - `Demo` is a package of its own, which depends on this checkout by path. Keep it out of the root `Package.swift`, so
   games that depend on Hudini never see or build it.
 
 The demo (`Demo/Sources/hudini-demo`) opens on a menu (`Menu.swift`) with four demos:
 
-- **The Sims Online**-style one, the rest of `main.swift`, with its documents in `Resources`.
+- **The Sims**-style one, the rest of `main.swift`, with its documents in `Resources`.
 - **CityLimits**-style, `CityDemo.swift`, with its documents in `Resources/city`, and CityLimits' look in
   its `appearance.xml`, which the menu shares: HUD panels outside a
   `WindowManager`, a tool palette that's a `<Grid>`, windows as small classes with their own handlers, a city panel

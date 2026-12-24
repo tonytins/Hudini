@@ -194,7 +194,17 @@ CloseWindow()
 A theme given a font that failed to load draws in the default font instead, so check
 it with `IsFontValid` as above. Pass a fixed-width font as `monospaceFont` too, and
 text whose UIScript style says `font="monospace"`, such as a terminal or code, draws
-in it. Without one, that text uses `font`.
+in it. Without one, that text uses `font`. Window titles draw in `titleFont`, if you
+give one, such as a bolder cut.
+
+Hudini carries a font for games that don't have one yet, Figtree, with a medium cut for
+text and a bold one for titles. It loads and unloads like your own:
+
+```swift
+let text = BuiltInFont.text.load()
+let title = BuiltInFont.title.load()
+let theme = InterfaceTheme(font: text, titleFont: title, fontSpacing: 0)
+```
 
 A game reading its windows with an [appearance](docs/UISCRIPT.md#fonts) can name its
 fonts there instead, so a designer changes them without touching Swift. The game
@@ -360,7 +370,7 @@ of its own, so games that depend on Hudini don't build it. From the repository's
 root, run it with `swift run --package-path Demo hudini-demo`, or skip the menu with
 `--demo sims`, `--demo city`, `--demo pearos`, or `--demo opal`.
 
-- **The Sims Online style:** a property chat window over a control panel with live,
+- **The Sims style:** a property chat window over a control panel with live,
   statistics, and options modes, all loaded from UIScript XML. Click the lemonade
   stand on the lot to open its panel, read from an original `.uis` file, which can sit
   in the live panel or in its own window. An auto-hiding debug bar, also from a `.uis`
@@ -415,9 +425,13 @@ for details.
 The [UIScript specs](docs/uiscript/README.md) are in the public domain under
 [CC0](docs/LICENSE), so anyone may implement them.
 
+Hudini includes [Figtree](https://github.com/erikdkennedy/figtree), by Erik Kennedy,
+under the SIL Open Font License 1.1. Games may ship and sell with it. Its license is in
+[`Licenses/Figtree-OFL.txt`](Licenses/Figtree-OFL.txt).
+
 The demo includes [Comic Neue](https://github.com/crozynski/comicneue), by Craig
 Rozynski and Hrant Papazian, under the SIL Open Font License 1.1. Its license is in
 [`Demo/Sources/hudini-demo/Resources/fonts/OFL.txt`](Demo/Sources/hudini-demo/Resources/fonts/OFL.txt).
-It also includes [Figtree](https://github.com/erikdkennedy/figtree), by Erik Kennedy, with
+It also includes a copy of Figtree with
 a few icons added for CityLimits, under the same license, in
 [`Demo/Sources/hudini-demo/Resources/fonts/Figtree-OFL.txt`](Demo/Sources/hudini-demo/Resources/fonts/Figtree-OFL.txt).

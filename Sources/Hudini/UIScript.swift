@@ -1116,6 +1116,12 @@ public struct UIScript: Sendable {
         /// A selected item's background.
         case selection
 
+        /// Good news, such as money coming in.
+        case good
+
+        /// Bad news, such as money running out.
+        case warning
+
         /// Returns the color `theme` gives this role.
         public func color(in theme: InterfaceTheme) -> Color {
             switch self {
@@ -1128,6 +1134,8 @@ public struct UIScript: Sendable {
             case .inputBackground: theme.inputBackground
             case .border: theme.border
             case .selection: theme.selectedItem
+            case .good: theme.good
+            case .warning: theme.error
             }
         }
     }

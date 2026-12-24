@@ -18,7 +18,7 @@ private func noFonts(_: UIScript.FontResource) -> Font? {
 private func values(_ theme: InterfaceTheme) -> [String] {
     let colors: [Color?] = [
         theme.accent, theme.inputBackground, theme.closeButton, theme.closeMark, theme.minimizeButton,
-        theme.minimizeMark, theme.overlay, theme.error, theme.panel, theme.border, theme.text,
+        theme.minimizeMark, theme.overlay, theme.error, theme.good, theme.panel, theme.border, theme.text,
         theme.secondaryText, theme.titleBar, theme.titleBarBottom, theme.selectedItem, theme.menuHighlight,
         theme.menuHighlightedText, theme.menuShadow,
     ]
@@ -81,6 +81,28 @@ private func values(_ theme: InterfaceTheme) -> [String] {
 }
 
 // MARK: Applying
+
+@Test func everyColorAThemeCanSetReachesTheInterfaceTheme() throws {
+    for name in Appearance.Theme.ColorName.allCases {
+        let loaded = try appearance("<Theme \(name.rawValue)='#01020304'/>")
+        let theme = InterfaceTheme.standard.withAppearance(loaded, mode: nil, loadFont: noFonts)
+
+        #expect(values(theme).contains("1,2,3,4"), "\(name.rawValue) has no effect")
+    }
+}
+
+@Test func goodNewsReadsOnALightOrADarkLookUnlessTheThemeSaysOtherwise() throws {
+    let dark = InterfaceTheme(panel: Color(r: 20, g: 20, b: 20, a: 255))
+    let light = InterfaceTheme(panel: Color(r: 240, g: 240, b: 240, a: 255))
+    let given = InterfaceTheme(good: Color(r: 0, g: 90, b: 0, a: 255), panel: light.panel)
+
+    #expect(!InterfaceTheme.isDark(dark.good))
+    #expect(InterfaceTheme.isDark(light.good))
+    #expect(given.good == Color(r: 0, g: 90, b: 0, a: 255))
+    // A look applied over another gets the green for its own panel.
+    let turned = dark.withAppearance(try appearance("<Theme panel='#F0F0F0'/>"), mode: nil, loadFont: noFonts)
+    #expect(turned.good == light.good)
+}
 
 @Test func theThemeForAnyLookAppliesThenTheModesOwn() throws {
     let loaded = try appearance("""

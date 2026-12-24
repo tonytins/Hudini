@@ -2562,6 +2562,8 @@ func demoMenuCityAndPearOSDocumentsLoadCleanly(name: String) throws {
     #expect(UIScript.ColorRole.inputBackground.color(in: theme) == theme.inputBackground)
     #expect(UIScript.ColorRole.border.color(in: theme) == theme.border)
     #expect(UIScript.ColorRole.selection.color(in: theme) == theme.selectedItem)
+    #expect(UIScript.ColorRole.good.color(in: theme) == theme.good)
+    #expect(UIScript.ColorRole.warning.color(in: theme) == theme.error)
 }
 
 @Test func stylesTakeSizeRoles() throws {

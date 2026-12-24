@@ -3,7 +3,7 @@ import Raylib
 
 /// The demos the opening menu offers.
 enum DemoChoice: String, CaseIterable {
-    /// The Sims Online-style demo in `main.swift`: a property chat, a control panel, and Maxis'
+    /// The Sims-style demo in `main.swift`: a property chat, a control panel, and Maxis'
     /// `.uis` and CST formats.
     case sims
 

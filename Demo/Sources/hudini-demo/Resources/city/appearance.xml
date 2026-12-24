@@ -15,7 +15,7 @@
 
   <Font name="medium" path="fonts/Figtree-Medium.ttf" size="28"/>
   <Font name="bold" path="fonts/Figtree-Bold.ttf" size="28"/>
-  <Fonts default="medium"/>
+  <Fonts default="medium" title="bold"/>
 
   <!-- What a window says, by how much it matters. Headings and values are bold, and what's beside
        them isn't. The accent is only for what can be clicked or is chosen. -->

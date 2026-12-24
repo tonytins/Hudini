@@ -82,7 +82,7 @@ enum UIScriptParser {
                 guard themeFonts == nil else {
                     throw UIScriptError.duplicateElement("Fonts", line: element.line)
                 }
-                themeFonts = Appearance.ThemeFonts(default: reader.string("default"), monospace: reader.string("monospace"))
+                themeFonts = Appearance.ThemeFonts(default: reader.string("default"), monospace: reader.string("monospace"), title: reader.string("title"))
             case "ScrollBar":
                 guard scrollBar == nil else {
                     throw UIScriptError.duplicateElement("ScrollBar", line: element.line)

@@ -1,6 +1,6 @@
 // Hudini's demos. The demo opens on a menu (Menu.swift, Resources/menu.uix) offering four:
 //
-// - The Sims Online style, the rest of this file: a property chat window over a control panel that
+// - The Sims style, the rest of this file: a property chat window over a control panel that
 //   swaps between modes, with a lemonade stand panel that sits inside the live panel or in its own
 //   window, and an auto-hiding debug bar. The options panel opens a window for moving to another
 //   lot. The chat, mode panels, and move window are UIScript XML, and each mode panel is a <Panel>
@@ -558,7 +558,7 @@ while let current = demo, current != .sims {
 guard demo == .sims else {
     finishWithoutSimsDemo()
 }
-SetWindowTitle("Hudini Demo - The Sims Online Style")
+SetWindowTitle("Hudini Demo - The Sims Style")
 
 /// The Sims demo's theme: its appearance's look and Comic Neue, in this accent, which the
 /// appearance leaves out.

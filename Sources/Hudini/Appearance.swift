@@ -133,6 +133,15 @@ public struct Appearance: Sendable {
         /// The font a style with `font="monospace"` uses. It replaces
         /// ``InterfaceTheme/monospaceFont``.
         public let monospace: String?
+
+        /// The font window titles draw in. It replaces ``InterfaceTheme/titleFont``.
+        public let title: String?
+
+        init(default: String? = nil, monospace: String? = nil, title: String? = nil) {
+            self.default = `default`
+            self.monospace = monospace
+            self.title = title
+        }
     }
 
     /// Settings an appearance's `<Theme>` gives an ``InterfaceTheme``. Anything a theme leaves out
@@ -168,6 +177,8 @@ public struct Appearance: Sendable {
             case overlay
             /// Sets ``InterfaceTheme/error``.
             case error
+            /// Sets ``InterfaceTheme/good``.
+            case good
             /// Sets ``InterfaceTheme/panel``.
             case panel
             /// Sets ``InterfaceTheme/border``.
@@ -272,7 +283,7 @@ public struct Appearance: Sendable {
             }
         }
         if let themeFonts {
-            for (property, name) in [("default", themeFonts.default), ("monospace", themeFonts.monospace)] {
+            for (property, name) in [("default", themeFonts.default), ("monospace", themeFonts.monospace), ("title", themeFonts.title)] {
                 if let name, fonts[name] == nil {
                     throw UIScriptError.unknownReference(owner: "Fonts", property: property, reference: name)
                 }

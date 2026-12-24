@@ -80,7 +80,7 @@ public final class WindowFrame {
     /// view passes the theme on to the view, so the window keeps one look.
     public var theme: InterfaceTheme {
         didSet {
-            titleField.theme = theme
+            titleField.theme = theme.titled
             view?.theme = theme
             menuBar?.theme = theme
             shownFor = nil
@@ -140,7 +140,7 @@ public final class WindowFrame {
             maximumLength: maximumTitleLength,
             fontSize: nil,
             themeSize: \.title,
-            theme: theme
+            theme: theme.titled
         )
     }
 
@@ -928,7 +928,7 @@ public final class WindowFrame {
         }
         let displayed = displayedTitle
         let shown = shown(displayed.text, in: title.width)
-        let width = theme.textWidth(of: shown, size: theme.textSizes.title)
+        let width = theme.titled.textWidth(of: shown, size: theme.textSizes.title)
         let titleColor = if displayed.isPlaceholder {
             theme.secondaryText
         } else if isTitleEditable, CheckCollisionPointRec(mouse, title) {
@@ -936,7 +936,7 @@ public final class WindowFrame {
         } else {
             theme.text
         }
-        theme.drawText(shown, x: Int(clamping: title.x + ((title.width - Float(width)) / 2)), y: Int(clamping: bounds.y + Float((WindowFrame.titleHeight - theme.textSizes.title) / 2)), size: theme.textSizes.title, color: titleColor)
+        theme.titled.drawText(shown, x: Int(clamping: title.x + ((title.width - Float(width)) / 2)), y: Int(clamping: bounds.y + Float((WindowFrame.titleHeight - theme.textSizes.title) / 2)), size: theme.textSizes.title, color: titleColor)
     }
 
     // A colored dot, as macOS has it: marked with an x for close, or a dash for minimize, while the
@@ -984,7 +984,7 @@ public final class WindowFrame {
             return shownTitle
         }
         (shownFor, shownRoom) = (text, room)
-        shownTitle = theme.fitted(text, size: theme.textSizes.title, in: room)
+        shownTitle = theme.titled.fitted(text, size: theme.textSizes.title, in: room)
         return shownTitle
     }
 
@@ -1009,7 +1009,7 @@ public final class WindowFrame {
         let between = max(0.0, right - left)
         let side = max(left - bounds.x, bounds.x + bounds.width - right)
         let centred = max(0.0, bounds.width - (side * 2))
-        let wanted = isEditingTitle ? WindowFrame.editWidth : theme.textWidth(of: displayedTitle.text, size: theme.textSizes.title)
+        let wanted = isEditingTitle ? WindowFrame.editWidth : theme.titled.textWidth(of: displayedTitle.text, size: theme.textSizes.title)
         let (x, room) = centred >= Float(wanted) ? (bounds.x + ((bounds.width - centred) / 2), centred) : (left, between)
         return Rectangle(x: x, y: bounds.y + 3, width: room, height: Float(WindowFrame.titleHeight - 6))
     }

@@ -6,36 +6,42 @@ import Raylib
 /// draw, such as `ButtonRow.buttonIndex`, so what they measure matches what is drawn.
 public struct InterfaceTheme: Sendable {
     /// Highlights focused and selected interface elements.
-    public let accent: Color
+    public private(set) var accent: Color
     /// Fills text fields and other editable controls.
-    public let inputBackground: Color
+    public private(set) var inputBackground: Color
     /// Fills window close controls.
-    public let closeButton: Color
+    public private(set) var closeButton: Color
     /// Marks a hovered close control.
-    public let closeMark: Color
+    public private(set) var closeMark: Color
     /// Fills window minimize controls.
-    public let minimizeButton: Color
+    public private(set) var minimizeButton: Color
     /// Marks a hovered minimize control.
-    public let minimizeMark: Color
+    public private(set) var minimizeMark: Color
     /// Dims the content behind a modal panel.
-    public let overlay: Color
-    /// Marks invalid values or validation messages.
-    public let error: Color
+    public private(set) var overlay: Color
+    /// Marks invalid values, validation messages, and text in the UIScript `warning` role.
+    public private(set) var error: Color
+    /// Draws good news, such as money coming in: text in the UIScript `good` role. Unless the theme
+    /// is given one, it's a green that reads on a dark or a light panel, as `isDark` says.
+    public var good: Color {
+        givenGood ?? (isDark ? Color(r: 127, g: 211, b: 154, a: 255) : Color(r: 27, g: 107, b: 56, a: 255))
+    }
+    private var givenGood: Color?
     /// Fills windows and panels.
-    public let panel: Color
+    public private(set) var panel: Color
     /// Outlines windows, controls, and buttons.
-    public let border: Color
+    public private(set) var border: Color
     /// Draws primary labels and content.
-    public let text: Color
+    public private(set) var text: Color
     /// Draws secondary or inactive content.
-    public let secondaryText: Color
+    public private(set) var secondaryText: Color
     /// Fills window title bars.
-    public let titleBar: Color
+    public private(set) var titleBar: Color
     /// The color a title bar fades to at its bottom edge, for a glossy look, or `nil` for a flat
     /// `titleBar`.
-    public let titleBarBottom: Color?
+    public private(set) var titleBarBottom: Color?
     /// Fills selected tabs and toolbar items.
-    public let selectedItem: Color
+    public private(set) var selectedItem: Color
     /// Fills a menu's highlighted item and an open menu's title. Unless the theme is given one,
     /// it's `selectedItem`.
     public var menuHighlight: Color {
@@ -48,11 +54,11 @@ public struct InterfaceTheme: Sendable {
     }
     // The menu colors the theme was given, kept apart so a theme made from this one with another
     // `selectedItem` or `accent` still follows it.
-    private let givenMenuHighlight: Color?
-    private let givenMenuHighlightedText: Color?
+    private var givenMenuHighlight: Color?
+    private var givenMenuHighlightedText: Color?
     /// The shadow under an open menu, or `nil`, the default, for none. It's drawn as the menu's
     /// shape, a few pixels down and to the right.
-    public let menuShadow: Color?
+    public private(set) var menuShadow: Color?
     /// The font every component draws with, or `nil` for raylib's default font.
     ///
     /// The host owns the font: load it after `InitWindow`, keep it loaded while the theme is in
@@ -62,26 +68,30 @@ public struct InterfaceTheme: Sendable {
     /// Marked unsafe because `Font` holds pointers and isn't `Sendable`. The theme never changes
     /// them, and only its main-actor drawing and measuring methods read them, so a theme can be
     /// passed between threads while raylib still reads its fonts on the window's thread.
-    public nonisolated(unsafe) let font: Font?
+    public private(set) nonisolated(unsafe) var font: Font?
     /// A fixed-width font for text a UIScript `<Style>` marks `font="monospace"`, such as code or
     /// a terminal, or `nil` to draw that text in `font`.
     ///
     /// The host owns it the same way as `font`, and it draws with the same `fontSpacing`.
-    public nonisolated(unsafe) let monospaceFont: Font?
+    public private(set) nonisolated(unsafe) var monospaceFont: Font?
+    /// The font window titles draw in, such as a bolder one, or `nil` to draw them in `font`.
+    ///
+    /// The host owns it the same way as `font`, and it draws with the same `fontSpacing`.
+    public private(set) nonisolated(unsafe) var titleFont: Font?
     /// The pixels between characters when drawing with `font`. raylib's default font sets its own
     /// spacing, so this has no effect without a `font`.
-    public let fontSpacing: Float
+    public private(set) var fontSpacing: Float
     /// The sizes components draw their text at.
-    public let textSizes: TextSizes
+    public private(set) var textSizes: TextSizes
     /// The radius of the corners of windows, panels, buttons, fields, and lists, in pixels, or
     /// zero for square ones. A shape too small for it uses the largest radius that fits.
     ///
     /// Clicks still land on the whole rectangle, including just outside a rounded corner. raylib
     /// leaves curves jagged unless the host sets `.msaa4xHint` before `InitWindow`.
-    public let cornerRadius: Float
+    public private(set) var cornerRadius: Float
     /// Whether this is a dark look, with light text on a dark `panel`. A UIScript style's `dark`
     /// color twins apply on a dark theme. Unless the theme is told, it goes by how dark `panel` is.
-    public let isDark: Bool
+    public private(set) var isDark: Bool
 
     /// The sizes components draw their text at, in pixels.
     ///
@@ -147,6 +157,7 @@ public struct InterfaceTheme: Sendable {
         minimizeMark: Color = Color(r: 100, g: 60, b: 10, a: 255),
         overlay: Color = Color(r: 0, g: 0, b: 0, a: 140),
         error: Color = Color(r: 232, g: 106, b: 96, a: 255),
+        good: Color? = nil,
         panel: Color = Color(r: 22, g: 26, b: 32, a: 225),
         border: Color = Color(r: 72, g: 80, b: 92, a: 255),
         text: Color = Color(r: 228, g: 232, b: 238, a: 255),
@@ -159,6 +170,7 @@ public struct InterfaceTheme: Sendable {
         menuShadow: Color? = nil,
         font: Font? = nil,
         monospaceFont: Font? = nil,
+        titleFont: Font? = nil,
         fontSpacing: Float = 1,
         textSizes: TextSizes = TextSizes(),
         cornerRadius: Float = 0,
@@ -173,6 +185,7 @@ public struct InterfaceTheme: Sendable {
         self.minimizeMark = minimizeMark
         self.overlay = overlay
         self.error = error
+        givenGood = good
         self.panel = panel
         self.border = border
         self.text = text
@@ -185,6 +198,7 @@ public struct InterfaceTheme: Sendable {
         self.menuShadow = menuShadow
         self.font = font
         self.monospaceFont = monospaceFont
+        self.titleFont = titleFont
         self.fontSpacing = fontSpacing
         self.textSizes = textSizes
         self.cornerRadius = cornerRadius
@@ -244,13 +258,24 @@ public struct InterfaceTheme: Sendable {
         guard let monospaceFont, monospaceFont.texture.id != 0 else {
             return self
         }
-        return replacingFonts(font: monospaceFont, monospaceFont: monospaceFont)
+        return drawing(in: monospaceFont)
     }
 
-    /// This theme drawing its text in `font`, for a style that names an appearance font. Its
-    /// monospace font stays.
+    /// This theme drawing its text in `titleFont`, or the theme itself when it has none, or one with
+    /// no texture.
+    var titled: InterfaceTheme {
+        guard let titleFont, titleFont.texture.id != 0 else {
+            return self
+        }
+        return drawing(in: titleFont)
+    }
+
+    /// This theme drawing its text in `font`, such as for a style that names an appearance font. Its
+    /// other fonts stay.
     func drawing(in font: Font) -> InterfaceTheme {
-        replacingFonts(font: font, monospaceFont: monospaceFont)
+        var theme = self
+        theme.font = font
+        return theme
     }
 
     /// Returns this theme with the fonts an appearance's `<Fonts>` names in place of its own.
@@ -279,10 +304,11 @@ public struct InterfaceTheme: Sendable {
             }
             return font
         }
-        return replacingFonts(
-            font: load(fonts.default) ?? font,
-            monospaceFont: load(fonts.monospace) ?? monospaceFont
-        )
+        var theme = self
+        theme.font = load(fonts.default) ?? font
+        theme.monospaceFont = load(fonts.monospace) ?? monospaceFont
+        theme.titleFont = load(fonts.title) ?? titleFont
+        return theme
     }
 
     /// Returns this theme with an appearance's `<Theme>`s and `<Fonts>` applied, for one look.
@@ -321,78 +347,53 @@ public struct InterfaceTheme: Sendable {
 
     // This theme with what one `<Theme>` sets.
     private func applying(_ settings: Appearance.Theme) -> InterfaceTheme {
-        let colors = settings.colors
+        var theme = self
+        for (name, color) in settings.colors {
+            theme.set(name, to: color)
+        }
         let sizes = settings.textSizes
-        let panel = colors[.panel] ?? panel
-        let isDark: Bool = switch settings.mode {
+        theme.textSizes = TextSizes(
+            title: sizes[.title] ?? textSizes.title,
+            label: sizes[.label] ?? textSizes.label,
+            body: sizes[.body] ?? textSizes.body,
+            button: sizes[.button] ?? textSizes.button,
+            input: sizes[.input] ?? textSizes.input,
+            tooltip: sizes[.tooltip] ?? textSizes.tooltip,
+            problem: sizes[.problem] ?? textSizes.problem,
+            largeTitle: sizes[.largeTitle] ?? textSizes.largeTitle
+        )
+        theme.fontSpacing = settings.fontSpacing ?? fontSpacing
+        theme.cornerRadius = settings.cornerRadius ?? cornerRadius
+        theme.isDark = switch settings.mode {
         case .dark?: true
         case .light?: false
-        case nil: colors[.panel] != nil ? Self.isDark(panel) : isDark
+        case nil: settings.colors[.panel].map(Self.isDark) ?? isDark
         }
-        return InterfaceTheme(
-            accent: colors[.accent] ?? accent,
-            inputBackground: colors[.inputBackground] ?? inputBackground,
-            closeButton: colors[.closeButton] ?? closeButton,
-            closeMark: colors[.closeMark] ?? closeMark,
-            minimizeButton: colors[.minimizeButton] ?? minimizeButton,
-            minimizeMark: colors[.minimizeMark] ?? minimizeMark,
-            overlay: colors[.overlay] ?? overlay,
-            error: colors[.error] ?? error,
-            panel: panel,
-            border: colors[.border] ?? border,
-            text: colors[.text] ?? text,
-            secondaryText: colors[.secondaryText] ?? secondaryText,
-            titleBar: colors[.titleBar] ?? titleBar,
-            titleBarBottom: colors[.titleBarBottom] ?? titleBarBottom,
-            selectedItem: colors[.selectedItem] ?? selectedItem,
-            menuHighlight: colors[.menuHighlight] ?? givenMenuHighlight,
-            menuHighlightedText: colors[.menuHighlightedText] ?? givenMenuHighlightedText,
-            menuShadow: colors[.menuShadow] ?? menuShadow,
-            font: font,
-            monospaceFont: monospaceFont,
-            fontSpacing: settings.fontSpacing ?? fontSpacing,
-            textSizes: TextSizes(
-                title: sizes[.title] ?? textSizes.title,
-                label: sizes[.label] ?? textSizes.label,
-                body: sizes[.body] ?? textSizes.body,
-                button: sizes[.button] ?? textSizes.button,
-                input: sizes[.input] ?? textSizes.input,
-                tooltip: sizes[.tooltip] ?? textSizes.tooltip,
-                problem: sizes[.problem] ?? textSizes.problem,
-                largeTitle: sizes[.largeTitle] ?? textSizes.largeTitle
-            ),
-            cornerRadius: settings.cornerRadius ?? cornerRadius,
-            isDark: isDark
-        )
+        return theme
     }
 
-    private func replacingFonts(font: Font?, monospaceFont: Font?) -> InterfaceTheme {
-        InterfaceTheme(
-            accent: accent,
-            inputBackground: inputBackground,
-            closeButton: closeButton,
-            closeMark: closeMark,
-            minimizeButton: minimizeButton,
-            minimizeMark: minimizeMark,
-            overlay: overlay,
-            error: error,
-            panel: panel,
-            border: border,
-            text: text,
-            secondaryText: secondaryText,
-            titleBar: titleBar,
-            titleBarBottom: titleBarBottom,
-            selectedItem: selectedItem,
-            menuHighlight: givenMenuHighlight,
-            menuHighlightedText: givenMenuHighlightedText,
-            menuShadow: menuShadow,
-            font: font,
-            monospaceFont: monospaceFont,
-            fontSpacing: fontSpacing,
-            textSizes: textSizes,
-            cornerRadius: cornerRadius,
-            isDark: isDark
-        )
+    private mutating func set(_ name: Appearance.Theme.ColorName, to color: Color) {
+        switch name {
+        case .accent: accent = color
+        case .inputBackground: inputBackground = color
+        case .closeButton: closeButton = color
+        case .closeMark: closeMark = color
+        case .minimizeButton: minimizeButton = color
+        case .minimizeMark: minimizeMark = color
+        case .overlay: overlay = color
+        case .error: error = color
+        case .good: givenGood = color
+        case .panel: panel = color
+        case .border: border = color
+        case .text: text = color
+        case .secondaryText: secondaryText = color
+        case .titleBar: titleBar = color
+        case .titleBarBottom: titleBarBottom = color
+        case .selectedItem: selectedItem = color
+        case .menuHighlight: givenMenuHighlight = color
+        case .menuHighlightedText: givenMenuHighlightedText = color
+        case .menuShadow: menuShadow = color
+        }
     }
 
     /// Draws text in the theme's font, the way every Hudini control does, so a game's own drawing

@@ -8,7 +8,7 @@
   <Text name="intro" x="20" y="48" width="480" height="14" style="small"
         text="Four interfaces, built from the same library."/>
 
-  <Button name="simsDemo" x="20" y="80" width="480" height="40" style="button" text="The Sims Online style"/>
+  <Button name="simsDemo" x="20" y="80" width="480" height="40" style="button" text="The Sims style"/>
   <Text name="simsNote" x="20" y="126" width="480" height="30" style="small"
         text="A property chat, a control panel that swaps modes, a lemonade stand read from&#10;Maxis' .uis format, and text from CST tables."/>
 

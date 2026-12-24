@@ -256,6 +256,34 @@ func anAppearanceHoldsOnlyImagesStylesAndAScrollBar(body: String, element: Strin
         == Appearance.ThemeFonts(default: nil, monospace: "t"))
 }
 
+@Test func anAppearanceNamesAFontForTitles() throws {
+    let loaded = try appearance("<Font name='bold' path='bold.ttf' size='32'/><Fonts title='bold'/>")
+
+    #expect(loaded.themeFonts == Appearance.ThemeFonts(title: "bold"))
+    #expect(loaded.ignoredAttributes.isEmpty)
+
+    let theme = InterfaceTheme.standard.withFonts(from: loaded) { _ in Font(textureID: 7) }
+    #expect(theme.titleFont?.texture.id == 7)
+    #expect(theme.titled.font?.texture.id == 7)
+    #expect(theme.font == nil)
+}
+
+@Test func titlesDrawInTheThemesFontWithoutATitleFontThatLoaded() {
+    let without = InterfaceTheme(font: Font(textureID: 3))
+    let unloaded = InterfaceTheme(font: Font(textureID: 3), titleFont: Font(textureID: 0))
+
+    #expect(without.titled.font?.texture.id == 3)
+    #expect(unloaded.titled.font?.texture.id == 3)
+}
+
+private extension Font {
+    // A font that counts as loaded when its texture isn't 0. Nothing draws with it.
+    init(textureID: UInt32) {
+        self.init()
+        texture.id = textureID
+    }
+}
+
 @Test func anAppearanceStyleNamesAFontOrATypeface() throws {
     let loaded = try appearance("""
         <Font name='tiles' path='tiles.ttf' size='48'/>
@@ -307,6 +335,9 @@ func anAppearanceHoldsOnlyImagesStylesAndAScrollBar(body: String, element: Strin
     }
     #expect(throws: UIScriptError.unknownReference(owner: "Fonts", property: "monospace", reference: "missing")) {
         try appearance("<Fonts monospace='missing'/>")
+    }
+    #expect(throws: UIScriptError.unknownReference(owner: "Fonts", property: "title", reference: "missing")) {
+        try appearance("<Fonts title='missing'/>")
     }
     #expect(throws: UIScriptError.unknownReference(owner: "tile", property: "font", reference: "missing")) {
         try appearance("<Style name='tile' font='missing'/>")

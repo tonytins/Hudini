@@ -393,7 +393,7 @@ of buttons, and the demo draws the zones' buttons as circles in their map colors
 Roles resolve against the `InterfaceTheme` a view draws with: `text`,
 `secondaryText`, `accent`, `panel`, `inputBackground`, and `border` are the theme's
 properties of those names, `disabledText` is `secondaryText`, `highlightedText` is
-`text`, and `selection` is `selectedItem`. The size roles are the theme's `tooltip`,
+`text`, `selection` is `selectedItem`, `good` is `good`, and `warning` is `error`. The size roles are the theme's `tooltip`,
 `body`, `title`, and `largeTitle` sizes (12, 14, 16, and 22 by default). A theme is
 dark when its `isDark` says so, or, unless told, when its `panel` is dark; Hudini's
 standard theme is dark. A `UIView` resolves its document's styles again whenever its
@@ -676,8 +676,9 @@ design values instead of in Swift. The
   fonts by them.
 - `<Fonts>`, at most one, puts fonts in place of the theme's: `default` for
   `InterfaceTheme.font`, which text uses without a `font` or with
-  `font="interface"`, and `monospace` for `monospaceFont`. Either can be left out
-  to keep the theme's.
+  `font="interface"`, `monospace` for `monospaceFont`, and `title` for `titleFont`,
+  which window titles draw in. Any can be left out to keep the theme's. An older
+  Hudini skips `title` and lists it, and draws titles in `default`.
 - An appearance's `<Style>` can name one of its fonts in `font`. A window's style
   can't, so a window uses a named font through a shared style, such as
   `style="tile"`. A window that defines a style of the same name replaces it whole,
@@ -730,7 +731,7 @@ let theme = InterfaceTheme(font: font).withAppearance(appearance, mode: isDarkMo
 
 - **Every attribute is optional,** and one a theme leaves out keeps the host theme's
   value. The colors are `accent`, `inputBackground`, `closeButton`, `closeMark`,
-  `minimizeButton`, `minimizeMark`, `overlay`, `error`, `panel`, `border`, `text`,
+  `minimizeButton`, `minimizeMark`, `overlay`, `error`, `good`, `panel`, `border`, `text`,
   `secondaryText`, `titleBar`, `titleBarBottom`, `selectedItem`, `menuHighlight`,
   `menuHighlightedText`, and `menuShadow`, each named after the `InterfaceTheme`
   property it sets.
@@ -871,6 +872,9 @@ PearOS opens a window for Inbox's message.
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2026-12-24:** `good` and `warning` color roles, `InterfaceTheme.good`, `titleFont` with
+  `title` on an appearance's `<Fonts>`, and `BuiltInFont`, a font Hudini carries. A game that
+  switches over every `ColorRole` or `ColorName` adds the new cases. Nothing else changes.
 - **2026-12-24:** `InterfaceScale` draws the whole interface larger, with
   `UIScript.FontResource.scaled(by:)` and `UIView.reloadFonts(_:)` to load its fonts to match.
   A game that doesn't use it sees no change.

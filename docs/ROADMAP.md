@@ -358,6 +358,20 @@ items.
   demo's settings have a text size, checked with clicks, keys, and resizing on Linux. See
   the [design note](design/2026-12-24-interface-scale.md).
 
+## Margay — A look worth starting from
+
+What a game gets before it chooses anything should show how a good interface is put
+together: one thing leads, what's chosen is filled, and color means something. The
+[design note](design/2026-12-24-default-look.md) has the rules and what each game will see.
+
+- [x] Carry a font, draw window titles in one of their own, and name colors for good and bad
+  news. The CityLimits demo's titles are bold this way, checked on Linux with the built-in
+  font beside it.
+- [ ] Tell the front window from the ones behind, fill what's chosen, and show which keys
+  press a window's buttons.
+- [ ] Make slate the default look, with a light twin and ready-made styles.
+- [ ] Give the demo's menu the default look, and its Sims style a look of its own.
+
 ## Later
 
 Pinned, not scheduled. What a game asks for goes first.

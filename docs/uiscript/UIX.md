@@ -246,6 +246,10 @@ A color is one of:
 | `inputBackground` | The inside of text fields and lists. |
 | `border` | Lines around controls. |
 | `selection` | A selected item's background. |
+| `good` | Good news, such as money coming in. |
+| `warning` | Bad news, such as money running out. |
+
+`good` and `warning` add to what the words say. Don't leave it to the color alone: write "+$35", not "$35" in green.
 
 ### Sizes
 
@@ -1106,6 +1110,8 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
+- **2026-12-24:** `good` and `warning` color roles. A reader from before refuses a document that uses one, as an invalid
+  color; `version` stays `1`.
 - **2026-12-24:** `<Scroll>`, a page of controls longer than its room. A reader from before refuses it as an unknown
   element; `version` stays `1`. Tab also stops at a list or `readOnly` text area that can
   only be scrolled.
