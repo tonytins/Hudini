@@ -397,12 +397,13 @@ private func sharedAppearance() throws -> Appearance {
     #expect(chat.resources.images["scrollUp"]?.stateCount == 4)
 }
 
-@Test func onlyWhatAWindowUsesIsCopiedIn() throws {
+@Test func aWindowTakesEveryStyleButOnlyTheImagesItUses() throws {
     let chat = try window("<List name='history' x='0' y='0' width='200' height='100' style='chatText'/>",
                           appearance: try sharedAppearance())
 
     #expect(Set(chat.resources.images.keys) == ["scrollThumb", "scrollUp"])
-    #expect(Set(chat.styles.keys) == ["chatText"])
+    // Any of them can be given to a control while the game runs.
+    #expect(Set(chat.styles.keys) == ["chatText", "unusedStyle"])
 }
 
 @Test func aWindowWithoutAListOrTextAreaTakesNoScrollBar() throws {

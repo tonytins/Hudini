@@ -77,12 +77,12 @@ private func list(count: Int) -> PopupList {
     #expect(view.bounds(named: "b", at: .zero)?.height == 20)
 }
 
-@Test func aPopupBringsItsAppearancesStylesForItsFigures() throws {
+@Test func aDocumentBringsAllItsAppearancesStyles() throws {
     let appearance = try Appearance(data: Data("""
         <Appearance version='1'><Style name='cost' textColor='#FF0000'/></Appearance>
         """.utf8))
     #expect(try script(pick, appearance: appearance).styles["cost"] != nil)
-    #expect(try script("", appearance: appearance).styles["cost"] == nil)
+    #expect(try script("", appearance: appearance).styles["cost"] != nil)
 }
 
 // MARK: Rows and the pick
@@ -453,10 +453,11 @@ private func moved(_ list: PopupList, _ keys: PopupInput.Key...) -> (highlighted
     view.open(popupNamed: "pick")
     let layout = try #require(view.openPopupLayout(at: .zero))
     #expect(layout.isScrolling)
-    let bottomArrow = Vector2(x: layout.bounds.x + layout.bounds.width - 5, y: layout.bounds.y + layout.bounds.height - 5)
-    #expect(view.updatePopup(press(bottomArrow), at: .zero).isEmpty)
+    let belowThumb = Vector2(x: layout.bounds.x + layout.bounds.width - 5, y: layout.bounds.y + layout.bounds.height - 5)
+    #expect(view.updatePopup(press(belowThumb), at: .zero).isEmpty)
     #expect(view.openPopup == "pick")
-    #expect(view.openPopupLayout(at: .zero)?.first == 1)
+    // A page, less a row.
+    #expect(view.openPopupLayout(at: .zero)?.first == layout.visibleRows.count - 1)
 }
 
 // MARK: Windows

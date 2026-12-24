@@ -41,15 +41,7 @@ public final class UIView {
             openPopupWidth = nil
             resolvedStyles = Self.resolve(script.styles, in: theme)
             for control in script.controls {
-                let style = resolvedStyle(for: control)
-                let styled: (any StyledTextControl)? = lists[control.name] ?? textFields[control.name] ?? textAreas[control.name]
-                styled?.applyStyle(
-                    fontSize: style?.fontSize,
-                    textColor: style?.textColor,
-                    backgroundColor: style?.backgroundColor,
-                    borderColor: style?.borderColor
-                )
-                styled?.theme = theme(for: control.name)
+                applyStyle(to: control)
             }
         }
     }
@@ -65,7 +57,53 @@ public final class UIView {
     /// Returns a control's style with every role and dark twin resolved against the view's theme,
     /// or `nil` when it has none.
     func resolvedStyle(for control: UIScript.Control) -> UIScript.Style? {
-        control.style.flatMap { resolvedStyles[$0] }
+        styleName(of: control).flatMap { resolvedStyles[$0] }
+    }
+
+    // The styles ``setStyle(_:named:)`` gave controls, in place of the document's.
+    private var givenStyles: [String: String] = [:]
+
+    private func styleName(of control: UIScript.Control) -> String? {
+        givenStyles[control.name] ?? control.style
+    }
+
+    /// Gives a control another style while the game runs, such as a figure that turns from `good` to
+    /// `warning`.
+    ///
+    /// The control keeps its text, value, focus, and selection. The style is one the document or its
+    /// appearance defines, whether or not anything used it before.
+    ///
+    /// - Parameters:
+    ///   - style: The style's name, or `nil` to go back to the document's.
+    ///   - name: The control's name.
+    /// - Returns: Whether the view has both the control and the style. When it doesn't, nothing changes.
+    @discardableResult
+    public func setStyle(_ style: String?, named name: String) -> Bool {
+        guard let control = script.control(named: name), style.map({ script.styles[$0] != nil }) ?? true else {
+            return false
+        }
+        // A game may set this every frame, and measuring text again isn't free.
+        guard style ?? control.style != styleName(of: control) else {
+            return true
+        }
+        givenStyles[name] = style
+        applyStyle(to: control)
+        shownTexts[name] = nil
+        layouts = nil
+        openPopupWidth = nil
+        return true
+    }
+
+    private func applyStyle(to control: UIScript.Control) {
+        let style = resolvedStyle(for: control)
+        let styled: (any StyledTextControl)? = lists[control.name] ?? textFields[control.name] ?? textAreas[control.name]
+        styled?.applyStyle(
+            fontSize: style?.fontSize,
+            textColor: style?.textColor,
+            backgroundColor: style?.backgroundColor,
+            borderColor: style?.borderColor
+        )
+        styled?.theme = theme(for: control.name)
     }
     private var labels: [String: String]
 
@@ -84,11 +122,11 @@ public final class UIView {
         self.theme = theme
     }
 
-    // The font of each control whose style names one, and the names of those that couldn't be loaded.
+    // The fonts the document's styles name, by name, and the names of those that couldn't be loaded.
     private static func loadFonts(
         of script: UIScript,
         with loadFont: (UIScript.FontResource) -> Font?
-    ) -> (byControl: [String: Font], missing: [String]) {
+    ) -> (byName: [String: Font], missing: [String]) {
         var fonts: [String: Font] = [:]
         var missing: [String] = []
         for (name, resource) in script.resources.fonts {
@@ -98,12 +136,7 @@ public final class UIView {
                 missing.append(name)
             }
         }
-        let byControl: [String: Font] = script.controls.reduce(into: [:]) { result, control in
-            if let fontName = script.style(for: control)?.fontName, let font = fonts[fontName] {
-                result[control.name] = font
-            }
-        }
-        return (byControl, missing.sorted())
+        return (fonts, missing.sorted())
     }
 
     // What a control with an `overflow` shows, kept until its text, room, or size changes. The
@@ -147,9 +180,9 @@ public final class UIView {
     private let formsByControl: [String: UIScript.Form]
     private let textFields: [String: TextField]
     private let textAreas: [String: TextArea]
-    // Controls whose style asks for `font="monospace"`.
-    private let monospaceNames: Set<String>
-    // The appearance font each control's style names, for those whose font loaded.
+    // Each control's place in the document, to find it by name without looking through them all.
+    private let controlIndices: [String: Int]
+    // The appearance fonts styles name, by name, for those that loaded.
     private var namedFonts: [String: Font]
     private let textures: [String: Texture2D]
     // The pictures the host supplies, which draw in place of the document's images.
@@ -205,6 +238,13 @@ public final class UIView {
 
     // Where Tab was when another window came in front, for ``takeBackFocus()``.
     private var asidePlace: String?
+
+    /// Whether the player's last input to any view was a key rather than a press, which is when buttons show
+    /// the keys that press them. It's about the player, so a window that just opened has it right.
+    static var isKeyboardInUse = false
+
+    /// Whether this frame's keys come here: not in a window behind another. A ``WindowManager`` sets it.
+    var hasKeys = true
 
     /// The control with the keyboard, if any, whichever kind it is, or the scrolling page the arrow keys
     /// scroll.
@@ -340,15 +380,13 @@ public final class UIView {
         var lists: [String: TextList] = [:]
         var textFields: [String: TextField] = [:]
         var textAreas: [String: TextArea] = [:]
-        let monospaceNames = Set(script.controls.filter { script.style(for: $0)?.font == .monospace }.map(\.name))
-
         let (namedFonts, missingFonts) = Self.loadFonts(of: script, with: loadFont)
 
         let resolvedStyles = self.resolvedStyles
         for control in script.controls {
             let style = control.style.flatMap { resolvedStyles[$0] }
             let text = resolved(control.text)
-            let theme = Self.theme(theme, for: control.name, namedFonts: namedFonts, monospaceNames: monospaceNames)
+            let theme = Self.theme(theme, for: script.style(for: control), namedFonts: namedFonts)
             switch control.type {
             case .text, .formattedText, .button, .checkbox:
                 labels[control.name] = text
@@ -477,7 +515,7 @@ public final class UIView {
         }
         self.textFields = textFields
         self.textAreas = textAreas
-        self.monospaceNames = monospaceNames
+        controlIndices = Dictionary(script.controls.enumerated().map { ($1.name, $0) }) { first, _ in first }
         self.namedFonts = namedFonts
         self.missingFonts = missingFonts
         self.textures = textures
@@ -1831,8 +1869,10 @@ public final class UIView {
             return updatePopup(.current(), at: origin)
         }
         var usedKey = false
+        var hasTyped = false
         defer {
             tookInput = usedKey || openPopup != nil
+            Self.isKeyboardInUse = usedKey || hasTyped || (Self.isKeyboardInUse && !IsMouseButtonPressed(MouseButton.left))
         }
         var events: [Event] = []
         let pointer = InterfaceScale.current.pointer
@@ -1930,6 +1970,7 @@ public final class UIView {
             _ = textAreas[control.name]?.update(in: bounds, wheel: ownWheel, isInReach: isInReach)
         }
         if let typingIn, focusedControl == typingIn, text(named: typingIn) != typedText {
+            hasTyped = true
             workedFocus = true
         }
         if workedFocus {
@@ -2169,19 +2210,18 @@ public final class UIView {
     // The theme a control draws and measures with: the view's, in the appearance font its style
     // names, or in its monospace font when the style asks for one.
     func theme(for name: String) -> InterfaceTheme {
-        Self.theme(theme, for: name, namedFonts: namedFonts, monospaceNames: monospaceNames)
+        Self.theme(theme, for: controlIndices[name].flatMap { resolvedStyle(for: script.controls[$0]) }, namedFonts: namedFonts)
     }
 
     private static func theme(
         _ theme: InterfaceTheme,
-        for name: String,
-        namedFonts: [String: Font],
-        monospaceNames: Set<String>
+        for style: UIScript.Style?,
+        namedFonts: [String: Font]
     ) -> InterfaceTheme {
-        if let font = namedFonts[name] {
+        if let font = style?.fontName.flatMap({ namedFonts[$0] }) {
             return theme.drawing(in: font)
         }
-        return monospaceNames.contains(name) ? theme.monospaced : theme
+        return style?.font == .monospace ? theme.monospaced : theme
     }
 
     /// Tracks how long the pointer has rested on the topmost control under it that has a tooltip.
@@ -2570,6 +2610,7 @@ public final class UIView {
         // A button with the keyboard has the ring, and Enter presses it in place of the default.
         let isButtonFocused = focusedButton != nil && focusedButton == focusedControl
         let defaultButton = isButtonFocused ? nil : button(for: .enter)
+        let keys = shownKeys()
         for control in script.controls where scrollsAround[control.name] == page && isShown(control.name) {
             let bounds = screenRectangle(for: control.frame, named: control.name, at: origin)
             // Text can run past its frame, so clipping alone cuts it off.
@@ -2580,10 +2621,13 @@ public final class UIView {
             case .text:
                 drawText(of: control, in: bounds, inset: 0)
             case .formattedText:
-                theme.fillRectangle(bounds, resolvedStyle(for: control)?.backgroundColor ?? theme.panel)
+                // On a window that fades, a flat fill would show as a patch.
+                if let fill = resolvedStyle(for: control)?.backgroundColor ?? (theme.panelBottom == nil ? theme.panel : nil) {
+                    theme.fillRectangle(bounds, fill)
+                }
                 drawText(of: control, in: bounds, inset: Self.textInset)
             case .button:
-                drawButton(control, in: bounds, isDefault: control.name == defaultButton)
+                drawButton(control, in: bounds, isDefault: control.name == defaultButton, key: keys[control.name])
             case .checkbox:
                 drawCheckbox(control, in: bounds)
             case .popup:
@@ -2889,12 +2933,14 @@ public final class UIView {
         guard let label = labels[control.name], room > 0 else {
             return
         }
+        // A pressed color meant for a fill, which a checkbox doesn't have, may not read without it.
+        let hasChosenFill = state == .pressed && style?.selectedBackgroundColor != nil
         theme.drawText(
             theme.fitted(label, size: fontSize, in: room),
             x: Int(clamping: left),
             y: Int(clamping: bounds.y + ((bounds.height - Float(fontSize)) / 2)),
             size: fontSize,
-            color: style?.textColor(for: state) ?? (state == .disabled ? theme.secondaryText : theme.text)
+            color: (hasChosenFill ? style?.textColor : style?.textColor(for: state)) ?? (state == .disabled ? theme.secondaryText : theme.text)
         )
     }
 
@@ -2909,10 +2955,11 @@ public final class UIView {
         let isOpen = openPopup == control.name
         let state = !isUsable ? .disabled : isOpen ? .pressed : Self.pointerState(in: bounds)
         let isLit = isUsable && (state != .normal || focusedPopup == control.name)
-        theme.fillRectangle(bounds, style?.backgroundColor ?? theme.inputBackground)
+        let chosen = chosenColors(of: control, style: style, state: state)
+        theme.fillRectangle(bounds, chosen?.fill ?? style?.backgroundColor ?? theme.inputBackground)
         theme.outlineRectangle(bounds, isLit ? theme.accent : (style?.borderColor ?? theme.border))
 
-        let color = style?.textColor(for: state) ?? (state == .disabled ? theme.secondaryText : theme.text)
+        let color = chosen?.text ?? style?.textColor(for: state) ?? (state == .disabled ? theme.secondaryText : theme.text)
         let arrow = Float(fontSize) / 2
         let arrowLeft = bounds.x + bounds.width - PopupList.rowPadding - arrow
         let tip = Vector2(x: arrowLeft + (arrow / 2), y: bounds.y + ((bounds.height + (arrow / 2)) / 2))
@@ -2929,7 +2976,7 @@ public final class UIView {
             x: Int(clamping: left),
             y: Int(clamping: bounds.y + ((bounds.height - Float(fontSize)) / 2)),
             size: fontSize,
-            color: popup?.pickedIndex == nil ? theme.secondaryText : color
+            color: popup?.pickedIndex == nil && chosen == nil ? theme.secondaryText : color
         )
     }
 
@@ -3007,7 +3054,7 @@ public final class UIView {
 
     // The button Enter presses has a thicker outline in the accent, unless the document gave it a look of
     // its own with a style or image.
-    private func drawButton(_ control: UIScript.Control, in bounds: Rectangle, isDefault: Bool) {
+    private func drawButton(_ control: UIScript.Control, in bounds: Rectangle, isDefault: Bool, key: String?) {
         let state = buttonState(of: control, in: bounds)
         if let drawButton {
             let isDrawn = drawButton(control.name, bounds, state)
@@ -3032,11 +3079,13 @@ public final class UIView {
             theme.outlineRectangle(bounds, isSelected ? theme.accent : (style?.borderColor ?? theme.border), thickness: border)
             return
         }
+        var chosen: (fill: Color, text: Color)?
         if let image = control.image {
             drawImage(named: image, state: state, in: bounds)
         } else {
-            theme.fillRectangle(bounds, style?.backgroundColor ?? theme.panel)
-            if isDefault, control.style == nil, state != .disabled {
+            chosen = chosenColors(of: control, style: style, state: state)
+            theme.fillRectangle(bounds, chosen?.fill ?? style?.backgroundColor ?? theme.panel)
+            if isDefault, style == nil, state != .disabled {
                 theme.outlineRectangle(bounds, theme.accent, thickness: 2)
             } else {
                 theme.outlineRectangle(bounds, style?.borderColor ?? theme.border)
@@ -3052,22 +3101,127 @@ public final class UIView {
             label = shownLines(of: control, label: label, in: room, fontSize: fontSize) { theme.textWidth(of: $0, size: fontSize) }
                 .joined(separator: "\n")
         }
+        let color = chosen?.text ?? style?.textColor(for: state) ?? (state == .disabled ? theme.secondaryText : theme.text)
+        let width = Float(theme.textWidth(of: label, size: fontSize))
+        var left = bounds.x + ((bounds.width - width) / 2)
+        if control.image == nil, state != .disabled, let key {
+            let keyWidth = Float(theme.textWidth(of: key, size: theme.textSizes.tooltip)) + (Self.keyPadding * 2)
+            // Only when it fits beside the words, which come first.
+            if width + Self.keyGap + keyWidth <= bounds.width - (Self.keyPadding * 2) {
+                left -= (Self.keyGap + keyWidth) / 2
+                drawKey(key, at: Vector2(x: left + width + Self.keyGap, y: bounds.y + (bounds.height / 2)), width: keyWidth, theme: theme, color: color)
+            }
+        }
         theme.drawText(
             label,
-            x: Int(clamping: bounds.x + ((bounds.width - Float(theme.textWidth(of: label, size: fontSize))) / 2)),
+            x: Int(clamping: left),
             y: Int(clamping: bounds.y + ((bounds.height - Float(fontSize)) / 2)),
             size: fontSize,
-            color: style?.textColor(for: state) ?? (state == .disabled ? theme.secondaryText : theme.text)
+            color: color
         )
     }
 
+    private static let keyGap: Float = 8
+    private static let keyPadding: Float = 4
+
+    // A key's name in a small outline, as on a keyboard, from the middle of its left edge.
+    private func drawKey(_ key: String, at left: Vector2, width: Float, theme: InterfaceTheme, color: Color) {
+        let size = theme.textSizes.tooltip
+        let height = Float(size) + Self.keyPadding
+        let box = Rectangle(x: left.x.rounded(), y: (left.y - (height / 2)).rounded(), width: width.rounded(), height: height)
+        Shape.outline(box, color, radius: min(theme.cornerRadius, 3))
+        theme.drawText(key, x: Int(clamping: box.x + Self.keyPadding), y: Int(clamping: box.y + (Self.keyPadding / 2)), size: size, color: color)
+    }
+
+    /// The keys that press a button now, to show on it: none until the player uses the keyboard, and none
+    /// in a window behind another.
+    func shownKeys() -> [String: String] {
+        guard Self.isKeyboardInUse, hasKeys, openPopup == nil else {
+            return [:]
+        }
+        var keys: [String: String] = [:]
+        if let cancel = button(for: .escape) {
+            keys[cancel] = "Esc"
+        }
+        // Enter in a text field submits its form, and in a text area starts a line.
+        let enter = if let typingIn = focusedTextControl {
+            textFields[typingIn] == nil ? nil : formsByControl[typingIn]?.submit.flatMap { isShown($0) ? $0 : nil }
+        } else {
+            button(for: .enter)
+        }
+        if let enter {
+            keys[enter] = "Enter"
+        }
+        return keys
+    }
+
+    /// What a selected or pressed button is filled with and draws its words in, or `nil` to look as it does
+    /// otherwise.
+    ///
+    /// A style's `selectedBackgroundColor` applies whenever its `selectedTextColor` does. A style with only the
+    /// words' color has said how it shows a selected button, so it keeps its fill. Any other selected button
+    /// fills with the accent.
+    func chosenColors(
+        of control: UIScript.Control,
+        style: UIScript.Style?,
+        state: UIScript.ButtonState
+    ) -> (fill: Color, text: Color)? {
+        guard state == .pressed else {
+            return nil
+        }
+        if let fill = style?.selectedBackgroundColor {
+            return (fill, style?.selectedTextColor ?? InterfaceTheme.readable(on: fill))
+        }
+        guard selectedNames.contains(control.name), style?.selectedTextColor == nil else {
+            return nil
+        }
+        return (theme.accent, theme.accentText)
+    }
+
+    // A thin track, filled up to the knob, so its value reads without comparing the two ends.
     private func drawSlider(_ control: UIScript.Control, in bounds: Rectangle) {
         let style = resolvedStyle(for: control)
-        theme.fillRectangle(bounds, style?.backgroundColor ?? theme.panel)
-        // Outlined in the accent while it has the keyboard, as a focused text field is.
-        theme.outlineRectangle(bounds, focusedSlider == control.name ? theme.accent : (style?.borderColor ?? theme.border))
+        let knob = sliderThumb(of: control, in: bounds)
         let color = disabledNames.contains(control.name) ? theme.secondaryText : (style?.fillColor ?? theme.accent)
-        theme.fillRectangle(sliderThumb(of: control, in: bounds), color)
+        let parts = Self.sliderTrack(in: bounds, knob: knob)
+        Self.fillPill(parts.track, style?.backgroundColor ?? Fade(theme.border, 0.6))
+        if let border = style?.borderColor {
+            Shape.outline(parts.track, border, radius: min(parts.track.width, parts.track.height) / 2)
+        }
+        Self.fillPill(parts.filled, color)
+        Self.fillPill(knob, color)
+        // Outlined while it has the keyboard, in the text's color, since the knob is the accent already.
+        if focusedSlider == control.name {
+            Shape.outline(knob, theme.text, radius: min(knob.width, knob.height) / 2)
+        }
+    }
+
+    private static func fillPill(_ bounds: Rectangle, _ color: Color) {
+        guard bounds.width > 0, bounds.height > 0 else {
+            return
+        }
+        DrawRectangleRounded(InterfaceScale.current.onPixels(bounds), 1, Shape.cornerSegments, color)
+    }
+
+    private static let sliderTrackThickness: Float = 6
+
+    /// Where a slider's track goes, thin and along the middle of its bounds, and the part of it that's
+    /// filled: from its lowest value to the middle of the knob.
+    static func sliderTrack(in bounds: Rectangle, knob: Rectangle) -> (track: Rectangle, filled: Rectangle) {
+        var track = bounds
+        if isVertical(bounds) {
+            track.width = min(sliderTrackThickness, bounds.width)
+            track.x += ((bounds.width - track.width) / 2).rounded(.down)
+            var filled = track
+            filled.y = knob.y + (knob.height / 2)
+            filled.height = max(0, track.y + track.height - filled.y)
+            return (track, filled)
+        }
+        track.height = min(sliderTrackThickness, bounds.height)
+        track.y += ((bounds.height - track.height) / 2).rounded(.down)
+        var filled = track
+        filled.width = max(0, knob.x + (knob.width / 2) - track.x)
+        return (track, filled)
     }
 
     private func drawProgressBar(_ control: UIScript.Control, in bounds: Rectangle) {

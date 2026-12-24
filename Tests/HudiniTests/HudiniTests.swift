@@ -666,11 +666,11 @@ func controlsWithoutAnImageNeedASize(element: String) {
     let bounds = try #require(view.bounds(named: "chatHistory", at: origin))
     history.items = (1...20).map { "Message \($0)" }
 
-    // The up arrow sits at the top of the bar, inside the list's right edge.
-    let upArrow = Vector2(x: bounds.x + bounds.width - 8, y: bounds.y + 5)
-    #expect(view.scrollBarControl(at: upArrow, origin: origin) == "chatHistory")
-    #expect(history.updateScrollBar(in: bounds, pointer: upArrow, isPressed: true, isDown: true, time: 0))
-    #expect(history.scrollOffset == 1)
+    // Above the thumb, inside the list's right edge.
+    let track = Vector2(x: bounds.x + bounds.width - 8, y: bounds.y + 5)
+    #expect(view.scrollBarControl(at: track, origin: origin) == "chatHistory")
+    #expect(history.updateScrollBar(in: bounds, pointer: track, isPressed: true, isDown: true, time: 0))
+    #expect(history.scrollOffset > 0)
 }
 
 @Test func viewReportsOtherButtonsAndSkipsHiddenOnes() throws {
@@ -2557,7 +2557,7 @@ func demoMenuCityAndPearOSDocumentsLoadCleanly(name: String) throws {
 
     #expect(UIScript.ColorRole.text.color(in: theme) == theme.text)
     #expect(UIScript.ColorRole.disabledText.color(in: theme) == theme.secondaryText)
-    #expect(UIScript.ColorRole.highlightedText.color(in: theme) == theme.text)
+    #expect(UIScript.ColorRole.highlightedText.color(in: theme) == theme.accentText)
     #expect(UIScript.ColorRole.panel.color(in: theme) == theme.panel)
     #expect(UIScript.ColorRole.inputBackground.color(in: theme) == theme.inputBackground)
     #expect(UIScript.ColorRole.border.color(in: theme) == theme.border)

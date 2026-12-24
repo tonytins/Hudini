@@ -1,3 +1,4 @@
+import Foundation
 import Raylib
 
 /// The colors, font, text sizes, and corners used to draw Hudini components.
@@ -7,6 +8,12 @@ import Raylib
 public struct InterfaceTheme: Sendable {
     /// Highlights focused and selected interface elements.
     public private(set) var accent: Color
+    /// Draws words on `accent`, such as a chosen button's. Unless the theme is given one, it's white
+    /// or near-black, whichever reads better there.
+    public var accentText: Color {
+        givenAccentText ?? Self.readable(on: accent)
+    }
+    private var givenAccentText: Color?
     /// Fills text fields and other editable controls.
     public private(set) var inputBackground: Color
     /// Fills window close controls.
@@ -29,6 +36,8 @@ public struct InterfaceTheme: Sendable {
     private var givenGood: Color?
     /// Fills windows and panels.
     public private(set) var panel: Color
+    /// The color a window fades to at its bottom edge, or `nil` for a flat `panel`.
+    public private(set) var panelBottom: Color?
     /// Outlines windows, controls, and buttons.
     public private(set) var border: Color
     /// Draws primary labels and content.
@@ -40,8 +49,43 @@ public struct InterfaceTheme: Sendable {
     /// The color a title bar fades to at its bottom edge, for a glossy look, or `nil` for a flat
     /// `titleBar`.
     public private(set) var titleBarBottom: Color?
-    /// Fills selected tabs and toolbar items.
+    /// Draws window titles. Unless the theme is given one, it's `text`.
+    public var titleText: Color {
+        givenTitleText ?? text
+    }
+    private var givenTitleText: Color?
+    /// Fills the title bar of a window behind the one in front. Unless the theme is given one, it's
+    /// `panel`.
+    public var backTitleBar: Color {
+        givenBackTitleBar ?? panel
+    }
+    private var givenBackTitleBar: Color?
+    /// Draws the title of a window behind the one in front. Unless the theme is given one, it's
+    /// `secondaryText`.
+    public var backTitleText: Color {
+        givenBackTitleText ?? secondaryText
+    }
+    private var givenBackTitleText: Color?
+    /// The shadow around the window in front. A see-through color, such as one with an alpha of
+    /// zero, draws none.
+    public private(set) var windowShadow: Color
+    /// Fills the chosen tab, toolbar item, and sidebar row. Unless the theme is given one, it's
+    /// `accent`.
+    public var chosenTab: Color {
+        givenChosenTab ?? accent
+    }
+    private var givenChosenTab: Color?
+    /// Draws the words of the chosen tab, toolbar item, and sidebar row. Unless the theme is given
+    /// one, it's `accentText`, or what reads on the `chosenTab` it was given.
+    public var chosenTabText: Color {
+        givenChosenTabText ?? givenChosenTab.map(Self.readable) ?? accentText
+    }
+    private var givenChosenTabText: Color?
+    /// Fills a list's selected item.
     public private(set) var selectedItem: Color
+    /// Draws a list's selected item, or `nil` to leave it the list's own color. A solid
+    /// `selectedItem` needs one, and a pale tint doesn't.
+    public private(set) var selectedItemText: Color?
     /// Fills a menu's highlighted item and an open menu's title. Unless the theme is given one,
     /// it's `selectedItem`.
     public var menuHighlight: Color {
@@ -150,6 +194,7 @@ public struct InterfaceTheme: Sendable {
     /// dark `panel` is.
     public init(
         accent: Color = Color(r: 240, g: 190, b: 90, a: 255),
+        accentText: Color? = nil,
         inputBackground: Color = Color(r: 0, g: 0, b: 0, a: 255),
         closeButton: Color = Color(r: 236, g: 95, b: 86, a: 255),
         closeMark: Color = Color(r: 90, g: 20, b: 16, a: 255),
@@ -159,12 +204,20 @@ public struct InterfaceTheme: Sendable {
         error: Color = Color(r: 232, g: 106, b: 96, a: 255),
         good: Color? = nil,
         panel: Color = Color(r: 22, g: 26, b: 32, a: 225),
+        panelBottom: Color? = nil,
         border: Color = Color(r: 72, g: 80, b: 92, a: 255),
         text: Color = Color(r: 228, g: 232, b: 238, a: 255),
         secondaryText: Color = Color(r: 150, g: 158, b: 170, a: 255),
         titleBar: Color = Color(r: 38, g: 43, b: 52, a: 245),
         titleBarBottom: Color? = nil,
+        titleText: Color? = nil,
+        backTitleBar: Color? = nil,
+        backTitleText: Color? = nil,
+        windowShadow: Color = Color(r: 0, g: 0, b: 0, a: 110),
+        chosenTab: Color? = nil,
+        chosenTabText: Color? = nil,
         selectedItem: Color = Color(r: 58, g: 66, b: 80, a: 255),
+        selectedItemText: Color? = nil,
         menuHighlight: Color? = nil,
         menuHighlightedText: Color? = nil,
         menuShadow: Color? = nil,
@@ -178,6 +231,7 @@ public struct InterfaceTheme: Sendable {
     ) {
         precondition(cornerRadius.isFinite && cornerRadius >= 0, "cornerRadius must not be negative")
         self.accent = accent
+        givenAccentText = accentText
         self.inputBackground = inputBackground
         self.closeButton = closeButton
         self.closeMark = closeMark
@@ -187,12 +241,20 @@ public struct InterfaceTheme: Sendable {
         self.error = error
         givenGood = good
         self.panel = panel
+        self.panelBottom = panelBottom
         self.border = border
         self.text = text
         self.secondaryText = secondaryText
         self.titleBar = titleBar
         self.titleBarBottom = titleBarBottom
+        givenTitleText = titleText
+        givenBackTitleBar = backTitleBar
+        givenBackTitleText = backTitleText
+        self.windowShadow = windowShadow
+        givenChosenTab = chosenTab
+        givenChosenTabText = chosenTabText
         self.selectedItem = selectedItem
+        self.selectedItemText = selectedItemText
         givenMenuHighlight = menuHighlight
         givenMenuHighlightedText = menuHighlightedText
         self.menuShadow = menuShadow
@@ -210,6 +272,27 @@ public struct InterfaceTheme: Sendable {
     static func isDark(_ background: Color) -> Bool {
         let brightness = (0.299 * Float(background.r)) + (0.587 * Float(background.g)) + (0.114 * Float(background.b))
         return brightness < 128
+    }
+
+    /// How far apart two colors are in brightness, as WCAG measures it: 1 for the same, 21 for black on
+    /// white. Text needs about 4.5.
+    static func contrast(_ first: Color, _ second: Color) -> Double {
+        func luminance(_ color: Color) -> Double {
+            func linear(_ channel: UInt8) -> Double {
+                let value = Double(channel) / 255
+                return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+            }
+            return (0.2126 * linear(color.r)) + (0.7152 * linear(color.g)) + (0.0722 * linear(color.b))
+        }
+        let (one, other) = (luminance(first), luminance(second))
+        return (max(one, other) + 0.05) / (min(one, other) + 0.05)
+    }
+
+    /// White or near-black, whichever reads better on `background`.
+    static func readable(on background: Color) -> Color {
+        let white = Color(r: 255, g: 255, b: 255, a: 255)
+        let dark = Color(r: 20, g: 20, b: 20, a: 255)
+        return contrast(white, background) >= contrast(dark, background) ? white : dark
     }
 
     /// Hudini's default dark palette with a warm accent.
@@ -375,6 +458,7 @@ public struct InterfaceTheme: Sendable {
     private mutating func set(_ name: Appearance.Theme.ColorName, to color: Color) {
         switch name {
         case .accent: accent = color
+        case .accentText: givenAccentText = color
         case .inputBackground: inputBackground = color
         case .closeButton: closeButton = color
         case .closeMark: closeMark = color
@@ -384,12 +468,20 @@ public struct InterfaceTheme: Sendable {
         case .error: error = color
         case .good: givenGood = color
         case .panel: panel = color
+        case .panelBottom: panelBottom = color
         case .border: border = color
         case .text: text = color
         case .secondaryText: secondaryText = color
         case .titleBar: titleBar = color
         case .titleBarBottom: titleBarBottom = color
+        case .titleText: givenTitleText = color
+        case .backTitleBar: givenBackTitleBar = color
+        case .backTitleText: givenBackTitleText = color
+        case .windowShadow: windowShadow = color
+        case .chosenTab: givenChosenTab = color
+        case .chosenTabText: givenChosenTabText = color
         case .selectedItem: selectedItem = color
+        case .selectedItemText: selectedItemText = color
         case .menuHighlight: givenMenuHighlight = color
         case .menuHighlightedText: givenMenuHighlightedText = color
         case .menuShadow: menuShadow = color
@@ -463,6 +555,13 @@ public struct InterfaceTheme: Sendable {
         TextWrapper.shortened(text, maximumWidth: Int(clamping: room)) { textWidth(of: $0, size: size) }
     }
 
+    /// Draws what steps back on the front window's title bar: the tabs not chosen, and a title field's
+    /// placeholder. It follows `titleText` when the theme sets one, since the title bar may be dark
+    /// over a light page.
+    var quietTitleText: Color {
+        givenTitleText.map { ScrollBar.blend($0, titleBar, 0.25) } ?? secondaryText
+    }
+
     /// Draws a tick as two lines, since a game's font may hold only ASCII.
     ///
     /// - Parameters:
@@ -505,12 +604,16 @@ public struct InterfaceTheme: Sendable {
     }
 
     /// Fills a title bar, rounding only its top corners, from `titleBar` to `titleBarBottom`, the way
-    /// ``WindowFrame`` does.
+    /// ``WindowFrame`` does. A window behind the one in front has a flat `backTitleBar` instead.
+    ///
+    /// - Parameters:
+    ///   - bar: The title bar.
+    ///   - isInFront: Whether it's the window in front's.
     @MainActor
-    public func fillTitleBar(_ bar: Rectangle) {
+    public func fillTitleBar(_ bar: Rectangle, isInFront: Bool = true) {
         let radius = cornerRadius(for: bar)
-        guard radius > 0 || titleBarBottom != nil else {
-            Shape.fill(bar, titleBar)
+        guard radius > 0 || (isInFront && titleBarBottom != nil) else {
+            Shape.fill(bar, isInFront ? titleBar : backTitleBar)
             return
         }
         // raylib has no rounded gradient, so each row of pixels is its own rectangle, inset to follow the
@@ -522,8 +625,61 @@ public struct InterfaceTheme: Sendable {
             let inset = Self.cornerInset(ofRow: row, radius: radius * scale.factor)
             DrawRectangleRec(
                 scale.units(over: Rectangle(x: bar.x + inset, y: bar.y + Float(row), width: bar.width - (inset * 2), height: 1)),
-                titleBarColor(ofRow: row, rowCount: rowCount)
+                isInFront ? titleBarColor(ofRow: row, rowCount: rowCount) : backTitleBar
             )
+        }
+    }
+
+    /// Fills a window with `panel`, fading to `panelBottom` when the theme has one, with the theme's
+    /// corners.
+    @MainActor
+    func fillPanel(_ bounds: Rectangle) {
+        guard let panelBottom else {
+            fillRectangle(bounds, panel)
+            return
+        }
+        let scale = InterfaceScale.current
+        let radius = cornerRadius(for: bounds) * scale.factor
+        let box = scale.pixels(under: bounds)
+        let rowCount = Int(clamping: box.height)
+        guard rowCount > 0, box.width > 0 else {
+            return
+        }
+        let cornerRows = min(Int(radius.rounded(.up)), rowCount / 2)
+        func color(_ row: Int) -> Color {
+            ScrollBar.blend(panel, panelBottom, Float(row) / Float(max(1, rowCount - 1)))
+        }
+        // raylib has no rounded gradient, so the corners' rows are each drawn by themselves.
+        for row in Array(0..<cornerRows) + Array((rowCount - cornerRows)..<rowCount) {
+            let inset = Self.cornerInset(ofRow: min(row, rowCount - 1 - row), radius: radius)
+            DrawRectangleRec(
+                scale.units(over: Rectangle(x: box.x + inset, y: box.y + Float(row), width: box.width - (inset * 2), height: 1)),
+                color(row)
+            )
+        }
+        let middle = Rectangle(x: box.x, y: box.y + Float(cornerRows), width: box.width, height: Float(rowCount - (cornerRows * 2)))
+        let (top, bottom) = (color(cornerRows), color(max(cornerRows, rowCount - 1 - cornerRows)))
+        DrawRectangleGradientEx(scale.units(over: middle), top, bottom, bottom, top)
+    }
+
+    /// Draws `windowShadow` around a window, softer the farther out it goes and lower than the window, as if
+    /// lit from above.
+    @MainActor
+    func drawWindowShadow(around bounds: Rectangle) {
+        guard windowShadow.a > 0, bounds.width > 0, bounds.height > 0 else {
+            return
+        }
+        let layers = 8
+        let color = Color(r: windowShadow.r, g: windowShadow.g, b: windowShadow.b, a: UInt8(max(1, Int(windowShadow.a) / layers)))
+        for layer in 1...layers {
+            let reach = Float(layer) * 2
+            let edge = Rectangle(
+                x: bounds.x - reach,
+                y: bounds.y - reach + 6,
+                width: bounds.width + (reach * 2),
+                height: bounds.height + (reach * 2)
+            )
+            DrawRectangleRounded(edge, min(1, (cornerRadius + reach) * 2 / min(edge.width, edge.height)), Shape.cornerSegments, color)
         }
     }
 

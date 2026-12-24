@@ -143,9 +143,9 @@ public enum IconToolbar {
             let isSelected = selectedIndex == index
             let isHovered = CheckCollisionPointRec(mousePosition, button)
             if isSelected || isHovered {
-                theme.fillRectangle(button, isSelected ? theme.selectedItem : theme.border)
+                theme.fillRectangle(button, isSelected ? theme.chosenTab : theme.border)
             }
-            let iconColor = isSelected || isHovered ? theme.accent : theme.text
+            let iconColor = isSelected ? theme.chosenTabText : isHovered ? theme.accent : theme.text
             drawIcon(index, button, iconColor)
         }
     }

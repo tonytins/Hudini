@@ -219,7 +219,8 @@ take on Dark Mode with no changes. Colors written as hex still work, and each ha
 | `name` | Required. The name controls use. |
 | `textColor`, `backgroundColor`, `borderColor` | Colors used when drawing. |
 | `selectedTextColor`, `highlightedTextColor`, `disabledTextColor` | Button and checkbox label colors while pressed, hovered, and disabled. |
-| `fillColor` | The filled part of a progress bar, a slider's thumb, or a checkbox's drawn check. |
+| `selectedBackgroundColor` | A button's background while it's pressed or selected, and a popup's while it's open. Give it with a `selectedTextColor` that reads on it. |
+| `fillColor` | The filled part of a progress bar or a slider, with its thumb, or a checkbox's drawn check. |
 | `darkTextColor`, `darkBackgroundColor`, and the rest | A color's `dark` twin: the same attribute with `dark` before it, used in place of it on a dark theme. |
 | `fontSize` | A size role, or a positive size in pixels. Without one, text uses the `body` size. |
 | `font` | `interface` (the default) or `monospace`, a fixed-width typeface for code and terminals. The host picks the actual fonts. Any other value refuses the document. |
@@ -698,6 +699,8 @@ submits nothing.
 - An open menu or [popup](#popups) and a title being edited take both keys first.
 - Only the window in front answers. A disabled button uses the key up and reports nothing, and a hidden one is passed
   over.
+- A host may show the keys on the buttons. Hudini does once the player uses the keyboard, and stops at the next press
+  of the mouse.
 - The host marks the default button when the document gives it no `style` or `image`. A styled one looks as its style
   says, so style it as the one to press.
 
@@ -1110,6 +1113,9 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
+- **2026-12-24:** `selectedBackgroundColor` on `<Style>`, with its `dark` twin. A reader from before ignores it and
+  lists it, and a selected button keeps its background: if its `selectedTextColor` was picked for the fill, its words
+  may be hard to read there. `version` stays `1`.
 - **2026-12-24:** `good` and `warning` color roles. A reader from before refuses a document that uses one, as an invalid
   color; `version` stays `1`.
 - **2026-12-24:** `<Scroll>`, a page of controls longer than its room. A reader from before refuses it as an unknown

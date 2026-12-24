@@ -1,6 +1,6 @@
 # The default look
 
-**Status:** approved 2026-12-24. Phase 1 is built. **Date:** 2026-12-24.
+**Status:** approved 2026-12-24. Phases 1 and 2 are built. **Date:** 2026-12-24.
 
 Hudini's own look, what a game gets before it chooses anything, should show how a good interface is put together.
 Today it's a dark theme in raylib's pixel font, where the title bar, the page, and every button weigh the same. CityLimits
@@ -38,16 +38,21 @@ A game can break any of them. They're where it starts.
 - **List rows are tinted when chosen**, and a look can ask for solid ones.
 - **Sliders fill up to the knob** in every game. Scroll bars get slimmer, except where a game supplies its own art.
 - **Buttons show Enter and Esc only after the keyboard is used.**
+- **Chosen tabs and buttons take the accent**, with white or near-black words, whichever reads. A style that already
+  says how a chosen button's words look keeps its background, so no game's buttons turn unreadable.
+- **Slim scroll bars have no arrows.** The track, the wheel, and the keys do the same work, and an empty `<ScrollBar/>`
+  brings the classic bar back.
 - **A color a theme doesn't set comes from the ones it does**, never from slate. A pale blue game shouldn't grow an amber
   tab.
 
 ## What the games will see
 
-Checked against each game's code on 2026-12-24. Phase 1 changes nothing they draw.
+Checked against each game's code on 2026-12-24. Phase 1 changes nothing they draw. Phase 2's drawing
+reaches all of them, in their own colors.
 
 | Game | How it makes its theme | When the default changes |
 | --- | --- | --- |
-| CityLimits | Its own colors and Figtree, from an appearance | Keeps its colors. Gets faded back titles, filled sliders, and the shadow. |
+| CityLimits | Its own colors and Figtree, from an appearance | Keeps its colors. |
 | Distro Tycoon 2 | Its own colors in Swift, for light and dark | The same as CityLimits. |
 | Simburbia | The standard colors, with its own fonts | Turns slate, unless it sets its colors. |
 | AmtrakStatus | The standard colors for what its documents leave out | Its station picker changes. |
@@ -65,7 +70,7 @@ A game that wants to stay as it is sets its colors in an appearance's `<Theme>`.
 ## Phases
 
 - [x] **Phase 1: Theme parts.** The built-in font, a title font, `good` and `warning`, and the check of the games above.
-- [ ] **Phase 2: Drawing the rules.** Front and back windows, the shadow, filled buttons and tabs, sliders, scroll bars,
+- [x] **Phase 2: Drawing the rules.** Front and back windows, the shadow, filled buttons and tabs, sliders, scroll bars,
   key hints, a panel that fades from one color to another, and changing a control's style while the game runs.
 - [ ] **Phase 3: The new default.** Slate, its light twin, and the ready-made styles.
 - [ ] **Phase 4: The demos.** The menu, The Sims style, CityLimits style, and what the guides say about them.

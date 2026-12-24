@@ -20,7 +20,7 @@ another is refused (`UIScriptError.unsupportedSubmenu`) until Hudini shows them.
 Everything else, from the document rules to which values refuse a document, is as
 the spec says. Where the spec leaves a choice to the host, Hudini:
 
-- Draws the classic scroll bar in lists and text areas, inside the control. See
+- Draws a slim scroll bar in lists and text areas, inside the control. See
   [Scroll bars and sliders](#scroll-bars-and-sliders).
 - Reports a button's, checkbox's, and toolbar item's press when the pointer goes down.
 - Draws a sidebar on the window's left.
@@ -140,9 +140,10 @@ view.drawTooltip(at: origin) // After every view, so nothing covers it.
 
 ### Scroll bars and sliders
 
-A list or text area draws a classic scroll bar down its right edge once its content
-doesn't fit, taking 15 pixels from the text while it shows. Its arrows scroll a line
-and its track a page, both repeating while held, and its thumb drags. A press on a
+A list or text area draws a slim scroll bar down its right edge once its content
+doesn't fit, taking 10 pixels from the text while it shows. Its track scrolls a page,
+repeating while held, and its thumb drags. An appearance with a `<ScrollBar>`, even an
+empty one, has the classic bar instead: 15 pixels, with arrows that scroll a line. A press on a
 bar belongs to it alone: it selects nothing, presses nothing, and leaves keyboard
 focus where it was. The host scrolls one itself with `scroll(byLines:)` or
 `scroll(toFraction:)` on the control from `list(named:)` or `textArea(named:)`.
@@ -153,7 +154,7 @@ it moves, and `.committed` once when a drag ends, even unchanged, or after a key
 moves it, so a game that wants only the final value, such as to recompute a budget,
 listens for that.
 
-A press on a slider gives it the keyboard, outlined in the accent: the arrows move
+A press on a slider gives it the keyboard, with its thumb outlined: the arrows move
 it a step, or a tenth of its range without one, and Home and End move it to its
 ends. A press elsewhere, or `clearFocus()`, takes the keyboard away. Hudini can't
 keep the game from seeing those keys too, so a game that uses them, such as to pan
@@ -248,6 +249,10 @@ case let .submittedForm(form: "joinForm", texts: texts):
 - Read a form's other controls by name, such as a list's `selectedIndex` or a
   checkbox with `isSelected(named:)`.
 - A secure field's text is the real text, so keep `texts` out of a log.
+
+Once the player uses the keyboard, those buttons show their key beside their words, if
+there's room, until the next mouse press. Give a button about 60 pixels past its words
+for "Enter". One the host draws itself, or with an image, shows none.
 
 A form's `default` and `cancel` name the buttons Enter and Escape press, which report as a
 click on them does, so a window's handler needs nothing new. The rules are in
@@ -393,13 +398,28 @@ of buttons, and the demo draws the zones' buttons as circles in their map colors
 Roles resolve against the `InterfaceTheme` a view draws with: `text`,
 `secondaryText`, `accent`, `panel`, `inputBackground`, and `border` are the theme's
 properties of those names, `disabledText` is `secondaryText`, `highlightedText` is
-`text`, `selection` is `selectedItem`, `good` is `good`, and `warning` is `error`. The size roles are the theme's `tooltip`,
+`accentText`, `selection` is `selectedItem`, `good` is `good`, and `warning` is `error`. The size roles are the theme's `tooltip`,
 `body`, `title`, and `largeTitle` sizes (12, 14, 16, and 22 by default). A theme is
 dark when its `isDark` says so, or, unless told, when its `panel` is dark; Hudini's
 standard theme is dark. A `UIView` resolves its document's styles again whenever its
 theme changes. A game reading colors out of its own document gets what was written
 as hex from `Style`'s plain properties, and everything, roles included, from
 `Style.resolved(in:)`.
+
+To change how a control looks while the game runs, give it another style by name. It
+can be any the document or its appearance defines, whether or not the document uses it:
+
+```swift
+view.setText(balance < 0 ? "-$\(-balance)" : "+$\(balance)", named: "balance")
+view.setStyle(balance < 0 ? "loss" : "gain", named: "balance")
+```
+
+`nil` puts back the document's own. It returns `false`, and changes nothing, when the
+view has no such control or style.
+
+A button chosen with `setSelected(_:named:)` fills with the theme's `accent` and draws
+its words in `accentText`. A style with a `selectedBackgroundColor` fills with that
+instead, and one with only a `selectedTextColor` keeps its background.
 
 ### Boxes
 
@@ -730,9 +750,11 @@ let theme = InterfaceTheme(font: font).withAppearance(appearance, mode: isDarkMo
 ```
 
 - **Every attribute is optional,** and one a theme leaves out keeps the host theme's
-  value. The colors are `accent`, `inputBackground`, `closeButton`, `closeMark`,
-  `minimizeButton`, `minimizeMark`, `overlay`, `error`, `good`, `panel`, `border`, `text`,
-  `secondaryText`, `titleBar`, `titleBarBottom`, `selectedItem`, `menuHighlight`,
+  value. The colors are `accent`, `accentText`, `inputBackground`, `closeButton`,
+  `closeMark`, `minimizeButton`, `minimizeMark`, `overlay`, `error`, `good`, `panel`,
+  `panelBottom`, `border`, `text`, `secondaryText`, `titleBar`, `titleBarBottom`,
+  `titleText`, `backTitleBar`, `backTitleText`, `windowShadow`, `chosenTab`,
+  `chosenTabText`, `selectedItem`, `selectedItemText`, `menuHighlight`,
   `menuHighlightedText`, and `menuShadow`, each named after the `InterfaceTheme`
   property it sets.
 - **Colors are hex only,** `#RRGGBB` or `#RRGGBBAA`. A theme sets the roles, so it
@@ -746,10 +768,13 @@ let theme = InterfaceTheme(font: font).withAppearance(appearance, mode: isDarkMo
   mode's, then the `<Fonts>`, as `withFonts(from:loadFont:)` would. With a mode, the
   result's `isDark` follows it. With `mode: nil`, only the shared theme applies, and
   the result is dark when the `panel` it sets is.
-- Menu colors a theme leaves out keep following `selectedItem` and `accent`, as they
-  do in Swift.
-- **A theme can set a color but not remove one.** `titleBarBottom` and `menuShadow`
-  are optional in `InterfaceTheme`, and a host theme that has them keeps them. Start
+- Some colors follow others until a theme sets them: the menus' follow `selectedItem`
+  and `accent`, `chosenTab` follows `accent`, `titleText` follows `text`, and the back
+  titles follow `panel` and `secondaryText`. `accentText` is white or near-black,
+  whichever reads better.
+- `windowShadow="#00000000"` draws no shadow around the front window.
+- **A theme can set a color but not remove one.** `titleBarBottom`, `panelBottom`,
+  `selectedItemText`, and `menuShadow` are optional in `InterfaceTheme`, and a host theme that has them keeps them. Start
   from a theme without them, such as `InterfaceTheme(font:)`, when the appearance
   should decide.
 - Only appearances hold `<Theme>`. An older Hudini refuses an appearance with one,
@@ -872,6 +897,18 @@ PearOS opens a window for Inbox's message.
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2026-12-24, breaking to look at:** every look changes how it draws. Windows behind the
+  front one have faded titles, and the front one a shadow. Chosen tabs, sidebar rows,
+  toolbar items, and buttons fill with the accent. Sliders are thin and filled up to the
+  thumb, and scroll bars are slim, with no arrows, unless the appearance has a
+  `<ScrollBar>`. Buttons show their keys once the keyboard is used. The `highlightedText`
+  role is `accentText`, where it was `text`. A theme can set each color:
+  see [Themes](#themes).
+- **2026-12-24:** `UIView.setStyle(_:named:)`, `selectedBackgroundColor` on a `<Style>`, and
+  `WindowFrame.isInFront`, which a `WindowManager` sets and a game that keeps its own windows
+  sets itself. A document takes all its appearance's styles, and their fonts, rather
+  than those it uses, so `loadFont` may be asked for more. `IconToolbar` gives `drawIcon`
+  the selected icon's color, `chosenTabText`, which isn't always the accent now.
 - **2026-12-24:** `good` and `warning` color roles, `InterfaceTheme.good`, `titleFont` with
   `title` on an appearance's `<Fonts>`, and `BuiltInFont`, a font Hudini carries. A game that
   switches over every `ColorRole` or `ColorName` adds the new cases. Nothing else changes.

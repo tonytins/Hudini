@@ -367,8 +367,9 @@ together: one thing leads, what's chosen is filled, and color means something. T
 - [x] Carry a font, draw window titles in one of their own, and name colors for good and bad
   news. The CityLimits demo's titles are bold this way, checked on Linux with the built-in
   font beside it.
-- [ ] Tell the front window from the ones behind, fill what's chosen, and show which keys
-  press a window's buttons.
+- [x] Tell the front window from the ones behind, fill what's chosen, and show which keys
+  press a window's buttons. Checked in all four demos on Linux, with keys and clicks in the
+  CityLimits demo's budget.
 - [ ] Make slate the default look, with a light twin and ready-made styles.
 - [ ] Give the demo's menu the default look, and its Sims style a look of its own.
 

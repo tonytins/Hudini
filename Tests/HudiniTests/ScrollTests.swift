@@ -1,6 +1,6 @@
 // Scrolling pages: what a document may say about one, how long a page is, and where what's on it goes
 // as it scrolls. These run without a window, where words measure as empty, so text is as tall as its
-// line breaks make it: 14 pixels a line, with 4 between. The classic scroll bar is 15 wide.
+// line breaks make it: 14 pixels a line, with 4 between. The scroll bar is 10 wide.
 
 import Foundation
 @testable import Hudini
@@ -169,7 +169,7 @@ func aPageOnAPageIsRefused(contents: String) {
     #expect(!short.isTooLong("page"))
     #expect(bounds(short, "a")?.width == 180)
     #expect(bounds(short, "right")?.x == 180)
-    #expect(bounds(long, "a")?.width == 165 && bounds(long, "right")?.x == 165)
+    #expect(bounds(long, "a")?.width == 170 && bounds(long, "right")?.x == 170)
 }
 
 @Test func aPageGrowsWithItsWordsAndKeepsItsPlace() throws {
@@ -270,7 +270,7 @@ func aPageOnAPageIsRefused(contents: String) {
     let origin = Vector2(x: 100, y: 50)
     let bar = try #require(view.pageBar(of: "page", at: origin))
     let wide = try #require(view.bounds(named: "wide", at: origin))
-    #expect(bar.geometry.bar == rectangle(295, 70, 15, 100))
+    #expect(bar.geometry.bar == rectangle(300, 70, 10, 100))
     #expect(bar.geometry.bar.x == wide.x + wide.width)
     #expect(bar.position == ScrollBar.Position(first: 0, last: 200, shown: 100, line: 18))
 }
@@ -340,7 +340,8 @@ private func point(_ x: Float, _ y: Float) -> Vector2 {
         view.updatePageBar(pointer: point(202, y), isPressed: pressed, isDown: down, time: 0, origin: .zero)
     }
     #expect(hold(118, pressed: true))
-    #expect(view.scrollOffset(of: "page") == 18)
+    // A page, less a line.
+    #expect(view.scrollOffset(of: "page") == 82)
     #expect(view.pressButton(at: point(202, 118), origin: .zero) == nil)
     #expect(!hold(118, down: false))
     let thumb = try #require(view.pageBar(of: "page", at: .zero)).geometry.thumb

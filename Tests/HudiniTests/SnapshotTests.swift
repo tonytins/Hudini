@@ -272,8 +272,8 @@ private func rows(_ view: UIView) -> [ControlSnapshot.Row] {
     let (view, list) = try listView(height: 60, items: (0..<250).map { "Row \($0)" })
     #expect(rows(view).map(\.index) == [0, 1, 2])
     #expect(rows(view).first?.text == "Row 0")
-    // The scroll bar takes 15 from the right.
-    #expect(rows(view).first?.bounds == Rectangle(x: 15, y: 31, width: 85, height: 16))
+    // The scroll bar takes 10 from the right.
+    #expect(rows(view).first?.bounds == Rectangle(x: 15, y: 31, width: 90, height: 16))
 
     // Rows past the hundredth are still found.
     list.scroll(byLines: -200)

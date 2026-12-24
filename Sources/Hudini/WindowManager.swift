@@ -66,7 +66,16 @@ public final class WindowManager {
     private static let cascade: Float = 24
 
     // Back to front, with every modal window after every other window.
-    private var entries: [Entry] = []
+    private var entries: [Entry] = [] {
+        didSet {
+            // A sheet and the window it's over are in front together.
+            let front = entries.last { !$0.isMinimized }
+            for entry in entries {
+                entry.frame.isInFront = entry.frame === front?.frame || entry.frame === front?.parent
+                entry.frame.view?.hasKeys = entry.frame === front?.frame
+            }
+        }
+    }
 
     private var openedCount = 0
 
@@ -287,6 +296,8 @@ public final class WindowManager {
         window.view?.clearFocus()
         window.isSheet = false
         entries.remove(at: index)
+        window.isInFront = true
+        window.view?.hasKeys = true
     }
 
     /// Minimizes a window, which stays open but isn't drawn and takes no input. Its sheet, if any,

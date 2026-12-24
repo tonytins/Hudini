@@ -10,8 +10,12 @@ import Testing
 // Headless, the 100-tall viewport shows five lines, so twenty items scroll fifteen.
 nonisolated private let listBounds = Rectangle(x: 500, y: 500, width: 200, height: 100)
 
-private func overflowingList(itemCount: Int = 20, isSelectable: Bool = false) -> TextList {
+// The bar is the classic one, with arrows, unless it's the slim one Hudini draws without an appearance's.
+private func overflowingList(itemCount: Int = 20, isSelectable: Bool = false, isSlim: Bool = false) -> TextList {
     let list = TextList(items: (0..<itemCount).map { "Item \($0)" }, isSelectable: isSelectable)
+    if !isSlim {
+        list.useScrollBar(width: ScrollBar.defaultWidth, art: ScrollBar.Art())
+    }
     list.prepareLines(for: listBounds)
     return list
 }
@@ -50,6 +54,22 @@ nonisolated private let downArrow = Vector2(x: 690, y: 595)
     // Five of twenty lines would make a 17-pixel thumb, so it takes the 18-pixel minimum. A log
     // list opens on its newest items, so the thumb sits at the bottom of the track.
     #expect(bar.thumb == Rectangle(x: 684, y: 566, width: 15, height: 18))
+}
+
+@Test func theSlimBarIsAllTrackAndThumb() throws {
+    let list = overflowingList(isSlim: true)
+    let bar = try #require(list.scrollBarGeometry(in: listBounds))
+
+    #expect(bar.bar == Rectangle(x: 689, y: 501, width: 10, height: 98))
+    #expect(bar.track == bar.bar)
+    #expect(bar.up.height == 0 && bar.down.height == 0)
+    #expect(bar.thumb.y + bar.thumb.height == 599)
+
+    // Its very ends page, as the rest of its track does.
+    #expect(ScrollBar.part(at: Vector2(x: 690, y: 501), in: bar) == .pageUp)
+    #expect(press(list, at: Vector2(x: 690, y: 502)))
+    #expect(list.scrollOffset == 4)
+    release(list)
 }
 
 @Test func theArrowsScrollALineAndTheTrackAPage() {
@@ -143,11 +163,11 @@ nonisolated private let downArrow = Vector2(x: 690, y: 595)
 
     area.text = (1...10).map(String.init).joined(separator: "\n")
     let bar = try #require(area.scrollBarGeometry(in: bounds))
-    #expect(bar.bar == Rectangle(x: 184, y: 1, width: 15, height: 78))
+    #expect(bar.bar == Rectangle(x: 189, y: 1, width: 10, height: 78))
     #expect(area.firstVisibleLine == 0)
 
     #expect(area.updateScrollBar(in: bounds, pointer: Vector2(x: 190, y: 75), isPressed: true, isDown: true, time: 0))
-    #expect(area.firstVisibleLine == 1)
+    #expect(area.firstVisibleLine == 2)
 }
 
 @Test func aPressOnADocumentsScrollBarIsThatControlsAlone() throws {
@@ -216,7 +236,7 @@ nonisolated private let downArrow = Vector2(x: 690, y: 595)
 }
 
 @Test func anArrowImageShowsItsState() throws {
-    var bar = ScrollBar()
+    var bar = ScrollBar(width: ScrollBar.defaultWidth, art: ScrollBar.Art())
     let bounds = Rectangle(x: 0, y: 0, width: 200, height: 100)
     let middle = ScrollBar.Position(first: 5, last: 10, shown: 5)
     let geometry = try #require(bar.geometry(in: bounds, position: middle))

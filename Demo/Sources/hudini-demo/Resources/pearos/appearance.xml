@@ -19,10 +19,12 @@
   <Theme mode="light"
          panel="#FAFAFB" inputBackground="#FFFFFF" text="#333338" secondaryText="#8F8F92"
          border="#CDCDD0" titleBar="#FCFCFD" titleBarBottom="#E3E3E5" selectedItem="#C2DAF7"
+         chosenTab="#C2DAF7" chosenTabText="#1A5FB4"
          overlay="#0000003C" error="#C01C28" menuShadow="#0000003C"/>
 
   <Theme mode="dark"
          panel="#222226" inputBackground="#1D1D20" text="#FFFFFF" secondaryText="#9C9C9E"
          border="#4E4E52" titleBar="#404044" titleBarBottom="#343438" selectedItem="#254165"
+         chosenTab="#254165" chosenTabText="#99C1F1"
          overlay="#00000078" error="#FF7B63" menuShadow="#00000078"/>
 </Appearance>

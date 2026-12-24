@@ -658,6 +658,7 @@ final class BudgetWindow {
         view.setText("Roads and parks cost $\(grouped(city.upkeep)) a month", named: "upkeep")
         let balance = city.income - city.upkeep
         view.setText("Each month: \(balance < 0 ? "-" : "+")$\(grouped(abs(balance)))", named: "balance")
+        view.setStyle(balance < 0 ? "loss" : "gain", named: "balance")
     }
 }
 

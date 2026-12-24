@@ -219,15 +219,13 @@ public struct UIScript: Sendable {
         self.conversionNotes = conversionNotes
     }
 
-    /// This document with the styles, images, fonts, and scroll bar it uses from `appearance` added.
+    /// This document with the styles and their fonts from `appearance` added, and the images and scroll bar
+    /// it uses.
     /// What the document defines itself wins. A reference neither defines is left for validation to
     /// refuse.
     func inheriting(_ appearance: Appearance) -> UIScript {
-        var styles = self.styles
-        let usedStyles = controls.compactMap(\.style) + boxes.compactMap(\.style) + [panelStyle].compactMap { $0 }
-        for name in Set(usedStyles) where styles[name] == nil {
-            styles[name] = appearance.styles[name]
-        }
+        // All of them, since a control can be given another while the game runs.
+        let styles = self.styles.merging(appearance.styles) { own, _ in own }
 
         let scrolls = controls.contains { $0.type == .list || $0.type == .textArea || $0.type == .popup }
             || !self.scrolls.isEmpty
@@ -239,15 +237,10 @@ public struct UIScript: Sendable {
         for name in usedImages where images[name] == nil {
             images[name] = appearance.images[name]
         }
-        // A popup's rows name styles for their figures at runtime, so any of them may be needed. Only
-        // their colors are, so they bring no fonts.
-        if controls.contains(where: { $0.type == .popup }) {
-            styles.merge(appearance.styles) { own, _ in own }
-        }
         // A window's own style can't name a font, so only shared styles bring one.
         var fonts: [String: FontResource] = [:]
-        for name in Set(controls.compactMap(\.style)) {
-            if let fontName = styles[name]?.fontName {
+        for style in styles.values {
+            if let fontName = style.fontName {
                 fonts[fontName] = appearance.fonts[fontName]
             }
         }
@@ -941,6 +934,9 @@ public struct UIScript: Sendable {
         /// The background color, when written as a fixed color.
         public var backgroundColor: Color? { colors.backgroundColor?.fixedColor }
 
+        /// The background of a selected button, when written as a fixed color.
+        public var selectedBackgroundColor: Color? { colors.selectedBackgroundColor?.fixedColor }
+
         /// The border color, when written as a fixed color.
         public var borderColor: Color? { colors.borderColor?.fixedColor }
 
@@ -974,7 +970,7 @@ public struct UIScript: Sendable {
         /// On a dark theme, each dark twin that is set replaces its color. Roles take the theme's
         /// colors and sizes: `text`, `secondaryText`, `accent`, `panel`, `inputBackground`, and
         /// `border` are the theme's properties of those names, `disabledText` is `secondaryText`,
-        /// `highlightedText` is `text`, and `selection` is `selectedItem`. The size roles `caption`,
+        /// `highlightedText` is `accentText`, `good` and `warning` are `good` and `error`, and `selection` is `selectedItem`. The size roles `caption`,
         /// `body`, `title`, and `largeTitle` are the theme's `tooltip`, `body`, `title`, and
         /// `largeTitle` sizes. Resolve again when the theme changes.
         public func resolved(in theme: InterfaceTheme) -> Style {
@@ -1006,6 +1002,9 @@ public struct UIScript: Sendable {
         /// The background color.
         public let backgroundColor: StyleColor?
 
+        /// The background of a selected button.
+        public let selectedBackgroundColor: StyleColor?
+
         /// The border color.
         public let borderColor: StyleColor?
 
@@ -1021,6 +1020,7 @@ public struct UIScript: Sendable {
             highlightedTextColor: StyleColor? = nil,
             disabledTextColor: StyleColor? = nil,
             backgroundColor: StyleColor? = nil,
+            selectedBackgroundColor: StyleColor? = nil,
             borderColor: StyleColor? = nil,
             fillColor: StyleColor? = nil
         ) {
@@ -1029,6 +1029,7 @@ public struct UIScript: Sendable {
             self.highlightedTextColor = highlightedTextColor
             self.disabledTextColor = disabledTextColor
             self.backgroundColor = backgroundColor
+            self.selectedBackgroundColor = selectedBackgroundColor
             self.borderColor = borderColor
             self.fillColor = fillColor
         }
@@ -1041,6 +1042,7 @@ public struct UIScript: Sendable {
                 highlightedTextColor: twins.highlightedTextColor ?? highlightedTextColor,
                 disabledTextColor: twins.disabledTextColor ?? disabledTextColor,
                 backgroundColor: twins.backgroundColor ?? backgroundColor,
+                selectedBackgroundColor: twins.selectedBackgroundColor ?? selectedBackgroundColor,
                 borderColor: twins.borderColor ?? borderColor,
                 fillColor: twins.fillColor ?? fillColor
             )
@@ -1054,6 +1056,7 @@ public struct UIScript: Sendable {
                 highlightedTextColor: highlightedTextColor.map { .fixed($0.resolved(in: theme)) },
                 disabledTextColor: disabledTextColor.map { .fixed($0.resolved(in: theme)) },
                 backgroundColor: backgroundColor.map { .fixed($0.resolved(in: theme)) },
+                selectedBackgroundColor: selectedBackgroundColor.map { .fixed($0.resolved(in: theme)) },
                 borderColor: borderColor.map { .fixed($0.resolved(in: theme)) },
                 fillColor: fillColor.map { .fixed($0.resolved(in: theme)) }
             )
@@ -1128,7 +1131,7 @@ public struct UIScript: Sendable {
             case .text: theme.text
             case .secondaryText: theme.secondaryText
             case .disabledText: theme.secondaryText
-            case .highlightedText: theme.text
+            case .highlightedText: theme.accentText
             case .accent: theme.accent
             case .panel: theme.panel
             case .inputBackground: theme.inputBackground

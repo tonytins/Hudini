@@ -237,8 +237,7 @@ public final class TextList {
         return scrollBar.geometry(in: bounds, position: scrollBarPosition)
     }
 
-    /// Gives the scroll bar a width and an appearance's art, or `nil` art for the theme's classic
-    /// bar. Text wraps short of the new width from the next layout.
+    /// Gives the scroll bar a width and an appearance's art, or `nil` art for the slim bar. Text wraps short of the new width from the next layout.
     func useScrollBar(width: Float, art: ScrollBar.Art?) {
         scrollBar.width = width
         scrollBar.art = art
@@ -428,7 +427,7 @@ public final class TextList {
                     theme.selectedItem
                 )
             }
-            theme.drawText(lines[index], x: Int(clamping: bounds.x) + Self.padding, y: y, size: fontSize, color: textColor)
+            theme.drawText(lines[index], x: Int(clamping: bounds.x) + Self.padding, y: y, size: fontSize, color: lineItems[index] == selectedIndex ? theme.selectedItemText ?? textColor : textColor)
         }
         Clip.end()
         if let geometry = scrollBar.geometry(in: bounds, position: scrollBarPosition) {

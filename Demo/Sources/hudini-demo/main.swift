@@ -1128,6 +1128,9 @@ while running && !WindowShouldClose() {
             color: color
         )
     }
+    // The demo keeps these windows itself, so it says which is in front.
+    window.isInFront = !isMoveLotOpen
+    standWindow.isInFront = !isMoveLotOpen
     window.draw(in: bounds)
     chat.draw(at: chatOrigin)
     if standPlacement == .inWindow {

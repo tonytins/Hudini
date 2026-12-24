@@ -75,6 +75,14 @@ public final class WindowFrame {
     /// own ``WindowManager/showsMenusInWindows``.
     public var showsMenuBar: Bool = false
 
+    /// Whether this is the window in front, which has the theme's full title bar and a shadow. One
+    /// behind has a faded title, and close and minimize buttons that take their color under the
+    /// pointer.
+    ///
+    /// A ``WindowManager`` sets it on its windows. A host that keeps its own sets it when another
+    /// window comes in front. It only changes how the window looks.
+    public var isInFront: Bool = true
+
     /// The look the frame draws with, including its title field. Setting it takes effect from the
     /// next draw, and keeps the window's position, title, and toolbar selection. A frame around a
     /// view passes the theme on to the view, so the window keeps one look.
@@ -803,6 +811,9 @@ public final class WindowFrame {
     ///
     /// An open menu drops down over the window and past its edges, over anything drawn before it.
     public func draw(in bounds: Rectangle) {
+        if isInFront {
+            theme.drawWindowShadow(around: bounds)
+        }
         drawBar(in: bounds)
         if let view {
             let strip = menuBarBounds(in: bounds)
@@ -857,10 +868,10 @@ public final class WindowFrame {
             }
             let isSelected = view.isSelected(named: pane.name)
             if isSelected {
-                theme.fillRectangle(row, theme.selectedItem)
+                theme.fillRectangle(row, theme.chosenTab)
             }
             let color = if isSelected {
-                theme.accent
+                theme.chosenTabText
             } else if CheckCollisionPointRec(mouse, row) {
                 theme.text
             } else {
@@ -887,10 +898,10 @@ public final class WindowFrame {
 
     private func drawBar(in bounds: Rectangle) {
         let mouse = UIView.drawingPointer
-        theme.fillRectangle(bounds, theme.panel)
+        theme.fillPanel(bounds)
         var bar = bounds
         bar.height = Float(WindowFrame.titleHeight)
-        theme.fillTitleBar(bar)
+        theme.fillTitleBar(bar, isInFront: isInFront)
         let edge = (bounds.y + Float(WindowFrame.titleHeight)).rounded(.towardZero)
         Shape.line(Vector2(x: bounds.x.rounded(.towardZero), y: edge), Vector2(x: (bounds.x + bounds.width).rounded(.towardZero), y: edge), theme.border)
         theme.outlineRectangle(bounds, theme.border)
@@ -900,21 +911,22 @@ public final class WindowFrame {
         if showsMinimizeButton {
             drawButton(in: buttonBounds(bounds, slot: showsCloseButton ? 1 : 0), fill: theme.minimizeButton, mark: theme.minimizeMark, mouse: mouse, isClose: false)
         }
+        let titleColor = isInFront ? theme.titleText : theme.backTitleText
         let titles = itemTitles
         for i in 0..<titles.count {
             let item = toolBounds(bounds, i)
             let isSelected = isItemSelected(i)
             if isSelected {
-                theme.fillRectangle(item, theme.selectedItem)
+                theme.fillRectangle(item, theme.chosenTab)
             }
             let color = if isItemDisabled(i) {
                 Fade(theme.secondaryText, 0.5)
             } else if isSelected {
-                theme.accent
+                theme.chosenTabText
             } else if CheckCollisionPointRec(mouse, item) {
-                theme.text
+                titleColor
             } else {
-                theme.secondaryText
+                isInFront ? theme.quietTitleText : theme.backTitleText
             }
             theme.drawText(titles[i], x: Int(clamping: item.x) + WindowFrame.toolbarPadding, y: Int(clamping: item.y + ((item.height - Float(theme.textSizes.body)) / 2)), size: theme.textSizes.body, color: color)
         }
@@ -929,14 +941,14 @@ public final class WindowFrame {
         let displayed = displayedTitle
         let shown = shown(displayed.text, in: title.width)
         let width = theme.titled.textWidth(of: shown, size: theme.textSizes.title)
-        let titleColor = if displayed.isPlaceholder {
-            theme.secondaryText
+        let shownColor = if displayed.isPlaceholder {
+            isInFront ? theme.quietTitleText : theme.backTitleText
         } else if isTitleEditable, CheckCollisionPointRec(mouse, title) {
             theme.accent
         } else {
-            theme.text
+            titleColor
         }
-        theme.titled.drawText(shown, x: Int(clamping: title.x + ((title.width - Float(width)) / 2)), y: Int(clamping: bounds.y + Float((WindowFrame.titleHeight - theme.textSizes.title) / 2)), size: theme.textSizes.title, color: titleColor)
+        theme.titled.drawText(shown, x: Int(clamping: title.x + ((title.width - Float(width)) / 2)), y: Int(clamping: bounds.y + Float((WindowFrame.titleHeight - theme.textSizes.title) / 2)), size: theme.textSizes.title, color: shownColor)
     }
 
     // A colored dot, as macOS has it: marked with an x for close, or a dash for minimize, while the
@@ -944,8 +956,9 @@ public final class WindowFrame {
     private func drawButton(in button: Rectangle, fill: Color, mark: Color, mouse: Vector2, isClose: Bool) {
         let half = Float(WindowFrame.buttonHit / 2)
         let center = Vector2(x: (button.x + half).rounded(.towardZero), y: (button.y + half).rounded(.towardZero))
-        DrawCircleV(center, Float(WindowFrame.buttonRadius), fill)
-        guard CheckCollisionPointRec(mouse, button) else {
+        let isHovered = CheckCollisionPointRec(mouse, button)
+        DrawCircleV(center, Float(WindowFrame.buttonRadius), isInFront || isHovered ? fill : ScrollBar.blend(theme.backTitleBar, theme.secondaryText, 0.35))
+        guard isHovered else {
             return
         }
         if isClose {

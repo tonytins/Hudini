@@ -49,7 +49,8 @@ public struct Appearance: Sendable {
     /// Styles keyed by name, which windows share.
     public let styles: [String: UIScript.Style]
 
-    /// The art lists' and text areas' scroll bars draw with, or `nil` for the theme's classic bar.
+    /// The art lists' and text areas' scroll bars draw with, or `nil` for the slim bar. One with no
+    /// images is the classic bar, drawn from the theme.
     public let scrollBar: ScrollBar?
 
     /// Font files keyed by name, which `themeFonts` and styles name.
@@ -163,6 +164,8 @@ public struct Appearance: Sendable {
         public enum ColorName: String, Sendable, CaseIterable {
             /// Sets ``InterfaceTheme/accent``.
             case accent
+            /// Sets ``InterfaceTheme/accentText``.
+            case accentText
             /// Sets ``InterfaceTheme/inputBackground``.
             case inputBackground
             /// Sets ``InterfaceTheme/closeButton``.
@@ -181,6 +184,8 @@ public struct Appearance: Sendable {
             case good
             /// Sets ``InterfaceTheme/panel``.
             case panel
+            /// Sets ``InterfaceTheme/panelBottom``.
+            case panelBottom
             /// Sets ``InterfaceTheme/border``.
             case border
             /// Sets ``InterfaceTheme/text``.
@@ -191,8 +196,22 @@ public struct Appearance: Sendable {
             case titleBar
             /// Sets ``InterfaceTheme/titleBarBottom``.
             case titleBarBottom
+            /// Sets ``InterfaceTheme/titleText``.
+            case titleText
+            /// Sets ``InterfaceTheme/backTitleBar``.
+            case backTitleBar
+            /// Sets ``InterfaceTheme/backTitleText``.
+            case backTitleText
+            /// Sets ``InterfaceTheme/windowShadow``.
+            case windowShadow
+            /// Sets ``InterfaceTheme/chosenTab``.
+            case chosenTab
+            /// Sets ``InterfaceTheme/chosenTabText``.
+            case chosenTabText
             /// Sets ``InterfaceTheme/selectedItem``.
             case selectedItem
+            /// Sets ``InterfaceTheme/selectedItemText``.
+            case selectedItemText
             /// Sets ``InterfaceTheme/menuHighlight``.
             case menuHighlight
             /// Sets ``InterfaceTheme/menuHighlightedText``.

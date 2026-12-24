@@ -795,6 +795,7 @@ enum UIScriptParser {
             highlightedTextColor: try reader.styleColor(named("highlightedTextColor")),
             disabledTextColor: try reader.styleColor(named("disabledTextColor")),
             backgroundColor: try reader.styleColor(named("backgroundColor")),
+            selectedBackgroundColor: try reader.styleColor(named("selectedBackgroundColor")),
             borderColor: try reader.styleColor(named("borderColor")),
             fillColor: try reader.styleColor(named("fillColor"))
         )

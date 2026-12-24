@@ -3,10 +3,11 @@ import Raylib
 /// The scroll bar a ``TextList`` or ``TextArea`` draws down its right edge once its lines don't all
 /// fit, so a game never has to place a control beside one to scroll it.
 ///
-/// Without art it's VentureOS's classic bar, drawn from the theme: 15 pixels wide, taken from the
-/// content while it shows, with an up arrow at its top, a down arrow at its bottom, and a thumb in
-/// the theme's accent between them. An appearance's `<ScrollBar>` can give it a width and images
-/// for any of its parts; a part without one is drawn from the theme. Its `slider` instead names one
+/// Without an appearance's `<ScrollBar>` it's slim: a thumb on a faint track, in 10 pixels taken from
+/// the content while it shows, and no arrows. With one it's VentureOS's classic bar, 15 pixels wide
+/// unless the appearance says, with an up arrow at its top, a down arrow at its bottom, and a thumb
+/// between them. The appearance can give images for any of its parts; a part without one is drawn from
+/// the theme. Its `slider` instead names one
 /// image packed as The Sims Online packs its scroll bar, and then every part is drawn at its own
 /// size (`docs/design/2026-11-26-packed-scroll-bar.md`). An arrow scrolls a line and
 /// the track a page, both repeating while held, and the thumb drags. A press on the bar belongs to
@@ -15,6 +16,10 @@ import Raylib
 struct ScrollBar {
     /// The classic bar's width, and how tall its arrows are: Aqua's 15 pixels.
     static let defaultWidth: Float = Appearance.defaultScrollBarWidth
+
+    /// The slim bar's width, and how wide its thumb and track are drawn in the middle of it.
+    static let slimWidth: Float = 10
+    static let slimThickness: Float = 6
 
     static let minimumThumbLength: Float = 18
 
@@ -80,10 +85,10 @@ struct ScrollBar {
         }
     }
 
-    /// How wide the bar is, and how tall its arrows are.
-    var width: Float = defaultWidth
+    /// How wide the bar is, and how tall a classic bar's arrows are.
+    var width: Float = slimWidth
 
-    /// The images the bar draws with, or `nil` for the theme's classic bar.
+    /// The classic bar's images, or `nil` for the slim bar.
     var art: Art?
 
     // An arrow or the track held down, and when it next repeats.
@@ -111,7 +116,7 @@ struct ScrollBar {
         if let art, art.isPacked {
             return packedGeometry(bar: bar, art: art, position: position)
         }
-        let arrow = min(width, (bar.height / 3).rounded(.down))
+        let arrow = art == nil ? 0 : min(width, (bar.height / 3).rounded(.down))
         let up = Rectangle(x: bar.x, y: bar.y, width: bar.width, height: arrow)
         let down = Rectangle(x: bar.x, y: bar.y + bar.height - arrow, width: bar.width, height: arrow)
         let track = Rectangle(x: bar.x, y: bar.y + arrow, width: bar.width, height: max(0, bar.height - (2 * arrow)))
@@ -297,7 +302,7 @@ struct ScrollBar {
         return CheckCollisionPointRec(pointer, box) ? .hovered : .normal
     }
 
-    /// Draws the bar, with art for the parts that have it and the classic bar's look for the rest.
+    /// Draws the slim bar, or the classic one, with art for the parts that have it.
     ///
     /// - Parameters:
     ///   - geometry: Where its parts are.
@@ -305,6 +310,10 @@ struct ScrollBar {
     ///   - theme: The colors for the parts with no art.
     ///   - pointer: Where the pointer is, for the arrow it lights up.
     func draw(_ geometry: Geometry, position: Position, theme: InterfaceTheme, pointer: Vector2 = UIView.drawingPointer) {
+        guard art != nil else {
+            drawSlim(geometry, theme: theme, pointer: pointer)
+            return
+        }
         let isDown = IsMouseButtonDown(MouseButton.left)
 
         let packed = art?.isPacked == true ? art?.slider.map { ($0, Self.packedSources(of: $0)) } : nil
@@ -344,6 +353,26 @@ struct ScrollBar {
         } else {
             Self.drawClassicThumb(in: geometry.thumb, theme: theme)
         }
+    }
+
+    // A thumb in the quieter text color, so what's scrolled stands out more than the bar, and in the accent
+    // while it's dragged or under the pointer.
+    private func drawSlim(_ geometry: Geometry, theme: InterfaceTheme, pointer: Vector2) {
+        func pill(_ box: Rectangle, _ color: Color) {
+            let pill = Rectangle(
+                x: box.x + ((box.width - Self.slimThickness) / 2),
+                y: box.y + 2,
+                width: Self.slimThickness,
+                height: box.height - 4
+            )
+            guard pill.height > 0 else {
+                return
+            }
+            DrawRectangleRounded(InterfaceScale.current.onPixels(pill), 1, Shape.cornerSegments, color)
+        }
+        pill(geometry.track, Fade(theme.border, 0.4))
+        let isLit = grab != nil || CheckCollisionPointRec(pointer, geometry.thumb)
+        pill(geometry.thumb, isLit ? theme.accent : theme.secondaryText)
     }
 
     // The part of an image a state shows: one slice of a multi-state image, or all of it.
@@ -442,7 +471,7 @@ struct ScrollBar {
         }
     }
 
-    static func blend(_ from: Color, _ to: Color, _ amount: Float) -> Color {
+    nonisolated static func blend(_ from: Color, _ to: Color, _ amount: Float) -> Color {
         func mixed(_ a: UInt8, _ b: UInt8) -> UInt8 {
             UInt8(clamping: Int((Float(a) + ((Float(b) - Float(a)) * amount)).rounded()))
         }
