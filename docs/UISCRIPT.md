@@ -256,7 +256,8 @@ click on them does, so a window's handler needs nothing new. The rules are in
 - A game that acts on Enter or Escape itself checks `tookInput` after updating, on
   `WindowManager` or `UIView`, so one key doesn't do two things:
   `if IsKeyPressed(.escape), !windows.tookInput`. It doesn't cover typing, so for Enter also
-  check that no view's `focusedTextControl` was set before the update.
+  check, before the update, that the field isn't in use:
+  `view.textField(named: "name")?.isFocused != true`.
 - A window that comes to the front between updates leaves that frame's keys alone, so the
   Enter that opened it doesn't answer it too.
 - Call `SetExitKey(.null)` after `InitWindow`, or raylib quits the game on Escape.
