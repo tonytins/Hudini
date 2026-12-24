@@ -126,6 +126,25 @@ public final class UIView {
     /// elsewhere or ``clearFocus()`` is called. A host that uses those keys itself leaves them alone
     /// while this is set.
     public private(set) var focusedPopup: String?
+
+    // The button Space and Enter press, if any. Only Tab gives one the keyboard: a click doesn't, or the
+    // next Space, meant for the game, would press it again.
+    private var focusedButton: String?
+
+    // The last control Tab reached, until a press or ``clearFocus()``, so Tab carries on from there
+    // when that control was hidden, such as by the button it pressed.
+    private var tabPlace: String?
+
+    // Where Tab was when another window came in front, for ``takeBackFocus()``.
+    private var asidePlace: String?
+
+    /// The control with the keyboard, if any, whichever kind it is.
+    ///
+    /// A host that uses keys itself leaves them alone while this is set, as it was before the update.
+    /// Only the front window's view gets keys, so with a ``WindowManager``, ask that one.
+    public var focusedControl: String? {
+        focusedTextControl ?? focusedSlider ?? focusedCheckbox ?? focusedPopup ?? focusedButton
+    }
     // The control with a tooltip the pointer rests on.
     private var hovered: String?
     private var hoveredSeconds: Float = 0
@@ -817,8 +836,9 @@ public final class UIView {
     }
 
     /// Whether the last ``update(at:)``'s input was the view's alone: a popup's list had it, the frame it
-    /// opened or closed included, or Enter or Escape went to a form's `default` or `cancel` button. A
-    /// host checks it before acting on a key or click itself.
+    /// opened or closed included, or a key moved between controls, worked the one with the keyboard, or
+    /// pressed a form's `default` or `cancel` button. A host checks it before acting on a key or click
+    /// itself. Typing isn't covered: see ``focusedControl``.
     public private(set) var tookInput = false
 
     /// Clears ``tookInput``, for a frame whose input never reaches the view.
@@ -1034,18 +1054,44 @@ public final class UIView {
             / (range.upperBound - range.lowerBound)
     }
 
-    /// Removes keyboard focus from the view's text fields, text areas, sliders, checkboxes, and popups, and
-    /// closes an open list. Call this when a view stops being shown, so it does not hold focus while it is away.
+    /// Removes keyboard focus from every control in the view, and closes an open list. Call this when a view stops being shown, so it does not hold focus while it is away.
     public func clearFocus() {
         focusedSlider = nil
         focusedCheckbox = nil
         focusedPopup = nil
+        focusedButton = nil
+        tabPlace = nil
+        asidePlace = nil
         closePopup()
         for field in textFields.values {
             field.setFocused(false)
         }
         for area in textAreas.values {
             area.setFocused(false)
+        }
+    }
+
+    /// Clears focus while another window is in front, keeping the place of a player who was using Tab.
+    func setFocusAside() {
+        let place = tabPlace == nil ? nil : focusedControl ?? tabPlace
+        clearFocus()
+        asidePlace = place
+    }
+
+    /// Puts focus back where ``setFocusAside()`` left it, or leaves Tab to carry on from there when that
+    /// control can't take it now. A control the host gave the keyboard to since keeps it.
+    func takeBackFocus() {
+        guard let place = asidePlace else {
+            return
+        }
+        asidePlace = nil
+        guard focusedControl == nil, let control = script.control(named: place) else {
+            return
+        }
+        if takesKeyboard(control) {
+            focus(control)
+        } else {
+            tabPlace = place
         }
     }
 
@@ -1283,8 +1329,7 @@ public final class UIView {
         unfocusUnshownFields()
     }
 
-    // Takes the keyboard from text fields, text areas, and a checkbox that stopped showing,
-    // including those in a container that did, and closes a popup that did.
+    // Takes the keyboard from controls that stopped showing, including those in a container that did, and closes a popup that did.
     private func unfocusUnshownFields() {
         closeUnusablePopup()
         if let name = focusedPopup, !isShown(name) {
@@ -1292,6 +1337,12 @@ public final class UIView {
         }
         if let name = focusedCheckbox, !isShown(name) {
             focusedCheckbox = nil
+        }
+        if let name = focusedSlider, !isShown(name) {
+            focusedSlider = nil
+        }
+        if let name = focusedButton, !isShown(name) {
+            focusedButton = nil
         }
         for name in textFields.keys where !isShown(name) {
             textFields[name]?.setFocused(false)
@@ -1376,13 +1427,26 @@ public final class UIView {
     ///
     /// Enter and Escape press the `default` and `cancel` buttons of the document's forms, so with
     /// several views and no ``WindowManager``, update only the one that has the player's attention.
+    ///
+    /// Once a control has the keyboard, Tab and Shift+Tab move it through the document's controls in
+    /// order, and Space and Enter press a button that has it. After a Tab, an Escape that no `cancel`
+    /// button takes gives the keyboard back to the host.
     public func update(at origin: Vector2) -> [Event] {
-        update(at: origin, takesFormKeys: true)
+        update(at: origin, keys: .normal)
     }
 
-    /// Updates as ``update(at:)`` does, leaving Enter and Escape alone when they're someone else's this
-    /// frame, such as a title being edited.
-    func update(at origin: Vector2, takesFormKeys: Bool) -> [Event] {
+    /// Which keys a view may take, besides those for the control with the keyboard.
+    enum KeyUse {
+        /// None this frame: they're someone else's, such as a title being edited.
+        case none
+        /// Tab once a control has the keyboard, and the forms' keys.
+        case normal
+        /// Tab always, since the game waits for the window.
+        case modal
+    }
+
+    /// Updates as ``update(at:)`` does, with only the keys that are the view's this frame.
+    func update(at origin: Vector2, keys: KeyUse) -> [Event] {
         tookInput = openPopup != nil
         if tookInput {
             hovered = nil
@@ -1401,6 +1465,8 @@ public final class UIView {
         if isPressed, pressedBar == nil {
             focusedCheckbox = nil
             focusedPopup = nil
+            focusedButton = nil
+            tabPlace = nil
             if let event = pressButton(at: pointer, origin: origin) {
                 events.append(event)
             }
@@ -1418,9 +1484,17 @@ public final class UIView {
         } else if let event = releaseSlider() {
             events.append(event)
         }
-        events += sliderKeyEvents()
+        for key in focusedSlider == nil || typingIn != nil ? [] : pressedSliderKeys() {
+            events += pressSliderKey(key)
+            usedKey = true
+        }
         if focusedCheckbox != nil, IsKeyPressed(.space), let event = toggleFocusedCheckbox() {
             events.append(event)
+            usedKey = true
+        }
+        if keys != .none, IsKeyPressed(.space), let focusedButton, focusedControl == focusedButton {
+            events += [pressFocusedButton()].compactMap { $0 }
+            usedKey = true
         }
         if focusedPopup != nil, openPopup == nil, IsKeyPressed(.down) || IsKeyPressed(.up) || IsKeyPressed(.space) {
             openFocusedPopup()
@@ -1441,17 +1515,21 @@ public final class UIView {
             }
             _ = textAreas[control.name]?.update(in: bounds)
         }
-        if takesFormKeys, openPopup == nil {
+        if keys != .none, openPopup == nil {
             for (key, isDown) in [
                 (FormKey.enter, IsKeyPressed(.enter) || IsKeyPressed(.kpEnter)), (.escape, IsKeyPressed(.escape)),
             ] where isDown {
                 let (wasUsed, event) = pressFormKey(key, typingIn: typingIn)
-                usedKey = usedKey || wasUsed
+                usedKey = usedKey || wasUsed || (key == .escape && keys == .normal && leaveByKeyboard())
                 events += [event].compactMap { $0 }
             }
         }
         if let typingIn {
             keepFocus(in: typingIn, after: events)
+        }
+        if openPopup == nil, takesTab(keys), Self.isTabPressed() {
+            let isBackward = IsKeyDown(.leftShift) || IsKeyDown(.rightShift)
+            usedKey = moveFocus(isBackward ? .backward : .forward) || usedKey
         }
         updateTooltip(
             pointer: pointer,
@@ -1459,6 +1537,83 @@ public final class UIView {
             elapsed: IsMouseButtonDown(MouseButton.left) ? -.infinity : GetFrameTime()
         )
         return events
+    }
+
+    // Tab with Alt, Control, or Command is the system's, or the game's.
+    private static func isTabPressed() -> Bool {
+        let others: [KeyboardKey] = [.leftAlt, .rightAlt, .leftControl, .rightControl, .leftSuper, .rightSuper]
+        return (IsKeyPressed(.tab) || IsKeyPressedRepeat(.tab)) && !others.contains { IsKeyDown($0) }
+    }
+
+    /// Whether Tab is the view's: always in a modal window, and in others only while a control has the
+    /// keyboard or Tab has been used, so it's the game's until then.
+    func takesTab(_ keys: KeyUse) -> Bool {
+        switch keys {
+        case .none: false
+        case .normal: focusedControl != nil || tabPlace != nil
+        case .modal: true
+        }
+    }
+
+    /// Which way Tab goes.
+    enum FocusDirection {
+        case forward, backward
+    }
+
+    /// Gives the keyboard to the next control that takes it, in document order and around the ends, and
+    /// reports whether there is one. Without a control to go on from, it starts at the first or last.
+    func moveFocus(_ direction: FocusDirection) -> Bool {
+        let controls = script.controls
+        let place = (focusedControl ?? tabPlace).flatMap { name in controls.firstIndex { $0.name == name } }
+        let next = switch direction {
+        case .forward:
+            controls[(place.map { $0 + 1 } ?? 0)...].first(where: takesKeyboard) ?? controls.first(where: takesKeyboard)
+        case .backward:
+            controls[..<(place ?? controls.count)].last(where: takesKeyboard) ?? controls.last(where: takesKeyboard)
+        }
+        guard let next else {
+            return false
+        }
+        focus(next)
+        return true
+    }
+
+    private func focus(_ control: UIScript.Control) {
+        clearFocus()
+        tabPlace = control.name
+        switch control.type {
+        case .button: focusedButton = control.name
+        case .checkbox: focusedCheckbox = control.name
+        case .popup: focusedPopup = control.name
+        case .slider: focusedSlider = control.name
+        case .textField: textFields[control.name]?.setFocused(true)
+        case .textArea: textAreas[control.name]?.setFocused(true)
+        case .text, .formattedText, .list, .progressBar, .region, .grid: break
+        }
+    }
+
+    // Whether Tab stops at a control.
+    private func takesKeyboard(_ control: UIScript.Control) -> Bool {
+        guard isShown(control.name), !disabledNames.contains(control.name) else {
+            return false
+        }
+        return switch control.type {
+        case .button, .checkbox, .slider: true
+        case .popup: canOpen(control.name)
+        case .textField: textFields[control.name]?.isReadOnly == false
+        case .textArea: textAreas[control.name]?.isReadOnly == false
+        case .text, .formattedText, .list, .progressBar, .region, .grid: false
+        }
+    }
+
+    /// Gives the keyboard back to the game when Tab brought it here, and reports whether it did. A
+    /// control that was clicked keeps it, and the Escape is the game's.
+    func leaveByKeyboard() -> Bool {
+        guard tabPlace != nil else {
+            return false
+        }
+        clearFocus()
+        return true
     }
 
     private func topmostControl(at point: Vector2, origin: Vector2) -> UIScript.Control? {
@@ -1636,27 +1791,24 @@ public final class UIView {
     }
 
     // This frame's keys for the focused slider. Arrows repeat while held; Home and End don't.
-    private func sliderKeyEvents() -> [Event] {
-        guard focusedSlider != nil else {
-            return []
-        }
+    private func pressedSliderKeys() -> [SliderKey] {
         func pressed(_ key: KeyboardKey) -> Bool {
             IsKeyPressed(key) || IsKeyPressedRepeat(key)
         }
-        var events: [Event] = []
+        var keys: [SliderKey] = []
         if pressed(.right) || pressed(.up) {
-            events += pressSliderKey(.increase)
+            keys.append(.increase)
         }
         if pressed(.left) || pressed(.down) {
-            events += pressSliderKey(.decrease)
+            keys.append(.decrease)
         }
         if IsKeyPressed(.home) {
-            events += pressSliderKey(.toStart)
+            keys.append(.toStart)
         }
         if IsKeyPressed(.end) {
-            events += pressSliderKey(.toEnd)
+            keys.append(.toEnd)
         }
-        return events
+        return keys
     }
 
     /// Converts a pointer position to a slider position from 0 to 1. The thumb travels inside
@@ -1735,20 +1887,31 @@ public final class UIView {
         return .pressed(control: button)
     }
 
+    /// Presses the button with the keyboard, as Space does, unless it's disabled.
+    func pressFocusedButton() -> Event? {
+        guard let focusedButton, !disabledNames.contains(focusedButton) else {
+            return nil
+        }
+        return press(focusedButton)
+    }
+
     /// A key that presses a form's button.
     enum FormKey {
         case enter, escape
     }
 
-    /// The button a key presses now, or `nil` for none: the one named by the form of the control with the
-    /// keyboard, or else the only one shown. With more than one shown and none of them in use, the key
+    /// The button a key presses now, or `nil` for none: for Enter, the button with the keyboard. Then the
+    /// one named by the form of the control with the keyboard, or else the only one shown. With more than one shown and none of them in use, the key
     /// does nothing rather than guess.
     func button(for key: FormKey) -> String? {
         func button(of form: UIScript.Form) -> String? {
             let name = key == .enter ? form.defaultButton : form.cancelButton
             return name.flatMap { isShown($0) ? $0 : nil }
         }
-        let focused = focusedTextControl ?? focusedSlider ?? focusedCheckbox ?? focusedPopup
+        let focused = focusedControl
+        if key == .enter, let focusedButton, focused == focusedButton {
+            return focusedButton
+        }
         if let form = focused.flatMap({ formsByControl[$0] }), let own = button(of: form) {
             return own
         }
@@ -1871,7 +2034,9 @@ public final class UIView {
                 drawImage(named: image, state: .normal, in: bounds)
             }
         }
-        let defaultButton = button(for: .enter)
+        // A button with the keyboard has the ring, and Enter presses it in place of the default.
+        let isButtonFocused = focusedButton != nil && focusedButton == focusedControl
+        let defaultButton = isButtonFocused ? nil : button(for: .enter)
         for control in script.controls where isShown(control.name) {
             let bounds = screenRectangle(for: control.frame, named: control.name, at: origin)
             switch control.type {
@@ -1903,6 +2068,29 @@ public final class UIView {
                 break
             }
         }
+        // Outside the control and over its neighbors, so it shows whatever the control looks like.
+        if let ringedControl, let bounds = bounds(named: ringedControl, at: origin) {
+            theme.outlineRectangle(Self.focusRing(around: bounds), theme.accent, thickness: Self.focusRingThickness)
+        }
+    }
+
+    private static let focusRingThickness: Float = 2
+
+    /// The control with a ring around it: the one Tab gave the keyboard. One that was clicked has only
+    /// its own highlight, since the player knows where they clicked.
+    var ringedControl: String? {
+        focusedControl.flatMap { $0 == tabPlace ? $0 : nil }
+    }
+
+    /// Where the ring around a control goes: a pixel away from it on every side.
+    static func focusRing(around bounds: Rectangle) -> Rectangle {
+        let margin = focusRingThickness + 1
+        return Rectangle(
+            x: bounds.x - margin,
+            y: bounds.y - margin,
+            width: bounds.width + (margin * 2),
+            height: bounds.height + (margin * 2)
+        )
     }
 
     private func panelBounds(at origin: Vector2) -> Rectangle {

@@ -157,10 +157,10 @@ A press on a slider gives it the keyboard, outlined in the accent: the arrows mo
 it a step, or a tenth of its range without one, and Home and End move it to its
 ends. A press elsewhere, or `clearFocus()`, takes the keyboard away. Hudini can't
 keep the game from seeing those keys too, so a game that uses them, such as to pan
-its map, checks `focusedSlider` first:
+its map, checks `focusedControl` first, as [Keyboard](#keyboard) says:
 
 ```swift
-if view.focusedSlider == nil {
+if windows.frontWindow?.view?.focusedControl == nil {
     panCamera(with: arrowKeys)
 }
 ```
@@ -183,7 +183,7 @@ case let .toggled(control: "fullscreen", isOn: isOn):
 Hudini draws a plain box and check from the theme, or the document's `image` and
 `checkedImage`, which can be images an [appearance](#appearances) shares, so every
 window's checkboxes match. As with a slider, the game sees Space too, so one that uses
-it checks that `focusedCheckbox` is `nil` first.
+it checks that `focusedControl` is `nil` first.
 
 ### Popups
 
@@ -255,9 +255,8 @@ click on them does, so a window's handler needs nothing new. The rules are in
 
 - A game that acts on Enter or Escape itself checks `tookInput` after updating, on
   `WindowManager` or `UIView`, so one key doesn't do two things:
-  `if IsKeyPressed(.escape), !windows.tookInput`. It doesn't cover typing, so for Enter also
-  check, before the update, that the field isn't in use:
-  `view.textField(named: "name")?.isFocused != true`.
+  `if IsKeyPressed(.escape), !windows.tookInput`. It doesn't cover typing: see
+  [Keyboard](#keyboard).
 - A window that comes to the front between updates leaves that frame's keys alone, so the
   Enter that opened it doesn't answer it too.
 - Call `SetExitKey(.null)` after `InitWindow`, or raylib quits the game on Escape.
@@ -267,6 +266,34 @@ click on them does, so a window's handler needs nothing new. The rules are in
 The CityLimits demo's confirm window,
 [`city/confirm.uix`](../Demo/Sources/hudini-demo/Resources/city/confirm.uix), answers No
 to both.
+
+### Keyboard
+
+Tab and Shift+Tab move the keyboard between a document's controls with no code of the
+game's. The rules are in [UIScript Extended](uiscript/UIX.md#keyboard). In Swift:
+
+- `focusedControl` names the control with the keyboard, whichever kind it is. A game that
+  uses keys itself reads it before updating, and leaves its own keys alone while it's set:
+
+  ```swift
+  let isWindowTyping = windows.frontWindow?.view?.focusedControl != nil
+  windows.update()
+  if !isWindowTyping, !windows.tookInput, IsKeyPressed(.space) {
+      togglePause()
+  }
+  ```
+
+- `tookInput` is set when a key moved between controls, worked one, or pressed a button. It
+  isn't set by typing, which is why the game checks both.
+- `WindowManager` gives Tab to a modal window always, and to any other front window once a
+  control in it has the keyboard. When a window closes, the one behind it gets back the
+  place Tab had reached.
+- On its own, a view takes Tab once one of its controls has the keyboard, such as a field
+  given it with `setFocused(true)`.
+- `clearFocus()` takes the keyboard away from every control.
+- The ring is in the theme's accent, just outside the control, buttons the game draws
+  itself included. Leave 3 pixels around a control so nothing important is under it.
+- Toolbar items, tabs, sidebar rows, and menus can't be reached yet.
 
 ### Stacks
 
@@ -770,6 +797,10 @@ including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
 - **2026-12-24:** `<Box>`, read into `UIScript.boxes`, and `style` on `<Panel>`, read into
   `panelStyle`. `UIView` draws both.
+- **2026-12-24:** Tab and Shift+Tab move between controls, and `UIView.focusedControl` names the
+  one with the keyboard. `tookInput` covers these keys, and a slider's and checkbox's too. A
+  game that uses Tab leaves it alone while `tookInput` is set. A slider that's hidden now
+  gives up the keyboard, as other controls did.
 - **2026-12-24:** `default` and `cancel` on `<Form>`, read into `Form.defaultButton` and
   `Form.cancelButton`. `tookInput` covers them. `UIScriptError` gains
   `invalidFormButton` and `formKeyInPanel`.

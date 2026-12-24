@@ -617,12 +617,12 @@ public final class WindowFrame {
     /// Enter and Escape press the `default` and `cancel` buttons of the document's forms, except while
     /// the title is being edited.
     public func updateWindow(in bounds: Rectangle) -> [Event] {
-        updateWindow(in: bounds, takesFormKeys: true)
+        updateWindow(in: bounds, keys: .normal)
     }
 
-    /// Updates as ``updateWindow(in:)`` does, leaving Enter and Escape alone in the window's content when
-    /// they were pressed before it came to the front.
-    func updateWindow(in bounds: Rectangle, takesFormKeys: Bool) -> [Event] {
+    /// Updates as ``updateWindow(in:)`` does, with only the keys that are the window's content's: none that
+    /// were pressed before it came to the front, and Tab always when it's modal.
+    func updateWindow(in bounds: Rectangle, keys: UIView.KeyUse) -> [Event] {
         guard let view else {
             preconditionFailure("updateWindow(in:) needs a frame made with init(view:)")
         }
@@ -667,7 +667,7 @@ public final class WindowFrame {
         }
         // Worked out again, since a resize above may have moved it.
         let placed = viewBounds(in: bounds)
-        events += view.update(at: Vector2(x: placed.x, y: placed.y), takesFormKeys: takesFormKeys && !wasEditingTitle)
+        events += view.update(at: Vector2(x: placed.x, y: placed.y), keys: wasEditingTitle ? .none : keys)
             .map(Event.view)
         return events
     }

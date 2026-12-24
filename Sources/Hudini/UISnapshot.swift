@@ -229,8 +229,6 @@ extension UIView {
         let openRows = popupRows == nil ? nil : openRowBounds(named: name, at: origin)
         let visibleRows = isShown(name) ? openRows ?? list?.visibleItems(in: place) ?? [] : []
         let titles = popupRows?.map(\.title) ?? list?.items
-        let isFocused = field?.isFocused == true || textArea(named: name)?.isFocused == true
-            || focusedSlider == name || focusedCheckbox == name || focusedPopup == name
         return ControlSnapshot(
             name: name,
             kind: ControlSnapshot.Kind(control.type),
@@ -246,7 +244,7 @@ extension UIView {
             isShown: isShown(name),
             isDisabled: isDisabled(named: name) || popupRows?.isEmpty == true,
             isSelected: isSelected(named: name),
-            isFocused: isFocused
+            isFocused: focusedControl == name
         )
     }
 }

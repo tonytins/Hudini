@@ -651,7 +651,8 @@ submits nothing.
 - The key does what a click on the button does: it reports `pressed`, or submits the form if it's the `submit` button.
 - A window can have several forms. The key goes to the form of the control with the keyboard, and otherwise to the only
   such button that's shown. With several shown and none of their forms in use, it does nothing.
-- Enter in a text field or text area is still theirs. Escape cancels while someone's typing, too.
+- Enter in a text field or text area is still theirs, and a button that has the [keyboard](#keyboard) is pressed in
+  place of the default. Escape cancels while someone's typing, too.
 - An open menu or [popup](#popups) and a title being edited take both keys first.
 - Only the window in front answers. A disabled button uses the key up and reports nothing, and a hidden one is passed
   over.
@@ -662,6 +663,19 @@ Don't make a button that loses work the `default`. Leave both off a window that 
 those keys.
 
 A reader from before ignores both and lists them: the buttons still work, and the keys do nothing.
+
+## Keyboard
+
+Tab moves the keyboard through a window's controls in the order the document lists them, and Shift+Tab goes back. A
+document says nothing more about it, so list controls in the order someone would fill them in.
+
+- Tab stops at buttons, checkboxes, sliders, popups with rows, and text fields and areas that aren't `readOnly`. It
+  passes over what's hidden or disabled, and goes around at the ends.
+- Space or Enter presses a button with the keyboard. Every other control keeps the keys it has when it's clicked.
+- The host marks the control Tab reached, whatever its style or image.
+- In a modal window, Tab always works. In any other, it's the game's until a control has the keyboard. After that, a
+  click elsewhere gives it back, and so does Escape when no `cancel` button takes it.
+- Clicking a button doesn't give it the keyboard, so the next Space is still the game's.
 
 ## Title bar
 
@@ -1047,6 +1061,7 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
+- **2026-12-24:** Tab moves the keyboard between controls. Nothing in the format changed; `version` stays `1`.
 - **2026-12-24:** `default` and `cancel` on `<Form>`, the buttons Enter and Escape press. A reader from before ignores
   them and lists them, and the keys do nothing; `version` stays `1`.
 - **2026-12-24:** `<Popup>`, a button that opens a list the host fills, reporting `selected` with the row's name. A

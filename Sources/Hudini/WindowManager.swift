@@ -282,6 +282,8 @@ public final class WindowManager {
             return
         }
         Self.unfocus(window)
+        // Opened again, it starts afresh.
+        window.view?.clearFocus()
         window.isSheet = false
         entries.remove(at: index)
     }
@@ -409,15 +411,15 @@ public final class WindowManager {
     }
 
     /// Whether the last ``update()``'s input was the front window's alone: a popup's list had it, the
-    /// frame it opened or closed included, or Enter or Escape went to a form's `default` or `cancel`
-    /// button. A host that closes a window on Escape checks it first, so one Escape doesn't do both.
+    /// frame it opened or closed included, or its content used a key, as ``UIView/tookInput`` says.
+    /// A host that closes a window on Escape checks it first, so one Escape doesn't do both.
     public private(set) var tookInput = false
 
     // Whether that was a popup's list, whose clicks are kept from the game wherever they land.
     private var listTookInput = false
 
     // The window in front when the last update ended. One that came to the front since then doesn't take
-    // this frame's Enter or Escape, which may be what opened it.
+    // this frame's keys, one of which may be what opened it.
     private weak var lastFront: WindowFrame?
 
     /// Handles this frame's input: brings a pressed window to the front, unless a modal window is
@@ -432,6 +434,7 @@ public final class WindowManager {
         listTookInput = hasOpenPopup
         tookInput = listTookInput
         defer {
+            returnFocusToFront()
             lastFront = frontWindow
         }
         if listTookInput, let front = frontWindow, let bounds = bounds(of: front) {
@@ -456,7 +459,9 @@ public final class WindowManager {
         guard frontWindow === front, let bounds = bounds(of: front) else {
             return events
         }
-        let reported = front.updateWindow(in: bounds, takesFormKeys: front === lastFront)
+        returnFocusToFront()
+        let keys: UIView.KeyUse = front !== lastFront ? .none : hasModal ? .modal : .normal
+        let reported = front.updateWindow(in: bounds, keys: keys)
         listTookInput = hasOpenPopup
         tookInput = front.view?.tookInput == true
         return events + deliver(reported, from: front)
@@ -571,10 +576,17 @@ public final class WindowManager {
         }
     }
 
+    // A window that's now in front gets back the place Tab had reached in it.
+    private func returnFocusToFront() {
+        if let frontWindow, frontWindow !== lastFront {
+            frontWindow.view?.takeBackFocus()
+        }
+    }
+
     // A window leaving the front gives up the keyboard, its title edit, and an open menu.
     private static func unfocus(_ window: WindowFrame) {
         window.menuBar?.close()
         window.cancelEdit()
-        window.view?.clearFocus()
+        window.view?.setFocusAside()
     }
 }

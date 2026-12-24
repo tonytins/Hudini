@@ -36,4 +36,4 @@ The rules are in [UIScript Extended](../uiscript/UIX.md#enter-and-escape). This 
 
 ## Left out
 
-Moving between controls with Tab is the next step on the roadmap. Other keys for buttons wait until something needs them.
+[Moving between controls with Tab](2026-12-24-tab-between-controls.md) came next. Other keys for buttons wait until something needs them.

@@ -21,7 +21,7 @@ form layout.
 - Single-line and multiline text fields, with paste, copy, and cut
 - Scrollable plain-text lists and text areas, with their own scroll bars
 - Forms that Enter, a button, or a double-click submits as one, with their fields' text
-- Default and cancel buttons that Enter and Escape press
+- Default and cancel buttons that Enter and Escape press, and Tab to move between controls
 - Grids that lay out controls in cells of one size, such as a palette of buttons,
   with buttons the host can draw itself
 - Pop-up lists to pick from, which can leave their window and work from the keyboard
