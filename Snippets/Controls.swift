@@ -10,46 +10,12 @@ InitWindow(520, 440, "Controls")
 SetExitKey(.null)
 SetTargetFPS(60)
 
+let document = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    .appendingPathComponent("Documents/new-game.uix")
+
 // snippet.show
-// snippet.document
-let document = """
-<UIScript version="1">
-  <Window width="360" height="316"/>
-
-  <Text name="title" x="16" y="14" width="328" height="20" style="heading"
-        text="New game"/>
-
-  <Text name="nameLabel" x="16" y="50" width="90" height="16" style="dim"
-        text="Town"/>
-  <TextField name="town" x="112" y="44" width="232" height="28"
-             placeholder="Name your town"/>
-
-  <Text name="levelLabel" x="16" y="88" width="90" height="16" style="dim"
-        text="Difficulty"/>
-  <Popup name="level" x="112" y="82" width="232" height="28"
-         placeholder="Choose one"/>
-
-  <Text name="fundsLabel" x="16" y="126" width="90" height="16" style="dim"
-        text="Funds"/>
-  <Slider name="funds" x="112" y="126" width="150" height="16"
-          minValue="5000" maxValue="50000" step="5000"/>
-  <Text name="fundsValue" x="274" y="126" width="70" height="16"
-        style="value" alignment="right"/>
-
-  <Checkbox name="disasters" x="112" y="152" width="232" height="24"
-            text="Disasters"/>
-
-  <Text name="mapLabel" x="16" y="190" width="90" height="16" style="dim"
-        text="Map"/>
-  <List name="maps" x="112" y="186" width="232" height="76"
-        selectable="true"/>
-
-  <Button name="start" x="244" y="274" width="100" height="28"
-          style="primary" text="Start"/>
-</UIScript>
-"""
 // snippet.setup
-let view = UIView(script: try UIScript(data: Data(document.utf8)))
+let view = UIView(script: try UIScript(contentsOf: document))
 view.setRows([
     PopupRow(name: "easy", title: "Easy", detail: "Forgiving loans"),
     PopupRow(name: "normal", title: "Normal"),

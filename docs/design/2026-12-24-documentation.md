@@ -34,7 +34,9 @@ The format's specs stay in `docs/uiscript`, since other programs read the format
 ## Decisions
 
 - **Guide code comes from `Snippets`.** `swift build` compiles it, so a change that breaks a guide fails the check. Games
-  that depend on Hudini don't build it.
+  that depend on Hudini don't build it. A guide's documents are files in `Snippets/Documents`, and a test keeps the guide's
+  copy the same, since DocC can only show Swift from there. Getting Started keeps its document in its Swift, so it's one
+  file to paste.
 - **DocC doesn't compile a tutorial's code**, so `Scripts/build-tutorial.sh` builds each step.
 - **Pictures are taken by a script from running code**, on Linux, so they can be retaken when the look changes.
 - **Pictures stay under 2 MB in all.** Every game that depends on Hudini downloads them. They're PNG, which keeps text

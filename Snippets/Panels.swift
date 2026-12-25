@@ -10,20 +10,8 @@ InitWindow(640, 260, "Panels")
 SetExitKey(.null)
 SetTargetFPS(60)
 
-// snippet.show
-// snippet.document
-let barDocument = """
-<UIScript version="1">
-  <Panel width="640" height="96" edge="bottom" style="bar"/>
-  <Style name="bar" backgroundColor="panel" borderColor="border"/>
-
-  <Button name="live" x="12" y="14" width="80" height="28" text="Live"/>
-  <Button name="build" x="12" y="50" width="80" height="28" text="Build"/>
-  <Region name="mode" x="108" y="0" width="520" height="96"/>
-</UIScript>
-"""
-// snippet.end
-// snippet.hide
+let barDocument = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    .appendingPathComponent("Documents/bar.uix")
 let liveDocument = """
 <UIScript version="1">
   <Window width="520" height="96"/>
@@ -53,7 +41,7 @@ let buildDocument = """
     UIView(script: try UIScript(data: Data(document.utf8)))
 }
 
-let bar = try makeView(barDocument)
+let bar = UIView(script: try UIScript(contentsOf: barDocument))
 let modes = ["live": try makeView(liveDocument), "build": try makeView(buildDocument)]
 modes["live"]?.setValue(0.7, named: "hunger")
 modes["live"]?.setValue(0.4, named: "fun")

@@ -38,7 +38,26 @@ in a column and an `<HStack>` in a row, each as tall as its words need:
 
 ![A window with a letter about a bridge on a paler box, and Later and Agree buttons under it.](layout)
 
-@Snippet(path: "Layout", slice: "document")
+```xml
+<UIScript version="1">
+  <Window width="340" height="200"/>
+
+  <Box name="paper" around="letter" padding="12"/>
+  <VStack name="page" x="24" y="24" width="292" spacing="24">
+    <VStack name="letter" spacing="8">
+      <Text name="subject" style="heading"/>
+      <Text name="words" overflow="wrap"/>
+      <Text name="from" style="dim"/>
+    </VStack>
+    <HStack name="answers">
+      <Button name="later" width="80" height="28" text="Later"/>
+      <HStack name="gap"/>
+      <Button name="agree" width="100" height="28" style="primary"
+              text="Agree"/>
+    </HStack>
+  </VStack>
+</UIScript>
+```
 
 An empty stack, like `gap`, pushes what comes after it to the far end. Once the words are in, size the
 window to them, up to a limit:

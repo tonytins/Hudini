@@ -12,9 +12,25 @@ A document can leave a place for the game to draw in, and the game can draw any 
 
 ![A window titled House Painter, with a green house on the left and four squares of paint on the right. The green one is outlined.](drawing-parts)
 
-@Snippet(path: "DrawingParts", slice: "document")
+```xml
+<UIScript version="1">
+  <Window width="300" height="170"/>
 
-The `<Region>` is an empty place with a name. The buttons have no words, so the game gives them faces:
+  <Region name="preview" x="16" y="16" width="120" height="138"/>
+  <Text name="label" x="152" y="16" width="132" height="16" style="heading"
+        text="Paint"/>
+  <Grid name="colors" x="152" y="46" width="132" height="108" cellWidth="60"
+        cellHeight="48" spacing="12">
+    <Button name="brick"/>
+    <Button name="moss"/>
+    <Button name="sky"/>
+    <Button name="sand"/>
+  </Grid>
+</UIScript>
+```
+
+The `<Region>` is an empty place with a name. The buttons have no words, so the game gives them faces.
+Here `document` is the URL of the file above:
 
 @Snippet(path: "DrawingParts", slice: "setup")
 

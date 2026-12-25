@@ -12,23 +12,10 @@ SetTargetFPS(60)
 
 let theme = InterfaceTheme.standardLight
 
-// snippet.show
-// snippet.document
-let document = """
-<UIScript version="1">
-  <Window width="260" height="140"/>
-  <List name="notes" x="8" y="8" width="244" height="124"
-        selectable="true"/>
+let document = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    .appendingPathComponent("Documents/notes.uix")
 
-  <Menu name="notesMenu" title="Notes" hotkey="N">
-    <MenuItem name="newNote" title="New Note" hotkey="N" shortcut="Ctrl+N"/>
-    <MenuItem name="deleteNote" title="Delete Note" hotkey="D"
-              shortcut="Ctrl+D"/>
-    <MenuSeparator/>
-    <MenuItem name="clearAll" title="Clear All Notes" hotkey="C"/>
-  </Menu>
-</UIScript>
-"""
+// snippet.show
 // snippet.setup
 let desktopMenus = [
     UIScript.Menu(name: "desktop", title: "Desktop", hotkey: "D", entries: [
@@ -41,7 +28,7 @@ let menuBar = MenuBar(menus: desktopMenus, theme: theme)
 menuBar.statusItems = [MenuBar.StatusItem(name: "clock", title: "12:00")]
 // snippet.end
 // snippet.hide
-let view = UIView(script: try UIScript(data: Data(document.utf8)), theme: theme)
+let view = UIView(script: try UIScript(contentsOf: document), theme: theme)
 view.list(named: "notes")?.items = ["Buy pears", "Water the lamp", "Try every menu"]
 let windows = WindowManager()
 windows.open(WindowFrame(view: view, title: "Notes"), at: Vector2(x: 200, y: 110)) { event in

@@ -9,7 +9,28 @@ or a double-click in one of its lists all send the same event, with every field'
 
 ![A window titled Join a Game, with an address and a password. Its Back button shows Esc, and Connect shows Enter.](forms)
 
-@Snippet(path: "Forms", slice: "document")
+```xml
+<UIScript version="1">
+  <Window width="340" height="188"/>
+
+  <Form name="join" submit="connect" default="connect" cancel="back">
+    <Text name="addressLabel" x="16" y="14" width="308" height="16"
+          style="dim" text="Address"/>
+    <TextField name="address" x="16" y="34" width="308" height="28"
+               placeholder="play.example.com"/>
+    <Text name="passwordLabel" x="16" y="72" width="308" height="16"
+          style="dim" text="Password"/>
+    <TextField name="password" x="16" y="92" width="308" height="28"
+               secure="true"/>
+
+    <Text name="problem" x="16" y="150" width="90" height="16"
+          style="warning"/>
+    <Button name="back" x="100" y="144" width="96" height="28" text="Back"/>
+    <Button name="connect" x="204" y="144" width="120" height="28"
+            text="Connect"/>
+  </Form>
+</UIScript>
+```
 
 @Snippet(path: "Forms", slice: "events")
 

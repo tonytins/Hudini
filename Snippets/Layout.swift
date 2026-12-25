@@ -10,31 +10,9 @@ InitWindow(500, 340, "Layout")
 SetExitKey(.null)
 SetTargetFPS(60)
 
-// snippet.show
-// snippet.document
-let document = """
-<UIScript version="1">
-  <Window width="340" height="200"/>
-
-  <Box name="paper" around="letter" padding="12"/>
-  <VStack name="page" x="24" y="24" width="292" spacing="24">
-    <VStack name="letter" spacing="8">
-      <Text name="subject" style="heading"/>
-      <Text name="words" overflow="wrap"/>
-      <Text name="from" style="dim"/>
-    </VStack>
-    <HStack name="answers">
-      <Button name="later" width="80" height="28" text="Later"/>
-      <HStack name="gap"/>
-      <Button name="agree" width="100" height="28" style="primary"
-              text="Agree"/>
-    </HStack>
-  </VStack>
-</UIScript>
-"""
-// snippet.end
-// snippet.hide
-let view = UIView(script: try UIScript(data: Data(document.utf8)))
+let document = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    .appendingPathComponent("Documents/letter.uix")
+let view = UIView(script: try UIScript(contentsOf: document))
 let window = WindowFrame(view: view, title: "A Letter")
 
 // snippet.show

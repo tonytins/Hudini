@@ -25,7 +25,7 @@ This file holds the rules every change follows. Read the guide for the work at h
   built-in font as text; don't open or edit it by hand.
 - `Tests/HudiniTests` covers it. Some tests read the demo's documents.
 - `Snippets` holds the code the guides show, as small programs `swift build` compiles for Hudini and never for the games
-  that depend on it.
+  that depend on it. `Snippets/Documents` holds the `.uix` and `.xml` files they read.
 - `Scripts/build-tutorial.sh` builds every step of the tutorial, and `Scripts/docs-pictures.sh` retakes the
   documentation's pictures from the snippets, those steps, and the demo, on Linux.
 - `Demo` is a package of its own, which depends on this checkout by path. Keep it out of the root `Package.swift`, so
@@ -167,7 +167,8 @@ Describe only what works today.
 - A tutorial's step shows a whole file from `Tutorials/Code`, so a change to one goes in every later step of that file
   too. Each step has to compile, and `GuideTests` reads the documents.
 - A guide's Swift comes from a file in `Snippets`, shown with `@Snippet`, so it can't stop compiling unnoticed.
-  Short pieces that need the game around them can stay in the guide. `GuideTests` reads every XML example,
+  DocC can't show a file that isn't Swift, so a guide has a copy of its document in an XML block, and `GuideTests` fails
+  when that and the file in `Snippets/Documents` differ. Short pieces that need the game around them can stay in the guide. `GuideTests` reads every XML example,
   and keeps lines to the 76 characters the site shows. A `Sample-` page's code has to be in a file the page links to. Its
   pictures come from `Scripts/docs-pictures.sh`: retake them when what they show changes, and keep them under 2 MB in all.
 - This file when the layout or the rules change.

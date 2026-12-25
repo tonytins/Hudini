@@ -12,24 +12,10 @@ SetTargetFPS(60)
 
 let theme = InterfaceTheme.standard
 
-// snippet.show
-// snippet.document
-let document = """
-<UIScript version="1">
-  <Window width="300" height="170"/>
+let document = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    .appendingPathComponent("Documents/painter.uix")
 
-  <Region name="preview" x="16" y="16" width="120" height="138"/>
-  <Text name="label" x="152" y="16" width="132" height="16" style="heading"
-        text="Paint"/>
-  <Grid name="colors" x="152" y="46" width="132" height="108" cellWidth="60"
-        cellHeight="48" spacing="12">
-    <Button name="brick"/>
-    <Button name="moss"/>
-    <Button name="sky"/>
-    <Button name="sand"/>
-  </Grid>
-</UIScript>
-"""
+// snippet.show
 // snippet.setup
 let paints = [
     "brick": Color(r: 178, g: 84, b: 68, a: 255),
@@ -39,7 +25,7 @@ let paints = [
 ]
 var chosen = "moss"
 
-let script = try UIScript(data: Data(document.utf8))
+let script = try UIScript(contentsOf: document)
 let view = UIView(script: script, theme: theme)
 view.drawButton = { name, bounds, state in
     guard let paint = paints[name] else {

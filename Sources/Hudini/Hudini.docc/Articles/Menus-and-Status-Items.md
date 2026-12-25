@@ -13,7 +13,21 @@ screen, as on a Mac, or in a bar inside the window, as in Windows, is up to your
 
 ![A desktop with a bar along its top. The Notes menu is open, with New Note, Delete Note, and Clear All Notes.](menus)
 
-@Snippet(path: "Menus", slice: "document")
+```xml
+<UIScript version="1">
+  <Window width="260" height="140"/>
+  <List name="notes" x="8" y="8" width="244" height="124"
+        selectable="true"/>
+
+  <Menu name="notesMenu" title="Notes" hotkey="N">
+    <MenuItem name="newNote" title="New Note" hotkey="N" shortcut="Ctrl+N"/>
+    <MenuItem name="deleteNote" title="Delete Note" hotkey="D"
+              shortcut="Ctrl+D"/>
+    <MenuSeparator/>
+    <MenuItem name="clearAll" title="Clear All Notes" hotkey="C"/>
+  </Menu>
+</UIScript>
+```
 
 ### Share one bar
 

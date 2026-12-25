@@ -29,41 +29,11 @@ let before = """
           text="Done"/>
 </UIScript>
 """
-// snippet.after
-let after = """
-<UIScript version="1">
-  <Window width="290" height="196"/>
+let after = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    .appendingPathComponent("Documents/budget.uix")
 
-  <Text name="net" x="16" y="14" width="258" height="20" style="lead"
-        text="Losing $120 a month"/>
-  <Text name="note" x="16" y="38" width="258" height="16" style="dim"
-        text="Roads cost more than taxes bring in"/>
-  <Style name="lead" textColor="warning" font="title" fontSize="title"/>
-
-  <Box name="figures" x="12" y="64" width="266" height="66"/>
-  <Text name="taxLabel" x="24" y="74" width="80" height="16" style="dim"
-        text="Taxes"/>
-  <Text name="tax" x="192" y="74" width="74" height="16" style="value"
-        text="$840" alignment="right"/>
-  <Text name="roadsLabel" x="24" y="102" width="80" height="16" style="dim"
-        text="Roads"/>
-  <Text name="roads" x="192" y="102" width="74" height="16" style="value"
-        text="$960" alignment="right"/>
-
-  <Form name="budget" default="done">
-    <Button name="reset" x="12" y="152" width="74" height="28"
-            text="Reset"/>
-    <Button name="help" x="94" y="152" width="74" height="28" text="Help"/>
-    <Button name="done" x="178" y="152" width="100" height="28"
-            text="Done"/>
-  </Form>
-</UIScript>
-"""
-// snippet.end
-
-let frames = try [before, after].map { document in
-    WindowFrame(view: UIView(script: try UIScript(data: Data(document.utf8))), title: "Budget")
-}
+let scripts = [try UIScript(data: Data(before.utf8)), try UIScript(contentsOf: after)]
+let frames = scripts.map { WindowFrame(view: UIView(script: $0), title: "Budget") }
 
 while !WindowShouldClose() {
     let places = frames.enumerated().map { index, frame in

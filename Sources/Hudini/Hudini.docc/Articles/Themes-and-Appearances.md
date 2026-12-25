@@ -28,11 +28,28 @@ together, so text reads on what it's drawn on.
 
 ### Keep the look in a file
 
+An appearance is a document of its own, such as `ice-cream.xml`:
+
+```xml
+<Appearance version="1">
+  <Theme accent="#7A3E9D" cornerRadius="4"/>
+  <Theme mode="light" panel="#F4EEF8" inputBackground="#FFFFFF"
+         border="#B9A6C8" text="#2A1836"
+         secondaryText="#5E4A6C" titleBar="#E2D3EC"/>
+  <Theme mode="dark" accent="#C79AE0" panel="#2A2031"
+         inputBackground="#1C1521" border="#574463" text="#F1E8F6"
+         secondaryText="#BBA8C7" titleBar="#3B2D45"/>
+
+  <Style name="price" textColor="accent" font="title" fontSize="title"/>
+</Appearance>
+```
+
+Read it once, from its URL, and make a theme from it for each look:
+
 @Snippet(path: "Themes", slice: "appearance")
 
 A `<Theme>` with no `mode` is what every look shares, and one with a mode adds that look's own. The game
-picks one with ``InterfaceTheme/withAppearance(_:mode:loadFont:)``. In a real game, keep the document in a
-file and read it with ``Appearance/init(contentsOf:)``.
+picks one with ``InterfaceTheme/withAppearance(_:mode:loadFont:)``.
 
 Read every window with it too, so they can use its styles and images by name:
 

@@ -16,22 +16,12 @@ SetTargetFPS(60)
 let green = InterfaceTheme(accent: Color(r: 120, g: 200, b: 140, a: 255))
 // snippet.end
 // snippet.hide
+let look = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    .appendingPathComponent("Documents/ice-cream.xml")
 
 // snippet.show
 // snippet.appearance
-let appearance = try Appearance(data: Data("""
-<Appearance version="1">
-  <Theme accent="#7A3E9D" cornerRadius="4"/>
-  <Theme mode="light" panel="#F4EEF8" inputBackground="#FFFFFF"
-         border="#B9A6C8" text="#2A1836"
-         secondaryText="#5E4A6C" titleBar="#E2D3EC"/>
-  <Theme mode="dark" accent="#C79AE0" panel="#2A2031"
-         inputBackground="#1C1521" border="#574463" text="#F1E8F6"
-         secondaryText="#BBA8C7" titleBar="#3B2D45"/>
-
-  <Style name="price" textColor="accent" font="title" fontSize="title"/>
-</Appearance>
-""".utf8))
+let appearance = try Appearance(contentsOf: look)
 
 @MainActor func theme(isDark: Bool) -> InterfaceTheme {
     InterfaceTheme.standard.withAppearance(

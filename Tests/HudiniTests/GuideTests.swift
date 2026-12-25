@@ -153,6 +153,19 @@ func aGuidesLinksToTheRepositoryLeadSomewhere(in guide: URL) throws {
     }
 }
 
+// DocC can't show a file that isn't Swift, so a guide has a copy of the document its program reads.
+@Test func aGuideShowsEveryDocumentItsProgramReads() throws {
+    let folder = repository.appendingPathComponent("Snippets/Documents")
+    let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        .filter { ["uix", "xml"].contains($0.pathExtension) }
+    #expect(!files.isEmpty)
+    let examples = try guides.flatMap { xmlExamples(in: try String(contentsOf: $0, encoding: .utf8)) }
+    for file in files {
+        let document = try String(contentsOf: file, encoding: .utf8).trimmingCharacters(in: .newlines)
+        #expect(examples.contains(document), "No guide shows \(file.lastPathComponent) as it is now.")
+    }
+}
+
 /// The files and folders of this repository that a page links to on GitHub.
 nonisolated private func linkedFiles(in text: String) -> [URL] {
     ["blob", "tree"].flatMap { kind in

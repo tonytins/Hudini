@@ -20,7 +20,16 @@ what the player is doing.
 
 Write `<Panel>` in place of `<Window>`, with the edge it belongs to:
 
-@Snippet(path: "Panels", slice: "document")
+```xml
+<UIScript version="1">
+  <Panel width="640" height="96" edge="bottom" style="bar"/>
+  <Style name="bar" backgroundColor="panel" borderColor="border"/>
+
+  <Button name="live" x="12" y="14" width="80" height="28" text="Live"/>
+  <Button name="build" x="12" y="50" width="80" height="28" text="Build"/>
+  <Region name="mode" x="108" y="0" width="520" height="96"/>
+</UIScript>
+```
 
 With a `style`, Hudini fills the panel and draws a line along the side that faces the game. Without one,
 draw a background yourself first. Each frame, stretch it across the screen and ask where it goes:
