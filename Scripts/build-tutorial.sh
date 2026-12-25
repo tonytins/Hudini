@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds every step of the tutorials, since DocC only shows their code. Runs on macOS and Linux.
 #
-# Usage: Scripts/build-tutorial.sh
+# Usage: Scripts/build-tutorial.sh            (every step)
+#        Scripts/build-tutorial.sh --play     (only the finished game, and open it)
 #
 # Each step whose files make a program becomes one, named after the step's file, such as work-11-main. They're
 # built at once, against this checkout. The finished game is also built with the Package.swift the tutorial shows.
@@ -10,6 +11,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 root=$PWD
+play=${1:-}
 tutorials=Sources/Hudini/Hudini.docc/Tutorials
 scratch=${SCRATCH_PATH:-.build/tutorial}
 mkdir -p "$scratch"
@@ -19,6 +21,8 @@ fail() {
     echo "$*" >&2
     exit 1
 }
+
+[[ $# -eq 0 || ( $# -eq 1 && $play == --play ) ]] || fail "Usage: Scripts/build-tutorial.sh [--play]"
 
 # What a reader has so far, and every step's program. Made again each time, and the build itself is kept.
 state=$scratch/state
@@ -95,6 +99,8 @@ rm "$finished/Sources/LemonadeStand/Package.swift"
 while IFS= read -r line; do
     echo "${line/"$hudini"/.package(name: \"Hudini\", path: \"$root\")}"
 done <"$state/Package.swift" >"$finished/Package.swift"
+
+[[ -z $play ]] || exec swift run --package-path "$finished"
 
 echo "Building ${#names[@]} steps, and the finished game."
 status=0

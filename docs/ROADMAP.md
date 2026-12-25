@@ -392,7 +392,8 @@ Every type is documented, but nothing takes a newcomer from an empty package to 
 - [x] Teach Hudini with [a tutorial](https://tonytins.github.io/Hudini/tutorials/hudini/) that builds
   a lemonade stand. `Scripts/build-tutorial.sh` compiles its every step, and its pictures are of those
   steps, played on Linux.
-- [ ] Give each demo a page that says what it teaches, and the main types examples.
+- [x] Give each demo and the finished stand a page that says what it teaches, and the main types
+  examples. The examples compile with the library, and a test finds each sample's code in its files.
 
 ## Later
 

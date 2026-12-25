@@ -1,5 +1,14 @@
 # ``UIScript``
 
+### Reading a document
+
+Reading can throw, and says what's wrong and on which line. Attributes Hudini doesn't know are skipped and listed,
+which catches a misspelled one:
+
+@Snippet(path: "Troubleshooting", slice: "read")
+
+A view brings the document to life. See ``UIView``.
+
 ## Topics
 
 ### Reading a Document

@@ -1,5 +1,13 @@
 # ``WindowFrame``
 
+### A window in a loop
+
+Without a ``WindowManager``, the game places the window, updates it, and draws it each frame:
+
+@Snippet(path: "GettingStarted", slice: "loop")
+
+With more than one window, give them to a manager and let it do this.
+
 ## Topics
 
 ### Creating a Frame

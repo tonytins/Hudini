@@ -45,10 +45,13 @@ pictures=(
     "stand-day.png|step|look-02-main|"
     "stand-till.png|step|look-04-stand|"
     "stand-dusk.png|step|look-08-main|move 112 159; click 1; move 240 204; click 1; move 57 266; click 1; move 200 340; wait 4.2"
+    "map-tools.png|snippet|MapTools|"
+    "map-confirm.png|snippet|MapTools|move 129 321; click 1; move 480 60"
     "demo-menu.png|scene|menu||640x480+192+144"
     "demo-sims.png|scene|live|"
     "demo-city.png|scene|citybudget|"
     "demo-pearos.png|scene|pearosmenu||760x570+0+0"
+    "demo-opal.png|scene|opalstep||752x500+0+0"
 )
 
 out=Sources/Hudini/Hudini.docc/Resources

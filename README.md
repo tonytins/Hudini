@@ -173,6 +173,7 @@ The [documentation](https://tonytins.github.io/Hudini/documentation/hudini/) has
 - [Controls](https://tonytins.github.io/Hudini/documentation/hudini/using-controls/), [forms](https://tonytins.github.io/Hudini/documentation/hudini/asking-with-forms/), and [laying things out](https://tonytins.github.io/Hudini/documentation/hudini/laying-things-out/)
 - [Several windows](https://tonytins.github.io/Hudini/documentation/hudini/managing-windows/) and [menus](https://tonytins.github.io/Hudini/documentation/hudini/menus-and-status-items/)
 - [Designing a good interface](https://tonytins.github.io/Hudini/documentation/hudini/designing-a-good-interface/), and [colors and appearances](https://tonytins.github.io/Hudini/documentation/hudini/themes-and-appearances/)
+- [Sample code](https://tonytins.github.io/Hudini/documentation/hudini/sample-citylimits-style/), a page for each demo with what it teaches
 - [Working without a mouse](https://tonytins.github.io/Hudini/documentation/hudini/working-without-a-mouse/) and [larger text](https://tonytins.github.io/Hudini/documentation/hudini/making-text-larger/)
 
 ## The demo

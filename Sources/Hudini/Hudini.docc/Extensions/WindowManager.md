@@ -1,5 +1,17 @@
 # ``WindowManager``
 
+### Opening windows
+
+Each window opens with a handler of its own:
+
+@Snippet(path: "Windows", slice: "open")
+
+A question over one of them is a sheet, which only its parent waits for:
+
+@Snippet(path: "Windows", slice: "sheet")
+
+Each frame, call `update()` before drawing the world and `draw()` after it. <doc:Managing-Windows> has the rest.
+
 ## Topics
 
 ### Creating a Manager

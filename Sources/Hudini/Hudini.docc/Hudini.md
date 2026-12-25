@@ -18,6 +18,8 @@ short document, hand it to Hudini, and get back what the player did.
   lemonade stand with customers, a book, and a look of its own.
 - **Building something?** The guides below go through controls, windows, looks, and more. Two are
   worth reading early: <doc:How-a-Frame-Works> and <doc:Designing-a-Good-Interface>.
+- **Like to read code?** <doc:Sample-CityLimits-Style> is a full set of windows, and there are four
+  more samples to run and take apart.
 - **Looking for a type?** They're grouped at the end by what they're for.
 
 ### How it fits into your game
@@ -47,12 +49,12 @@ rest is up to the game. These are all from Hudini's demo.
     @Column {
         ![A chat window over a control panel, in periwinkle blue with green buttons.](demo-sims)
 
-        A look in the style of The Sims
+        <doc:Sample-The-Sims-Style>
     }
     @Column {
         ![A desktop with a menu open from the bar along its top, and two windows.](demo-pearos)
 
-        A desktop with a menu bar
+        <doc:Sample-PearOS>
     }
 }
 
@@ -67,6 +69,14 @@ of its own, with every element, attribute, and rule.
 - <doc:/tutorials/Hudini>
 - <doc:How-a-Frame-Works>
 - <doc:Which-Parts-to-Use>
+
+### Sample Code
+
+- <doc:Sample-Lemonade-Stand>
+- <doc:Sample-CityLimits-Style>
+- <doc:Sample-The-Sims-Style>
+- <doc:Sample-PearOS>
+- <doc:Sample-Opal>
 
 ### Writing Documents
 

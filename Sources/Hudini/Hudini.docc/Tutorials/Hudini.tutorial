@@ -35,10 +35,14 @@
             - <doc:Designing-a-Good-Interface>
         }
 
-        @SampleCode(destination: "https://github.com/tonytins/Hudini/tree/main/Demo") {
-            Four larger interfaces to run and take apart.
+        @SampleCode(destination: "https://tonytins.github.io/Hudini/documentation/hudini/") {
+            The finished stand, and four larger interfaces to run and take apart.
 
-            - [The Sims style, CityLimits, PearOS, and Opal](https://github.com/tonytins/Hudini#the-demo)
+            - <doc:Sample-Lemonade-Stand>
+            - <doc:Sample-CityLimits-Style>
+            - <doc:Sample-The-Sims-Style>
+            - <doc:Sample-PearOS>
+            - <doc:Sample-Opal>
         }
     }
 }

@@ -1,5 +1,15 @@
 # ``UIView``
 
+### A document's controls
+
+Most views go in a window, and answer by name. This is the whole of a small one:
+
+@Snippet(path: "GettingStarted", slice: "document")
+
+@Snippet(path: "GettingStarted", slice: "setup")
+
+<doc:Getting-Started> puts it in a loop, and <doc:Using-Controls> goes through the rest of what a view can hold.
+
 ## Topics
 
 ### Creating a View

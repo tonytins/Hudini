@@ -1,5 +1,15 @@
 # ``InterfaceTheme``
 
+### Changing a color
+
+Start from Hudini's look and change what you need:
+
+@Snippet(path: "Themes", slice: "code")
+
+For more than a color or two, write an ``Appearance``. A theme can change at any time, and nothing is rebuilt:
+
+@Snippet(path: "Themes", slice: "change")
+
 ## Topics
 
 ### Hudini's Looks

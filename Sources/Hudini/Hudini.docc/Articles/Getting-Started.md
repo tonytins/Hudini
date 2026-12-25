@@ -123,6 +123,4 @@ Save now shows the key that presses it. Hudini does that once someone uses the k
 - <doc:Using-Controls> goes through everything you can put in a window.
 - <doc:Managing-Windows> is for when there's more than one.
 - <doc:Designing-a-Good-Interface> makes them easy to read, and <doc:Themes-and-Appearances> makes them yours.
-- To see more of what's possible, run Hudini's demo from
-  [its repository](https://github.com/tonytins/Hudini) with
-  `swift run --package-path Demo hudini-demo`.
+- To see more of what's possible, run the samples, starting with <doc:Sample-CityLimits-Style>.

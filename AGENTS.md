@@ -21,7 +21,7 @@ This file holds the rules every change follows. Read the guide for the work at h
   `.uis` files), the views that lay a document out (`UIView.swift`), the windows and their manager, and the controls.
   Its DocC catalogue is `Hudini.docc`: `Hudini.md` is the site's front page, `Articles` the guides, `Tutorials` the
   lemonade stand, with every step's files whole in its `Code`, `Extensions` the
-  topic groups of types with many members, and `Resources` the pictures. `FigtreeData.swift` is the
+  main types' examples and topic groups, and `Resources` the pictures. `FigtreeData.swift` is the
   built-in font as text; don't open or edit it by hand.
 - `Tests/HudiniTests` covers it. Some tests read the demo's documents.
 - `Snippets` holds the code the guides show, as small programs `swift build` compiles for Hudini and never for the games
@@ -168,7 +168,7 @@ Describe only what works today.
   too. Each step has to compile, and `GuideTests` reads the documents.
 - A guide's Swift comes from a file in `Snippets`, shown with `@Snippet`, so it can't stop compiling unnoticed.
   Short pieces that need the game around them can stay in the guide. `GuideTests` reads every XML example,
-  and keeps lines to the 76 characters the site shows. Its
+  and keeps lines to the 76 characters the site shows. A `Sample-` page's code has to be in a file the page links to. Its
   pictures come from `Scripts/docs-pictures.sh`: retake them when what they show changes, and keep them under 2 MB in all.
 - This file when the layout or the rules change.
 

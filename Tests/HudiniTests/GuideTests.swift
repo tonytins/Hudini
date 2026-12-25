@@ -122,3 +122,42 @@ nonisolated private let tutorialCode: [URL] = {
         }
     }
 }
+
+nonisolated private let repository = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+
+// A sample's page shows pieces of code that something else compiles, so each has to still be in there.
+@Test func aSamplesCodeIsInItsFiles() throws {
+    func trimmed(_ text: String) -> String {
+        text.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: "\n")
+    }
+    let samples = guides.filter { $0.lastPathComponent.hasPrefix("Sample-") }
+    #expect(!samples.isEmpty)
+    for page in samples {
+        let text = try String(contentsOf: page, encoding: .utf8)
+        let files = linkedFiles(in: text).filter { !$0.hasDirectoryPath }
+        let sources = try files.map { trimmed(try String(contentsOf: $0, encoding: .utf8)) }
+        for language in ["swift", "xml"] {
+            for block in text.components(separatedBy: "```\(language)\n").dropFirst() {
+                let code = trimmed(block.components(separatedBy: "\n```")[0])
+                #expect(sources.contains { $0.contains(code) }, "\(page.lastPathComponent) shows code its files don't have: \(code)")
+            }
+        }
+    }
+}
+
+@Test(arguments: guides)
+func aGuidesLinksToTheRepositoryLeadSomewhere(in guide: URL) throws {
+    for file in linkedFiles(in: try String(contentsOf: guide, encoding: .utf8)) {
+        #expect(FileManager.default.fileExists(atPath: file.path), "\(file.path)")
+    }
+}
+
+/// The files and folders of this repository that a page links to on GitHub.
+nonisolated private func linkedFiles(in text: String) -> [URL] {
+    ["blob", "tree"].flatMap { kind in
+        text.components(separatedBy: "github.com/tonytins/Hudini/\(kind)/main/").dropFirst().map { rest in
+            repository.appendingPathComponent(String(rest.prefix { !")\"#> \n".contains($0) }), isDirectory: kind == "tree")
+        }
+    }
+}
