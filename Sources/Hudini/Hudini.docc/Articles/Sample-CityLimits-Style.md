@@ -79,4 +79,4 @@ if hudTakesInput {
 
 ### Go further
 
-<doc:Managing-Windows> covers the manager, and <doc:Making-Text-Larger> the scale.
+<doc:Taking-the-Whole-Screen> covers the menu, <doc:Managing-Windows> the manager, and <doc:Making-Text-Larger> the scale.

@@ -409,7 +409,8 @@ the window at the very back: it takes the whole screen, and windows open over it
   Checked by tests, and with a mouse and keys on Linux, windows and a modal window over it.
 - [x] Show a main menu and credits in the CityLimits demo, and make PearOS's desktop a shell.
   Checked with a mouse and keys on Linux, and PearOS looks as it did before.
-- [ ] Write its guide, and hand off to CityLimits, Distro Tycoon 2, and Depot.
+- [x] Write its guide, and hand off to CityLimits, Distro Tycoon 2, and Depot. The games' code and
+  Depot's renderer were built against it in copies: shells break nothing in them.
 
 ## Later
 

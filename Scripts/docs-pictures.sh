@@ -28,6 +28,8 @@ pictures=(
     "panels-live.png|snippet|Panels|"
     "panels-build.png|snippet|Panels|move 50 228; click 1; move 500 60"
     "windows.png|snippet|Windows|move 280 260; click 1"
+    "shell-menu.png|snippet|Shells|key Tab; key Tab; key Return"
+    "shell-hud.png|snippet|Shells|move 80 195; click 1; move 120 90; click 1; move 210 110; click 1; move 330 80; click 1; move 420 250; click 1; move 250 270; click 1"
     "menus.png|snippet|Menus|move 110 12; click 1; move 130 40"
     "good-interface.png|snippet|GoodInterface|"
     "themes.png|snippet|Themes|"

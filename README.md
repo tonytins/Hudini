@@ -14,6 +14,7 @@ form layout.
 - A window manager with stacking, modal windows that stack and dim what's behind
   them, sheets over one window while the game goes on, minimizing, a work area that keeps windows clear of panels, and a handler for
   each window
+- Main menus, desktops, and a game's own panels from one document that takes the whole screen, with windows over it
 - A global menu bar, as a desktop has, showing the host's menus and those of the
   window in front, with hotkeys, shortcuts, checks, and disabled items, or a menu
   bar inside each window instead, as Windows has, whichever the host chooses, and
@@ -171,7 +172,7 @@ The [documentation](https://tonytins.github.io/Hudini/documentation/hudini/) has
 
 - [How a frame works](https://tonytins.github.io/Hudini/documentation/hudini/how-a-frame-works/), and how to keep a click on a window out of the game's world
 - [Controls](https://tonytins.github.io/Hudini/documentation/hudini/using-controls/), [forms](https://tonytins.github.io/Hudini/documentation/hudini/asking-with-forms/), and [laying things out](https://tonytins.github.io/Hudini/documentation/hudini/laying-things-out/)
-- [Several windows](https://tonytins.github.io/Hudini/documentation/hudini/managing-windows/) and [menus](https://tonytins.github.io/Hudini/documentation/hudini/menus-and-status-items/)
+- [Several windows](https://tonytins.github.io/Hudini/documentation/hudini/managing-windows/), [main menus and desktops](https://tonytins.github.io/Hudini/documentation/hudini/taking-the-whole-screen/), and [menus](https://tonytins.github.io/Hudini/documentation/hudini/menus-and-status-items/)
 - [Designing a good interface](https://tonytins.github.io/Hudini/documentation/hudini/designing-a-good-interface/), and [colors and appearances](https://tonytins.github.io/Hudini/documentation/hudini/themes-and-appearances/)
 - [Sample code](https://tonytins.github.io/Hudini/documentation/hudini/sample-citylimits-style/), a page for each demo with what it teaches
 - [Working without a mouse](https://tonytins.github.io/Hudini/documentation/hudini/working-without-a-mouse/) and [larger text](https://tonytins.github.io/Hudini/documentation/hudini/making-text-larger/)

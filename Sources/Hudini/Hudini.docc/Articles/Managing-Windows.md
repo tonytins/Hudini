@@ -48,7 +48,7 @@ Say what room your bars leave, and say it again each frame or whenever the scree
 @Snippet(path: "Windows", slice: "area")
 
 New windows open in the middle of that room, and a title bar never leaves it, so a window can't get stuck
-under a bar. The rest of a window may hang off the sides and bottom, as long as 40 pixels of its title
+under a bar. A shell's bar and sidebar are left out for you: see <doc:Taking-the-Whole-Screen>. The rest of a window may hang off the sides and bottom, as long as 40 pixels of its title
 bar show. A ``WindowFrame`` without a manager has a ``WindowFrame/workArea`` of its own.
 
 ### Minimize them

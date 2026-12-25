@@ -10,7 +10,8 @@ A question over one of them is a sheet, which only its parent waits for:
 
 @Snippet(path: "Windows", slice: "sheet")
 
-Each frame, call `update()` before drawing the world and `draw()` after it. <doc:Managing-Windows> has the rest.
+Each frame, call `update()` before drawing the world and `draw()` after it. <doc:Managing-Windows> has the rest,
+and <doc:Taking-the-Whole-Screen> what goes under them.
 
 ## Topics
 

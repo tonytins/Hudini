@@ -44,6 +44,8 @@ that name. The bar draws its titles and open menu, but not its background, so dr
 
 @Snippet(path: "Menus", slice: "draw")
 
+A `<Shell>` does all of this for you: <doc:Taking-the-Whole-Screen> shows a desktop with one bar.
+
 ### Merge standard menus
 
 ``UIScript/Menu/merging(_:into:at:)`` puts a window's menus after yours, or beside one you name. A menu with

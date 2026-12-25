@@ -88,6 +88,7 @@ of its own, with every element, attribute, and rule.
 ### Working With Windows
 
 - <doc:Managing-Windows>
+- <doc:Taking-the-Whole-Screen>
 - <doc:Menus-and-Status-Items>
 
 ### Choosing a Look

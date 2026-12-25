@@ -1,0 +1,23 @@
+<UIScript version="1">
+  <Shell width="640" height="400" minWidth="480" minHeight="300"
+         modal="true"/>
+  <Style name="name" font="title" fontSize="40"/>
+  <Style name="choice" backgroundColor="#00000000"
+         borderColor="#00000000" fontSize="title"/>
+
+  <Form name="menu" cancel="quit">
+    <VStack name="items" x="48" y="103" width="240" spacing="4"
+            centerOffsetY="0">
+      <Text name="title" height="58" style="name" text="Bridgeport"/>
+      <Button name="play" height="32" style="choice" alignment="left"
+              text="New Town"/>
+      <Button name="about" height="32" style="choice" alignment="left"
+              text="About"/>
+      <Button name="quit" height="32" style="choice" alignment="left"
+              text="Quit"/>
+    </VStack>
+  </Form>
+  <Text name="version" x="464" y="372" width="160" height="16"
+        alignment="right" edgeOffsetRight="16" edgeOffsetBottom="12"
+        text="Version 1.0"/>
+</UIScript>

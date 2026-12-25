@@ -1,0 +1,11 @@
+<UIScript version="1">
+  <Shell width="640" height="400"/>
+  <Style name="bar" backgroundColor="panel" borderColor="border"/>
+
+  <Box name="bar" x="0" y="360" width="640" height="40" style="bar"
+       edgeOffsetLeft="0" edgeOffsetRight="0" edgeOffsetBottom="0"/>
+  <Text name="homes" x="16" y="370" width="200" height="20"
+        style="heading" edgeOffsetBottom="10" text="No homes yet"/>
+  <Button name="menu" x="528" y="366" width="96" height="28" text="Menu"
+          edgeOffsetRight="16" edgeOffsetBottom="6"/>
+</UIScript>

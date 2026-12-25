@@ -64,4 +64,4 @@ windows.showShell(desktop) { [unowned self] event in
 
 ### Go further
 
-<doc:Menus-and-Status-Items> builds a bar like this from the start. <doc:Sample-Opal> puts the menus in the windows.
+<doc:Taking-the-Whole-Screen> explains shells, and <doc:Menus-and-Status-Items> builds a bar without one. <doc:Sample-Opal> puts the menus in the windows.

@@ -11,6 +11,7 @@ in one file, and your code only deals with what the button means.
 | --- | --- |
 | A window the player can move | A document with a `<Window>`, in a ``WindowFrame`` |
 | Several of them | The same, in a ``WindowManager`` |
+| A main menu, a desktop, or panels all around the screen | A document with a `<Shell>`, in a ``WindowManager``. See <doc:Taking-the-Whole-Screen>. |
 | A bar along the screen's edge | A document with a `<Panel>`, in a ``UIView``. See <doc:Panels-Tabs-and-Panes>. |
 | A menu bar | ``MenuBar``. See <doc:Menus-and-Status-Items>. |
 | To ask yes or no | A document with a ``WindowManager`` sheet, or ``ConfirmPanel`` when you have neither |

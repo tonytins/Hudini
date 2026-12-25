@@ -18,7 +18,7 @@ Here a click plants something, unless it lands on the window:
 Update the interface before the world, since only the interface knows whether it took the input. Three
 things say so:
 
-- ``WindowManager/contains(_:)`` is whether a point is over a window. Ask it **before** updating, since
+- ``WindowManager/contains(_:)`` is whether a point is over a window, or something on a shell. Ask it **before** updating, since
   a click can close the window it lands on.
 - ``WindowManager/hasModal`` is whether a window is holding all input until it's answered. It's also
   the moment to pause the game.
