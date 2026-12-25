@@ -288,14 +288,16 @@ extension WindowFrame {
 
     private func frameSnapshot(in bounds: Rectangle) -> [ControlSnapshot] {
         var parts: [ControlSnapshot] = []
-        if showsCloseButton {
+        if showsCloseButton, !isShell {
             parts.append(ControlSnapshot(name: "closeButton", kind: .closeButton, bounds: buttonBounds(bounds, slot: 0)))
         }
-        if showsMinimizeButton {
+        if showsMinimizeButton, !isShell {
             let slot = showsCloseButton ? 1 : 0
             parts.append(ControlSnapshot(name: "minimizeButton", kind: .minimizeButton, bounds: buttonBounds(bounds, slot: slot)))
         }
-        parts.append(titleSnapshot(in: bounds))
+        if !isShell {
+            parts.append(titleSnapshot(in: bounds))
+        }
         parts += toolbarSnapshot(in: bounds)
         parts += sidebarSnapshot(in: bounds)
         parts += menuSnapshot(in: bounds)

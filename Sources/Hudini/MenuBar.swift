@@ -233,6 +233,14 @@ public final class MenuBar {
     private var disabledNames: Set<String> = []
     private var checkedNames: Set<String> = []
     private var selectedNames: Set<String> = []
+
+    /// The bar of the window whose menus have joined this one's, so an item that's disabled or marked there
+    /// is here too.
+    weak var guest: MenuBar?
+
+    /// Menus and items that can't be picked for now, whatever the host has disabled, such as a shell's while
+    /// a modal window is open.
+    var heldBack: Set<String> = []
     private var lastPointer: Vector2?
 
     /// Measures text in place of the theme's font, or `nil` to use the font.
@@ -309,6 +317,19 @@ public final class MenuBar {
         selectedNames.contains(name)
     }
 
+    // What a menu or item draws and picks as, with the guest's marks and what's held back.
+    private func isOff(named name: String) -> Bool {
+        isDisabled(named: name) || heldBack.contains(name) || guest?.isDisabled(named: name) == true
+    }
+
+    private func isMarked(named name: String) -> Bool {
+        isChecked(named: name) || guest?.isChecked(named: name) == true
+    }
+
+    private func isPicked(named name: String) -> Bool {
+        isSelected(named: name) || guest?.isSelected(named: name) == true
+    }
+
     // MARK: Input
 
     /// Handles this frame's pointer and keyboard input for a bar at `bounds`, and returns the name
@@ -356,7 +377,7 @@ public final class MenuBar {
                     return pick(item)
                 }
                 if input.isAltHeld, !input.isControlHeld,
-                   let index = menus.firstIndex(where: { Self.matches($0.hotkey, character) }) {
+                   let index = menus.firstIndex(where: { Self.matches($0.hotkey, character) && !isOff(named: $0.name) }) {
                     open(index, highlightingFirst: true)
                 }
                 continue
@@ -385,7 +406,7 @@ public final class MenuBar {
                 return pick(item)
             }
         case let .character(character):
-            if let item = menus[menu].items.first(where: { Self.matches($0.hotkey, character) && !isDisabled(named: $0.name) }) {
+            if let item = menus[menu].items.first(where: { Self.matches($0.hotkey, character) && !isOff(named: $0.name) }) {
                 return pick(item)
             }
         }
@@ -399,7 +420,7 @@ public final class MenuBar {
             return
         }
         if let title = titleIndex(at: pointer, in: bounds) {
-            if title != openMenu, !isDisabled(named: menus[title].name) {
+            if title != openMenu, !isOff(named: menus[title].name) {
                 open(title, highlightingFirst: false)
             }
         } else {
@@ -411,7 +432,7 @@ public final class MenuBar {
         if let title = titleIndex(at: pointer, in: bounds) {
             if openMenu == title {
                 close()
-            } else if !isDisabled(named: menus[title].name) {
+            } else if !isOff(named: menus[title].name) {
                 open(title, highlightingFirst: false)
             }
             return nil
@@ -437,7 +458,7 @@ public final class MenuBar {
     /// its hotkey do, such as for a key of the host's own. Does nothing for a disabled menu or a
     /// name no menu has.
     public func open(menuNamed name: String) {
-        guard let index = menus.firstIndex(where: { $0.name == name }), !isDisabled(named: name) else {
+        guard let index = menus.firstIndex(where: { $0.name == name }), !isOff(named: name) else {
             return
         }
         open(index, highlightingFirst: true)
@@ -458,7 +479,7 @@ public final class MenuBar {
         var index = menu
         for _ in menus.indices {
             index = (index + step + menus.count) % menus.count
-            if !isDisabled(named: menus[index].name) {
+            if !isOff(named: menus[index].name) {
                 open(index, highlightingFirst: true)
                 return
             }
@@ -487,7 +508,7 @@ public final class MenuBar {
         guard case let .item(item) = menus[menu].entries[entry] else {
             return false
         }
-        return !isDisabled(named: item.name)
+        return !isOff(named: item.name)
     }
 
     private func enabledItem(withShortcut shortcut: UIScript.Shortcut?) -> UIScript.MenuItem? {
@@ -495,9 +516,9 @@ public final class MenuBar {
             return nil
         }
         return menus.lazy
-            .filter { !self.isDisabled(named: $0.name) }
+            .filter { !self.isOff(named: $0.name) }
             .flatMap(\.items)
-            .first { $0.shortcut == shortcut && !self.isDisabled(named: $0.name) }
+            .first { $0.shortcut == shortcut && !self.isOff(named: $0.name) }
     }
 
     // MARK: Layout
@@ -540,7 +561,7 @@ public final class MenuBar {
     // Room for checks at the left, when any item in the menu is checked or selected: the mark and
     // a gap.
     private func checkRoom(_ menu: Int) -> Float {
-        menus[menu].items.contains { isChecked(named: $0.name) || isSelected(named: $0.name) } ? Float(fontSize) + 6 : 0
+        menus[menu].items.contains { isMarked(named: $0.name) || isPicked(named: $0.name) } ? Float(fontSize) + 6 : 0
     }
 
     private func label(for shortcut: UIScript.Shortcut) -> String {
@@ -636,6 +657,19 @@ public final class MenuBar {
     /// Draws the menus' titles in a bar at `bounds`, and the open menu below them. Draw it after
     /// the windows, so an open menu sits on top of them.
     public func draw(in bounds: Rectangle) {
+        drawTitles(in: bounds)
+        drawOpenMenu(in: bounds)
+    }
+
+    /// Draws the open menu, if any, of a bar at `bounds`.
+    func drawOpenMenu(in bounds: Rectangle) {
+        if let openMenu {
+            drawDropDown(openMenu, bar: bounds)
+        }
+    }
+
+    /// Draws the bar without its open menu.
+    func drawTitles(in bounds: Rectangle) {
         let textY = Int(bounds.y + (bounds.height - Float(fontSize)) / 2)
         for index in statusItems.indices {
             if let itemBounds = statusItemBounds(index, in: bounds) {
@@ -648,15 +682,12 @@ public final class MenuBar {
             if isOpen {
                 Shape.fill(title, theme.menuHighlight)
             }
-            let color = isDisabled(named: menus[index].name) ? theme.secondaryText : isOpen ? theme.menuHighlightedText : theme.text
+            let color = isOff(named: menus[index].name) ? theme.secondaryText : isOpen ? theme.menuHighlightedText : theme.text
             drawLabel(
                 menus[index].title, hotkey: menus[index].hotkey,
                 x: Int(title.x + Self.titlePadding), y: textY,
                 color: color, isBold: emphasizesFirstMenu && index == 0
             )
-        }
-        if let openMenu {
-            drawDropDown(openMenu, bar: bounds)
         }
     }
 
@@ -711,12 +742,12 @@ public final class MenuBar {
             if isHighlighted {
                 theme.fillRectangle(row, theme.menuHighlight)
             }
-            let color = isDisabled(named: item.name) ? theme.secondaryText : isHighlighted ? theme.menuHighlightedText : theme.text
+            let color = isOff(named: item.name) ? theme.secondaryText : isHighlighted ? theme.menuHighlightedText : theme.text
             let textY = Int(row.y + (row.height - Float(fontSize)) / 2)
             let textX = row.x + Self.itemPadding - Self.dropDownPadding
-            if isChecked(named: item.name) {
+            if isMarked(named: item.name) {
                 theme.drawCheck(at: Vector2(x: textX, y: row.y + row.height / 2), size: Float(fontSize), color: color)
-            } else if isSelected(named: item.name) {
+            } else if isPicked(named: item.name) {
                 DrawCircleV(Vector2(x: textX + Float(fontSize) / 2, y: row.y + row.height / 2), Float(fontSize) / 5, color)
             }
             drawLabel(item.title, hotkey: item.hotkey, x: Int(textX + checkRoom), y: textY, color: color, isBold: false)

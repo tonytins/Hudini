@@ -55,8 +55,12 @@ including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
 - **2026-12-24:** `<Shell>`, read into `UIScript.shell`. A `UIView` draws its fill, and takes
   Tab and every click in a modal one. A view alone doesn't draw a bar or a sidebar, as
-  for a window, and `WindowManager` doesn't run a shell yet. `UIScriptError` gains `formKeyInShell`
+  for a window. `UIScriptError` gains `formKeyInShell`
   and `notAllowedInShell`, so a game that switches over every error adds them.
+- **2026-12-24:** `WindowManager.showShell` runs a shell under the windows, with its bar, sidebar,
+  and menus, and keeps windows clear of them. With `showsMenusInWindows` off, the front window's
+  menus join the shell's bar. A `.uis` file or a `<Window>` document can be one too. Alt and a
+  menu's letter no longer opens a menu that's disabled.
 - **2026-12-24:** `centerOffsetX` and `centerOffsetY`, read into `UIScript.Frame`, and
   `alignment` on a `<Button>`. A button's `Control.alignment` is `.center` without one, where
   it was `.left` and did nothing. A button that already had an `alignment` now follows it.

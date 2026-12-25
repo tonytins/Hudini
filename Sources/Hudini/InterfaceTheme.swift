@@ -851,6 +851,18 @@ public struct InterfaceTheme: Sendable {
         return radius - ((radius * radius) - (distance * distance)).squareRoot()
     }
 
+    /// Fills the bar across a shell's top as a title bar's, with square corners to meet the screen's.
+    @MainActor
+    func fillShellBar(_ bar: Rectangle) {
+        guard let titleBarBottom else {
+            Shape.fill(bar, titleBar)
+            return
+        }
+        DrawRectangleGradientV(
+            Int(clamping: bar.x), Int(clamping: bar.y), Int(clamping: bar.width.rounded(.up)), Int(clamping: bar.height), titleBar, titleBarBottom
+        )
+    }
+
     /// The color of one row of a title bar, reaching `titleBarBottom` on the last row.
     func titleBarColor(ofRow row: Int, rowCount: Int) -> Color {
         guard let titleBarBottom, rowCount > 1 else {

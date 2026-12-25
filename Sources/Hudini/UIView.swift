@@ -991,10 +991,20 @@ public final class UIView {
     /// Where the pointer is for drawing what it lights up: far away while any view's list is open, or
     /// while it's outside the scrolling page being drawn.
     static var drawingPointer: Vector2 {
+        guard !isPointerElsewhere else {
+            return nowhere
+        }
         let pointer = InterfaceScale.current.pointer
         let isOutside = Clip.room.map { !CheckCollisionPointRec(pointer, $0) } ?? false
-        return popupHolder?.openPopup != nil || isOutside ? Vector2(x: -1_000_000, y: -1_000_000) : pointer
+        return popupHolder?.openPopup != nil || isOutside ? nowhere : pointer
     }
+
+    /// Whether what's being drawn is behind whatever has the pointer, so none of it lights up. A
+    /// ``WindowManager`` sets it while it draws a shell under its windows.
+    static var isPointerElsewhere = false
+
+    // Off every screen, so it's over nothing.
+    private static let nowhere = Vector2(x: -1_000_000, y: -1_000_000)
 
     /// Opens a popup's list, closing any other, in another view too. Does nothing when it's hidden,
     /// disabled, or has no rows, or no popup has this name.
@@ -1877,7 +1887,10 @@ public final class UIView {
     }
 
     /// Updates as ``update(at:)`` does, with only the keys that are the view's this frame.
-    func update(at origin: Vector2, keys: KeyUse) -> [Event] {
+    ///
+    /// Without `hasPointer`, the pointer and wheel are over something in front of the view. Leave the view
+    /// out of a frame with a press that isn't its own.
+    func update(at origin: Vector2, keys: KeyUse, hasPointer: Bool = true) -> [Event] {
         tookInput = openPopup != nil
         if tookInput {
             hovered = nil
@@ -1891,8 +1904,8 @@ public final class UIView {
             Self.isKeyboardInUse = usedKey || hasTyped || (Self.isKeyboardInUse && !IsMouseButtonPressed(MouseButton.left))
         }
         var events: [Event] = []
-        let pointer = InterfaceScale.current.pointer
-        let isPressed = IsMouseButtonPressed(MouseButton.left)
+        let pointer = hasPointer ? InterfaceScale.current.pointer : Self.nowhere
+        let isPressed = hasPointer && IsMouseButtonPressed(MouseButton.left)
         let isOnPageBar = updatePageBar(
             pointer: pointer, isPressed: isPressed, isDown: IsMouseButtonDown(MouseButton.left), time: GetTime(), origin: origin
         )
@@ -1961,7 +1974,7 @@ public final class UIView {
             openFocusedPopup()
         }
         // On a page, the wheel goes to one thing. Off one, a list or text area under it takes it.
-        let wheel = GetMouseWheelMove()
+        let wheel = hasPointer ? GetMouseWheelMove() : 0
         let pageUnderPointer = page(at: pointer, origin: origin)
         let wheelTarget = wheelTarget(at: pointer, origin: origin, movement: wheel, time: GetTime())
         if let wheelTarget, wheelTarget == pageUnderPointer {
@@ -1974,7 +1987,8 @@ public final class UIView {
             if let pressedBar, pressedBar != control.name {
                 continue
             }
-            let isInReach = scrollsAround[control.name] == nil || scrollsAround[control.name] == pageUnderPointer
+            let isOnPageInReach = scrollsAround[control.name] == nil || scrollsAround[control.name] == pageUnderPointer
+            let isInReach = hasPointer && isOnPageInReach
             let ownWheel = pageUnderPointer == nil || wheelTarget == control.name ? wheel : 0
             if !isPressed || pressedBar != nil {
                 _ = lists[control.name]?.update(in: bounds, wheel: ownWheel, isInReach: isInReach)

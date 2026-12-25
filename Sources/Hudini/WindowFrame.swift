@@ -228,6 +228,10 @@ public final class WindowFrame {
     /// sheet's parent rather than on its own.
     var isSheet = false
 
+    /// Whether a ``WindowManager`` shows the frame as its shell: across the whole screen, with a bar only when
+    /// it has something to go in it, and nothing to drag, resize, minimize, or close it by.
+    var isShell = false
+
     /// Whether the user is dragging the window.
     public var isDragging: Bool {
         placement.isDragging
@@ -265,7 +269,7 @@ public final class WindowFrame {
     /// Whether the document lets the window be resized, by a grip in its bottom-right corner. Only
     /// a frame around a view can be, when its document's `<Window>` says `resizable="true"`.
     public var isResizable: Bool {
-        view?.script.window.isResizable == true
+        !isShell && view?.script.window.isResizable == true
     }
 
     /// Whether the user is dragging the grip.
@@ -342,7 +346,23 @@ public final class WindowFrame {
 
     /// Whether the menu bar is showing: ``showsMenuBar`` is on and the bar has menus.
     public var hasMenuBar: Bool {
-        showsMenuBar && !(menuBar?.menus.isEmpty ?? true)
+        if isShell {
+            return menuBar.map { !$0.menus.isEmpty || !$0.statusItems.isEmpty } ?? false
+        }
+        return showsMenuBar && !(menuBar?.menus.isEmpty ?? true)
+    }
+
+    // How tall the bar across a shell's top is: as tall as a title bar for toolbar items, as a menu bar for
+    // menus alone, or 0 with neither.
+    private var shellBarHeight: Float {
+        if !itemTitles.isEmpty {
+            return Float(Self.titleHeight)
+        }
+        return hasMenuBar ? Float(Self.menuBarHeight) : 0
+    }
+
+    private func shellBar(in bounds: Rectangle) -> Rectangle {
+        Rectangle(x: bounds.x, y: bounds.y, width: bounds.width, height: min(shellBarHeight, bounds.height))
     }
 
     /// Returns where the menu bar sits, across the window under the title bar, or `nil` when it
@@ -352,6 +372,13 @@ public final class WindowFrame {
     public func menuBarBounds(in bounds: Rectangle) -> Rectangle? {
         guard hasMenuBar else {
             return nil
+        }
+        if isShell {
+            var strip = shellBar(in: bounds)
+            if !itemTitles.isEmpty {
+                strip.width = max(0, toolBounds(bounds, 0).x - Float(Self.margin) - strip.x)
+            }
+            return strip
         }
         var strip = Self.content(in: bounds)
         strip.height = min(menuBarRoom, strip.height)
@@ -365,6 +392,10 @@ public final class WindowFrame {
 
     // The area under the title bar and the menu bar, which the sidebar and the view share.
     private func underBars(in bounds: Rectangle) -> Rectangle {
+        if isShell {
+            let height = shellBar(in: bounds).height
+            return Rectangle(x: bounds.x, y: bounds.y + height, width: bounds.width, height: bounds.height - height)
+        }
         var area = Self.content(in: bounds)
         area.y += menuBarRoom
         area.height = max(0, area.height - menuBarRoom)
@@ -463,7 +494,7 @@ public final class WindowFrame {
 
     // The document's title field, when it can be edited now.
     private var editableField: UIScript.TitleField? {
-        guard let view, let field = view.script.titleField, !view.isDisabled(named: field.name) else {
+        guard !isShell, let view, let field = view.script.titleField, !view.isDisabled(named: field.name) else {
             return nil
         }
         return field
@@ -555,7 +586,7 @@ public final class WindowFrame {
     ///   - point: The point to test, in screen coordinates.
     ///   - bounds: Where the window is drawn.
     public func isCloseButton(at point: Vector2, in bounds: Rectangle) -> Bool {
-        showsCloseButton && CheckCollisionPointRec(point, buttonBounds(bounds, slot: 0))
+        showsCloseButton && !isShell && CheckCollisionPointRec(point, buttonBounds(bounds, slot: 0))
     }
 
     /// Returns whether `point` is on the minimize button. This is always false when the frame has
@@ -565,7 +596,7 @@ public final class WindowFrame {
     ///   - point: The point to test, in screen coordinates.
     ///   - bounds: Where the window is drawn.
     public func isMinimizeButton(at point: Vector2, in bounds: Rectangle) -> Bool {
-        showsMinimizeButton && CheckCollisionPointRec(point, buttonBounds(bounds, slot: showsCloseButton ? 1 : 0))
+        showsMinimizeButton && !isShell && CheckCollisionPointRec(point, buttonBounds(bounds, slot: showsCloseButton ? 1 : 0))
     }
 
     /// Drops an edit of the title, as closing the window does. A frame around a view puts its title
@@ -802,6 +833,56 @@ public final class WindowFrame {
         }
     }
 
+    // MARK: Shells
+
+    /// Handles this frame's input for a shell at `bounds`, apart from its menu bar's, which the
+    /// ``WindowManager`` shares with its windows.
+    ///
+    /// - Parameters:
+    ///   - bounds: Where the shell is drawn.
+    ///   - keys: The keys that are the shell's.
+    ///   - hasPointer: Whether the pointer is on the shell, rather than a window over it.
+    func updateShell(in bounds: Rectangle, keys: UIView.KeyUse, hasPointer: Bool) -> [Event] {
+        guard let view else {
+            return []
+        }
+        var events: [Event] = []
+        if view.openPopup == nil, hasPointer, IsMouseButtonPressed(MouseButton.left) {
+            events += press(at: InterfaceScale.current.pointer, in: bounds)
+        }
+        let content = viewBounds(in: bounds)
+        return events + view.update(at: Vector2(x: content.x, y: content.y), keys: keys, hasPointer: hasPointer)
+            .map(Event.view)
+    }
+
+    /// Whether `point` is on something a shell at `bounds` shows: its bar, its sidebar, or its view.
+    func shellShows(_ point: Vector2, in bounds: Rectangle) -> Bool {
+        let content = viewBounds(in: bounds)
+        return CheckCollisionPointRec(point, shellBar(in: bounds))
+            || sidebarBounds(in: bounds).map { CheckCollisionPointRec(point, $0) } == true
+            || view?.containsPoint(point, origin: Vector2(x: content.x, y: content.y)) == true
+    }
+
+    /// Draws a shell without its open menu, which goes over the windows.
+    func drawShell(in bounds: Rectangle) {
+        guard let view else {
+            return
+        }
+        let content = viewBounds(in: bounds)
+        view.draw(at: Vector2(x: content.x, y: content.y), drawRegion: drawRegion ?? { _, _ in })
+        drawSidebar(in: bounds)
+        let bar = shellBar(in: bounds)
+        guard bar.height > 0 else {
+            return
+        }
+        theme.fillShellBar(bar)
+        Shape.strip(Rectangle(x: bar.x, y: bar.y + bar.height - 1, width: bar.width, height: 1), theme.border)
+        drawToolbar(in: bounds, titleColor: theme.titleText)
+        if let menuBar, let strip = menuBarBounds(in: bounds) {
+            menuBar.drawTitles(in: strip)
+        }
+    }
+
     // MARK: Drawing
 
     /// Draws the window's background, border, and title bar, and for a frame around a view, the
@@ -853,10 +934,12 @@ public final class WindowFrame {
         guard let view, let panes = view.script.sidebar?.panes, let strip = sidebarBounds(in: bounds) else {
             return
         }
-        theme.fillSidebar(strip, radius: theme.cornerRadius(for: bounds))
+        theme.fillSidebar(strip, radius: isShell ? 0 : theme.cornerRadius(for: bounds))
         let edge = (strip.x + strip.width).rounded(.towardZero)
         Shape.line(Vector2(x: edge, y: strip.y.rounded(.towardZero)), Vector2(x: edge, y: (strip.y + strip.height).rounded(.towardZero)), theme.border)
-        theme.outlineRectangle(bounds, theme.border)
+        if !isShell {
+            theme.outlineRectangle(bounds, theme.border)
+        }
         let mouse = UIView.drawingPointer
         Clip.begin(strip)
         defer { Clip.end() }
@@ -910,24 +993,7 @@ public final class WindowFrame {
             drawButton(in: buttonBounds(bounds, slot: showsCloseButton ? 1 : 0), fill: theme.minimizeButton, mark: theme.minimizeMark, mouse: mouse, isClose: false)
         }
         let titleColor = isInFront ? theme.titleText : theme.backTitleText
-        let titles = itemTitles
-        for i in 0..<titles.count {
-            let item = toolBounds(bounds, i)
-            let isSelected = isItemSelected(i)
-            if isSelected {
-                theme.fillRectangle(item, theme.chosenTab)
-            }
-            let color = if isItemDisabled(i) {
-                Fade(theme.secondaryText, 0.5)
-            } else if isSelected {
-                theme.chosenTabText
-            } else if CheckCollisionPointRec(mouse, item) {
-                titleColor
-            } else {
-                isInFront ? theme.quietTitleText : theme.backTitleText
-            }
-            theme.drawText(titles[i], x: Int(clamping: item.x) + WindowFrame.toolbarPadding, y: Int(clamping: item.y + ((item.height - Float(theme.textSizes.body)) / 2)), size: theme.textSizes.body, color: color)
-        }
+        drawToolbar(in: bounds, titleColor: titleColor)
         let title = titleBounds(bounds)
         if isEditingTitle {
             titleField.draw(in: title)
@@ -947,6 +1013,29 @@ public final class WindowFrame {
             titleColor
         }
         theme.titled.drawText(shown, x: Int(clamping: title.x + ((title.width - Float(width)) / 2)), y: Int(clamping: bounds.y + Float((WindowFrame.titleHeight - theme.textSizes.title) / 2)), size: theme.textSizes.title, color: shownColor)
+    }
+
+    // The toolbar's items, the selected one filled.
+    private func drawToolbar(in bounds: Rectangle, titleColor: Color) {
+        let mouse = UIView.drawingPointer
+        let titles = itemTitles
+        for i in 0..<titles.count {
+            let item = toolBounds(bounds, i)
+            let isSelected = isItemSelected(i)
+            if isSelected {
+                theme.fillRectangle(item, theme.chosenTab)
+            }
+            let color = if isItemDisabled(i) {
+                Fade(theme.secondaryText, 0.5)
+            } else if isSelected {
+                theme.chosenTabText
+            } else if CheckCollisionPointRec(mouse, item) {
+                titleColor
+            } else {
+                isInFront ? theme.quietTitleText : theme.backTitleText
+            }
+            theme.drawText(titles[i], x: Int(clamping: item.x) + WindowFrame.toolbarPadding, y: Int(clamping: item.y + ((item.height - Float(theme.textSizes.body)) / 2)), size: theme.textSizes.body, color: color)
+        }
     }
 
     // A colored dot, as macOS has it: marked with an x for close, or a dash for minimize, while the

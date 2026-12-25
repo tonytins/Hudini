@@ -25,6 +25,19 @@ Each frame, call `update()` before drawing the world and `draw()` after it. <doc
 - ``close(_:)``
 - ``isOpen(_:)``
 
+### A Shell Under the Windows
+
+- ``showShell(_:modal:handler:)``
+- ``closeShell()``
+- ``shell``
+- ``isShellModal``
+- ``shellMenus``
+- ``windowMenusPosition``
+- ``shellOffset``
+- ``shellTakesInput``
+- ``drawShell()``
+- ``drawShellMenus()``
+
 ### Sheets
 
 - ``open(_:over:handler:)``
@@ -69,3 +82,4 @@ Each frame, call `update()` before drawing the world and `draw()` after it. <doc
 ### Testing
 
 - ``snapshot()``
+- ``shellSnapshot()``
