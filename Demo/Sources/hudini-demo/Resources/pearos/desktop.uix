@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- PearOS's desktop, a shell: it takes the whole screen, and the apps' windows open over it. Its menus go
+     in a bar across the top, where the front window's join them, before the Window menu. The host adds the
+     open windows to that menu, and Inbox and the clock to the bar's right end.
+
+     It has no style, so the sky the host draws shows behind it. -->
+<UIScript version="1">
+  <Shell width="1024" height="768"/>
+
+  <Style name="note" fontSize="caption"/>
+
+  <Text name="note" x="16" y="740" width="600" height="16" edgeOffsetLeft="16" edgeOffsetBottom="12" style="note"
+        text="PearOS: the menu bar follows the window in front."/>
+
+  <Menu name="system" title="PearOS" hotkey="P">
+    <MenuItem name="about" title="About PearOS" hotkey="A"/>
+    <MenuItem name="darkMode" title="Dark Mode" hotkey="D"/>
+    <MenuSeparator/>
+    <MenuItem name="leave" title="Back to Demos" hotkey="B" shortcut="Ctrl+Q"/>
+  </Menu>
+  <Menu name="window" title="Window" hotkey="W">
+    <MenuItem name="minimize" title="Minimize" hotkey="M" shortcut="Ctrl+M"/>
+    <MenuSeparator/>
+  </Menu>
+  <Menu name="help" title="Help" hotkey="H" role="help">
+    <MenuItem name="desktopHelp" title="PearOS Help" hotkey="P"/>
+  </Menu>
+</UIScript>

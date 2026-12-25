@@ -41,3 +41,16 @@ private func demoResource(_ name: String) -> URL {
         #expect(view.missingStrings.isEmpty)
     }
 }
+
+// A document that's wrong ends the demo, and only once someone opens the screen that uses it.
+@Test(arguments: ["city", "pearos"]) func everyDocumentReads(folder: String) throws {
+    let directory = demoResource(folder)
+    let appearance = try Appearance(contentsOf: directory.appendingPathComponent("appearance.xml"))
+    let documents = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        .filter { $0.pathExtension == "uix" }
+    #expect(!documents.isEmpty)
+    for document in documents {
+        let script = try UIScript(contentsOf: document, appearance: appearance)
+        #expect(script.ignoredAttributes.isEmpty, "\(document.lastPathComponent)")
+    }
+}

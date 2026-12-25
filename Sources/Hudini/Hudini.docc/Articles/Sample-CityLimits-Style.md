@@ -24,6 +24,19 @@ swift run --package-path Demo hudini-demo --demo city
 
 ### What it shows
 
+- **A main menu and credits.** Both are `<Shell>` documents, which take the whole screen in turn. Settings opens over the
+  menu, in the same window the city uses:
+
+![The game's name and five choices over a skyline, with the settings window open beside them.](demo-city-menu)
+
+```swift
+windows.showShell(credits) { [unowned self] event in
+    if event == .view(.pressed(control: "back")) {
+        showMainMenu()
+    }
+}
+```
+
 - **A class for each window.** It owns its view and its handler, so the game loop stays short. The budget opens as a
   modal window, and the city waits for it:
 
@@ -55,6 +68,9 @@ if hudTakesInput {
 | File | What to look for |
 | --- | --- |
 | [`CityDemo.swift`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/CityDemo.swift) | Each window as a class, then the city and its loop |
+| [`CityMenu.swift`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/CityMenu.swift) | The main menu and the credits, swapped for each other |
+| [`mainmenu.uix`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/city/mainmenu.uix) | A menu centered down the screen |
+| [`credits.uix`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/city/credits.uix) | A shell with tabs |
 | [`budget.uix`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/city/budget.uix) | A window that leads with one number |
 | [`citypanel.uix`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/city/citypanel.uix) | Tabs, and a title the player can edit |
 | [`petition.uix`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/city/petition.uix) | Stacks that fit words of any length |

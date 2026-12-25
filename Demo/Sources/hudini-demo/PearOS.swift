@@ -1,20 +1,21 @@
-// PearOS: a pretend desktop with a global menu bar, for trying Hudini's MenuBar.
+// PearOS: a pretend desktop, a shell with a global menu bar and windows over it.
 //
-// - The bar along the top is a MenuBar. PearOS's own menus are the PearOS menu, in bold, a Window
-//   menu it builds from the open windows, checking the one in front, and Help. The front window's
-//   menus go between the PearOS and Window menus, from its document (pearos/notes.uix and
-//   pearos/lamp.uix), and change as another window comes to the front.
-// - Notes' menu titles come from a string table (uitext/_7_pearos.cst), and PearOS settles every
+// - The desktop is a <Shell> document (pearos/desktop.uix), which the WindowManager shows under its
+//   windows. Its menus go in a bar along the top: the PearOS menu, in bold, a Window menu PearOS adds
+//   the open windows to, checking the one in front, and Help. The manager puts the front window's
+//   menus between the PearOS and Window menus, from its document (pearos/notes.uix and
+//   pearos/lamp.uix), and changes them as another window comes to the front.
+// - Notes' menu titles come from a string table (uitext/_7_pearos.cst), and the manager settles every
 //   menu's hotkeys, so a title without one, or a translated one, still has a letter to underline.
 // - Notes' Help menu has role="help", so it merges into PearOS's Help, its item first. Its Delete
 //   Note item is disabled while no note is chosen. Lamp's menu is written in the flat form, and
-//   checks the light that's on.
-// - Items from a window's menus reach its handler as presses, through the WindowManager's
-//   pressMenuItem(named:), so each window handles its menu items and buttons in one switch.
-// - The WindowManager's work area starts below the bar, so no window can slide under it.
+//   checks the light that's on. Each marks its own bar, and the desktop's shows the same.
+// - Items from a window's menus reach its handler as presses, so each window handles its menu items
+//   and buttons in one switch, and the desktop's handler only hears its own.
+// - No window can slide under the bar, which the manager keeps out of their way.
 // - PearOS's look comes from an appearance document (pearos/appearance.xml), after Distro Tycoon
 //   2's: a shared <Theme>, then one for light and one for dark. PearOS > Dark Mode applies the
-//   other one and hands the new theme to the bar and every window.
+//   other one and hands the new theme to the desktop and every window.
 // - Two status items sit at the bar's right end: the inbox, read from a <StatusItem> document
 //   (pearos/inbox.uix), with a badge until its message is read, and the uptime, a title-only item
 //   PearOS updates each frame.
@@ -73,9 +74,9 @@ final class NotesApp {
         frame.showsMinimizeButton = true
     }
 
-    /// Whether a note is chosen, so Delete Note can be picked.
-    var hasChosenNote: Bool {
-        view.list(named: "notes")?.selectedIndex != nil
+    /// Dims Delete Note while no note is chosen.
+    func markMenus() {
+        frame.menuBar?.setDisabled(view.list(named: "notes")?.selectedIndex == nil, named: "deleteNote")
     }
 
     func open(in windows: WindowManager, at start: Vector2? = nil) {
@@ -137,7 +138,7 @@ final class LampApp {
 
     let frame: WindowFrame
     private let view: UIView
-    private(set) var light = Light.warm
+    private var light = Light.warm
     private var brightness: Float = 70
 
     init(theme: InterfaceTheme) {
@@ -166,6 +167,13 @@ final class LampApp {
             default:
                 handleCloseAndMinimize(event, of: frame, in: windows)
             }
+        }
+    }
+
+    /// Checks the light that's on.
+    func markMenus() {
+        for each in Light.allCases {
+            frame.menuBar?.setChecked(each == light, named: each.rawValue)
         }
     }
 
@@ -202,15 +210,14 @@ enum DesktopEnding {
     case quit
 }
 
-/// The desktop: the menu bar, the apps' windows, and PearOS's own windows.
+/// The desktop: its shell and menu bar, the apps' windows, and PearOS's own windows.
 final class PearOS {
-    private static let barHeight: Float = 24
-
     private let baseTheme: InterfaceTheme
     private let appearance = loadPearAppearance()
     private var theme: InterfaceTheme
     private var isDarkMode = false
     private let windows = WindowManager()
+    private let desktop: WindowFrame
     private let menuBar: MenuBar
     private let notes: NotesApp
     private let lamp: LampApp
@@ -263,7 +270,11 @@ final class PearOS {
         self.baseTheme = baseTheme
         let theme = baseTheme.withAppearance(appearance, mode: .light, loadFont: loadAppearanceFont)
         self.theme = theme
-        menuBar = MenuBar(theme: theme)
+        desktop = WindowFrame(view: UIView(script: loadPearScript(named: "desktop"), theme: theme))
+        guard let bar = desktop.menuBar else {
+            fail("pearos/desktop.uix describes no menus.")
+        }
+        menuBar = bar
         menuBar.emphasizesFirstMenu = true
         guard let inbox = loadPearScript(named: "inbox").statusItem else {
             fail("pearos/inbox.uix describes no status item.")
@@ -307,97 +318,65 @@ final class PearOS {
     }
 
     private func setUp(scene: String?) {
-        windows.workArea = workArea
+        windows.windowMenusPosition = .before(menuNamed: "window")
+        windows.showShell(desktop) { [unowned self] event in
+            if case let .view(.pressed(control: name)) = event {
+                handlePress(name)
+            }
+        }
         lamp.open(in: windows, at: Vector2(x: 420, y: 110))
         notes.open(in: windows, at: Vector2(x: 80, y: 70))
-        refreshMenus()
+        stage(scene)
+    }
+
+    private func stage(_ scene: String?) {
         switch scene {
-        case "pearosmenu":
-            menuBar.open(menuNamed: "notesMenu")
-        case "pearoshelp":
-            menuBar.open(menuNamed: "help")
         case "pearoswindow":
             windows.bringToFront(lamp.frame)
-            refreshMenus()
-            menuBar.open(menuNamed: "window")
         case "pearosdark":
             setDarkMode(true)
             notes.choose(1)
-            refreshMenus()
-            menuBar.open(menuNamed: "system")
+        case "pearosmenu", "pearoshelp":
+            break
         default:
             notes.choose(1)
-            refreshMenus()
+        }
+        // The bar has the front window's menus once the manager has updated.
+        update()
+        let menus = ["pearosmenu": "notesMenu", "pearoshelp": "help", "pearoswindow": "window", "pearosdark": "system"]
+        if let menu = scene.flatMap({ menus[$0] }) {
+            menuBar.open(menuNamed: menu)
         }
     }
 
     // MARK: Menus
-
-    private var screen: Vector2 {
-        Vector2(x: Float(GetScreenWidth()), y: Float(GetScreenHeight()))
-    }
-
-    private var barBounds: Rectangle {
-        Rectangle(x: 0, y: 0, width: screen.x, height: Self.barHeight)
-    }
-
-    private var workArea: Rectangle {
-        Rectangle(x: 0, y: Self.barHeight, width: screen.x, height: screen.y - Self.barHeight)
-    }
 
     // Every window PearOS can show, in the order the Window menu lists them.
     private var allFrames: [WindowFrame] {
         [notes.frame, lamp.frame, helpFrame]
     }
 
-    // PearOS's own menus. The Window menu lists the open windows by index, so `window0` is the
-    // first of `allFrames`.
-    private var desktopMenus: [UIScript.Menu] {
-        let openFrames = allFrames.enumerated().filter { windows.isOpen($0.element) }
-        let windowItems = openFrames.map { index, frame in
-            UIScript.Menu.Entry.item(.init(name: "window\(index)", title: frame.title))
-        }
-        return [
-            UIScript.Menu(name: "system", title: "PearOS", hotkey: "P", entries: [
-                .item(.init(name: "about", title: "About PearOS", hotkey: "A")),
-                .item(.init(name: "darkMode", title: "Dark Mode", hotkey: "D")),
-                .separator,
-                .item(.init(name: "leave", title: "Back to Demos", hotkey: "B", shortcut: UIScript.Shortcut("Ctrl+Q"))),
-            ]),
-            UIScript.Menu(name: "window", title: "Window", hotkey: "W", entries: [
-                .item(.init(name: "minimize", title: "Minimize", hotkey: "M", shortcut: UIScript.Shortcut("Ctrl+M"))),
-                .separator,
-            ] + windowItems),
-            UIScript.Menu(name: "help", title: "Help", hotkey: "H", role: .help, entries: [
-                .item(.init(name: "desktopHelp", title: "PearOS Help", hotkey: "P")),
-            ]),
-        ]
-    }
-
-    // Puts the front window's menus before PearOS's Window menu, settles the hotkeys, and marks
-    // what's checked and disabled. The menus are only replaced when they change, since replacing
-    // them closes an open one.
+    // Adds the open windows to the document's Window menu, by index, so `window0` is the first of
+    // `allFrames`, and marks what's checked and disabled. The manager adds the front window's menus.
     private func refreshMenus() {
-        let documentMenus = windows.frontWindow?.view?.menus ?? []
-        let menus = UIScript.Menu.withUniqueHotkeys(
-            UIScript.Menu.merging(documentMenus, into: desktopMenus, at: .before(menuNamed: "window"))
-        )
-        if menus != menuBar.menus {
-            menuBar.menus = menus
-        }
-        for (index, frame) in allFrames.enumerated() {
+        var menus = desktop.view?.menus ?? []
+        for (index, frame) in allFrames.enumerated() where windows.isOpen(frame) {
+            if let menu = menus.firstIndex(where: { $0.name == "window" }) {
+                menus[menu].entries.append(.item(.init(name: "window\(index)", title: frame.title)))
+            }
             menuBar.setChecked(windows.frontWindow === frame, named: "window\(index)")
         }
-        for light in LampApp.Light.allCases {
-            menuBar.setChecked(lamp.light == light, named: light.rawValue)
+        if menus != windows.shellMenus {
+            windows.shellMenus = menus
         }
         menuBar.setChecked(isDarkMode, named: "darkMode")
-        menuBar.setDisabled(!notes.hasChosenNote, named: "deleteNote")
-        menuBar.setDisabled(windows.frontWindow == nil || windows.hasModal, named: "minimize")
-        menuBar.setDisabled(windows.hasModal, named: "window")
+        menuBar.setDisabled(windows.frontWindow == nil, named: "minimize")
+        notes.markMenus()
+        lamp.markMenus()
     }
 
-    private func handleMenuItem(_ name: String) {
+    // Hears the desktop's own menu items and status items. A window's go to its handler.
+    private func handlePress(_ name: String) {
         switch name {
         case "about":
             windows.open(aboutFrame, modal: true, dimsBehind: true) { [unowned self] event in
@@ -418,25 +397,21 @@ final class PearOS {
         case "inbox":
             menuBar.statusItems[0].hasBadge = false
             showHelp(title: "Inbox", text: Self.inboxMessage)
-        case "uptime":
-            break
         case let name where name.hasPrefix("window"):
             if let index = Int(name.dropFirst("window".count)), allFrames.indices.contains(index) {
                 windows.restore(allFrames[index])
             }
         default:
-            // Not one of PearOS's own, so it's from the front window's menus.
-            windows.pressMenuItem(named: name)
+            break
         }
     }
 
-    // Applies the appearance's light or dark theme, and hands it to the bar and every window, each
-    // of which passes it on to its view.
+    // Applies the appearance's light or dark theme, and hands it to the desktop and every window, each
+    // of which passes it on to its view and its menus.
     private func setDarkMode(_ isDark: Bool) {
         isDarkMode = isDark
         theme = baseTheme.withAppearance(appearance, mode: isDark ? .dark : .light, loadFont: loadAppearanceFont)
-        menuBar.theme = theme
-        for frame in allFrames + [aboutFrame] {
+        for frame in [desktop, aboutFrame] + allFrames {
             frame.theme = theme
         }
     }
@@ -452,18 +427,12 @@ final class PearOS {
     // MARK: Update and draw
 
     private func update() {
-        windows.workArea = workArea
         updateUptime()
         refreshMenus()
-        // The bar comes first: an open menu sits over the windows, and takes the input from them.
-        if let picked = menuBar.update(in: barBounds) {
-            handleMenuItem(picked)
-        }
-        if !menuBar.tookInput {
-            windows.update()
-            if IsKeyPressed(.escape), !windows.hasModal {
-                isLeaving = true
-            }
+        windows.update()
+        // The Escape that closes a menu or a window's question isn't also asking to leave.
+        if IsKeyPressed(.escape), !windows.hasModal, !windows.tookInput {
+            isLeaving = true
         }
         refreshMenus()
     }
@@ -471,12 +440,7 @@ final class PearOS {
     private func draw() {
         BeginDrawing()
         drawSky()
-        drawDesktopNote()
         windows.draw()
-        // The bar draws over the windows, so its open menu does too. It fades as title bars do.
-        DrawRectangleGradientV(0, 0, GetScreenWidth(), Int(Self.barHeight), theme.titleBar, theme.titleBarBottom ?? theme.titleBar)
-        DrawRectangle(0, Int(Self.barHeight) - 1, GetScreenWidth(), 1, theme.border)
-        menuBar.draw(in: barBounds)
         windows.drawTooltip()
         EndDrawing()
     }
@@ -496,12 +460,5 @@ final class PearOS {
         }
         let (top, bottom) = isDarkMode ? (tint(0.85, 0.18), tint(0.45, 0.4)) : (tint(0.893, 0.549), tint(0.297, 0.949))
         DrawRectangleGradientV(0, 0, GetScreenWidth(), GetScreenHeight(), top, bottom)
-    }
-
-    private func drawDesktopNote() {
-        let text = "PearOS: the menu bar follows the window in front."
-        let size = theme.textSizes.tooltip
-        let color = isDarkMode ? Color(r: 220, g: 225, b: 235, a: 200) : Color(r: 40, g: 50, b: 70, a: 200)
-        theme.drawText(text, x: 16, y: Int(screen.y) - size - 12, size: size, color: color)
     }
 }

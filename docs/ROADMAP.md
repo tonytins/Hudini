@@ -407,7 +407,8 @@ the window at the very back: it takes the whole screen, and windows open over it
   a modal shell and a HUD with keys and clicks on Linux.
 - [x] Run one in `WindowManager`, under its windows: its input, menus, and the room it leaves them.
   Checked by tests, and with a mouse and keys on Linux, windows and a modal window over it.
-- [ ] Show a main menu and credits in the CityLimits demo, and make PearOS's desktop a shell.
+- [x] Show a main menu and credits in the CityLimits demo, and make PearOS's desktop a shell.
+  Checked with a mouse and keys on Linux, and PearOS looks as it did before.
 - [ ] Write its guide, and hand off to CityLimits, Distro Tycoon 2, and Depot.
 
 ## Later

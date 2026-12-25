@@ -50,6 +50,7 @@ pictures=(
     "demo-menu.png|scene|menu||640x480+192+144"
     "demo-sims.png|scene|live|"
     "demo-city.png|scene|citybudget|"
+    "demo-city-menu.png|scene|citymenusettings|"
     "demo-pearos.png|scene|pearosmenu||760x570+0+0"
     "demo-opal.png|scene|opalstep||752x500+0+0"
 )

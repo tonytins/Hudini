@@ -15,6 +15,8 @@
 
   <Font name="medium" path="fonts/Figtree-Medium.ttf" size="28"/>
   <Font name="bold" path="fonts/Figtree-Bold.ttf" size="28"/>
+  <!-- The main menu's name for the game, much larger than the rest. -->
+  <Font name="poster" path="fonts/Figtree-Bold.ttf" size="56"/>
   <Fonts default="medium" title="bold"/>
 
   <!-- What a window says, by how much it matters. Headings and values are bold, and what's beside
@@ -44,6 +46,12 @@
   <!-- Buttons. primary is a window's way on. -->
   <Style name="button" textColor="text" highlightedTextColor="accent" selectedTextColor="highlightedText" selectedBackgroundColor="accent" disabledTextColor="#6B7A93" backgroundColor="inputBackground" borderColor="border" fontSize="body"/>
   <Style name="primary" textColor="#FFFFFF" highlightedTextColor="#C6DDEC" disabledTextColor="#9FB6C8" backgroundColor="accent" borderColor="accent" font="bold" fontSize="body"/>
+
+  <!-- The main menu: the game's name, and buttons that are only their words. -->
+  <Style name="gameName" textColor="text" font="poster" fontSize="56"/>
+  <Style name="menuItem" textColor="text" highlightedTextColor="accent" selectedTextColor="accent" disabledTextColor="#4A5E80" backgroundColor="#00000000" borderColor="#00000000" font="bold" fontSize="22"/>
+  <!-- The credits' page, over the skyline. -->
+  <Style name="page" backgroundColor="panel" borderColor="border"/>
 
   <!-- The status bar's background. -->
   <Style name="bar" backgroundColor="panel" borderColor="border"/>

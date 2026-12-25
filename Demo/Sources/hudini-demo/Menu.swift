@@ -102,6 +102,12 @@ private func showMenuLook(in view: UIView) {
     view.setSelected(isMenuLight, named: "light")
 }
 
+/// Drops the click or key that left one screen, so it isn't also the next one's. The same press counts until
+/// the frame ends.
+func forgetPresses() {
+    PollInputEvents()
+}
+
 /// Whether a `--screenshot` failed to save, so the demo can exit with an error.
 var screenshotFailed = false
 

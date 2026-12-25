@@ -30,6 +30,9 @@
 //     they show at once. Its text size draws the HUD and the windows larger, through an InterfaceScale,
 //     and leaves the map alone. The sizes the screen has no room for can't be picked.
 //
+// It opens on a main menu, with credits, which are shells: documents that take the whole screen. See
+// CityMenu.swift.
+//
 // Its look is CityLimits', from city/appearance.xml: pale blue windows in Figtree, bold for what
 // matters, and the accent only for what can be clicked.
 //
@@ -78,13 +81,19 @@ func makeCityView(_ script: UIScript, theme: InterfaceTheme) -> UIView {
     UIView(script: script, theme: theme, loadFont: loadAppearanceFont)
 }
 
+/// The city's theme with fonts made for a text size, which keep the text sharp. The demo keeps each size's
+/// until it ends, so going back to one loads nothing.
+func cityTheme(_ theme: InterfaceTheme, at scale: InterfaceScale) -> InterfaceTheme {
+    theme.withAppearance(cityAppearance, mode: nil) { loadAppearanceFont($0.scaled(by: scale)) }
+}
+
 /// Gives a view or window a theme made for a new scale, and loads its document's fonts for it.
-private func show(_ theme: InterfaceTheme, in view: UIView, at scale: InterfaceScale) {
+func show(_ theme: InterfaceTheme, in view: UIView, at scale: InterfaceScale) {
     view.theme = theme
     view.reloadFonts { loadAppearanceFont($0.scaled(by: scale)) }
 }
 
-private func show(_ theme: InterfaceTheme, in frame: WindowFrame, at scale: InterfaceScale) {
+func show(_ theme: InterfaceTheme, in frame: WindowFrame, at scale: InterfaceScale) {
     frame.theme = theme
     if let view = frame.view {
         show(theme, in: view, at: scale)
@@ -802,7 +811,7 @@ final class SettingsWindow {
     private let view: UIView
     private let confirm: ConfirmWindow
 
-    init(theme: InterfaceTheme, confirm: ConfirmWindow) {
+    init(theme: InterfaceTheme, confirm: ConfirmWindow, settings: CitySettings) {
         view = makeCityView(loadCityScript(named: "settings"), theme: theme)
         frame = WindowFrame(view: view, title: "Settings")
         frame.showsMinimizeButton = true
@@ -810,7 +819,7 @@ final class SettingsWindow {
         view.setRows(CitySettings.NewsSpeed.allCases.map { speed in
             PopupRow(name: speed.rawValue, title: speed.rawValue.capitalized)
         }, named: "speed")
-        show(CitySettings())
+        show(settings)
     }
 
     /// What's chosen now.
@@ -852,11 +861,20 @@ final class SettingsWindow {
         }
     }
 
-    /// Offers the text sizes with room for `room`, and says why when there's none for a larger one.
+    // The least the interface can do with: the status bar's own minimum across, and this window, the
+    // tallest, above it.
+    private static let roomNeeded = Vector2(x: 640, y: 420)
+
+    /// Offers the text sizes the screen has room for, and says why when there's none for a larger one.
     ///
     /// Called every frame, since resizing the screen changes what fits. The size the player picked stays
     /// picked, and comes back once there's room for it again.
-    func showTextSizes(using used: InterfaceScale, fitting room: Vector2) {
+    ///
+    /// - Returns: The size to use, the one picked or the largest below it that fits.
+    func updateTextSize() -> InterfaceScale {
+        let picked = settings.textSize
+        let room = Self.roomNeeded
+        let used = CitySettings.textSizes.last { $0.factor <= picked.factor && $0.fits(room) } ?? .normal
         view.setRows(CitySettings.textSizes.map { size in
             let fits = size == .normal || size.fits(room)
             return PopupRow(
@@ -867,11 +885,12 @@ final class SettingsWindow {
             )
         }, named: "textSize")
         view.setText(
-            settings.textSize == used
+            picked == used
                 ? "Windows and buttons grow with it. The map doesn't."
                 : "Shown at \(Self.name(of: used)) until the game's window is larger.",
             named: "textSizeAbout"
         )
+        return used
     }
 
     /// Picks a text size, for a scene.
@@ -1056,7 +1075,7 @@ final class CityPanelWindow {
 
 /// How the city demo ended.
 enum CityDemoEnding {
-    /// The player chose to go back to the demo menu.
+    /// The player chose to go back to the main menu.
     case menu
 
     /// The window closed, or a screenshot was taken.
@@ -1067,9 +1086,6 @@ enum CityDemoEnding {
 final class CityDemo {
     private static let tileSize: Float = 16
     private static let iconSize = Vector2(x: 110, y: 22)
-    // The least the interface can do with: the status bar's own minimum across, and the settings, the
-    // tallest window, above it.
-    private static let roomNeeded = Vector2(x: 640, y: 420)
     private static let headlines = [
         "Council Votes To Paint Every Fire Hydrant A Different Color",
         "Local Pigeon Elected Honorary Traffic Warden",
@@ -1102,7 +1118,7 @@ final class CityDemo {
     private var isLeaving = false
     private var tickerOffset: Float = 0
 
-    init(theme: InterfaceTheme) {
+    init(theme: InterfaceTheme, settings: CitySettings) {
         self.theme = theme
         tools = makeCityView(loadCityScript(named: "tools"), theme: theme)
         // The zones' buttons are circles in the colors the map draws them, which come from the
@@ -1131,9 +1147,14 @@ final class CityDemo {
         cityPanel = CityPanelWindow(theme: theme, city: city)
         petition = PetitionWindow(theme: theme)
         meet = MeetWindow(theme: theme, petition: petition)
-        settingsWindow = SettingsWindow(theme: theme, confirm: confirm)
+        settingsWindow = SettingsWindow(theme: theme, confirm: confirm, settings: settings)
         choose(.residential)
         setSpeed(1)
+    }
+
+    /// What's chosen in the settings, for the main menu and the next city to keep.
+    var settings: CitySettings {
+        settingsWindow.settings
     }
 
     /// Runs the demo until the player leaves or the window closes. A `scene` sets up what a
@@ -1203,16 +1224,12 @@ final class CityDemo {
 
     // Takes the size the player picked, or the largest below it that the screen has room for.
     private func followTextSize() {
-        let picked = settingsWindow.settings.textSize
-        let used = CitySettings.textSizes.last { $0.factor <= picked.factor && $0.fits(Self.roomNeeded) } ?? .normal
-        settingsWindow.showTextSizes(using: used, fitting: Self.roomNeeded)
+        let used = settingsWindow.updateTextSize()
         guard used != scale else {
             return
         }
         scale = used
-        // Fonts made for the size keep the text sharp. The demo keeps each size's until it ends, so going
-        // back to one loads nothing.
-        theme = theme.withAppearance(cityAppearance, mode: nil) { loadAppearanceFont($0.scaled(by: used)) }
+        theme = cityTheme(theme, at: used)
         for view in [tools, overview, status] {
             show(theme, in: view, at: scale)
         }
@@ -1360,7 +1377,7 @@ final class CityDemo {
             isLeaving = true
             return
         }
-        confirm.ask("Leave the City", "Go back to the demo menu? The city isn't saved.", in: windows) { [unowned self] isYes in
+        confirm.ask("Leave the City", "Go back to the main menu? The city isn't saved.", in: windows) { [unowned self] isYes in
             isLeaving = isYes
         }
     }

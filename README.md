@@ -196,8 +196,10 @@ default look, and its Look buttons switch between the dark one and its light twi
   stay open and minimize to icons. The city window's City, Ordinances, and Neighbours
   tabs switch from its toolbar by themselves, and pop-up lists pick how far an ordinance
   goes. Its settings draw the windows and panels larger, and leave the map alone. Each
-  window is a small class with its own handler.
-- **PearOS:** a pretend desktop with a global menu bar. PearOS's own menus come
+  window is a small class with its own handler. It opens on a main menu, with credits
+  in tabs, both `<Shell>` documents that take the whole screen.
+- **PearOS:** a pretend desktop with a global menu bar. The desktop is a
+  `<Shell>` document with windows over it. PearOS's own menus come
   first, then the menus of the window in front, read from its document: Notes, whose
   Help menu merges into PearOS's by its role, and Lamp, whose lights are checked
   items. The Window menu lists the open windows and brings back minimized ones. Inbox,

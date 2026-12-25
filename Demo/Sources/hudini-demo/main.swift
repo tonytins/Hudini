@@ -25,6 +25,8 @@
 // - menu and menulight: the opening menu, in the default look and its light twin.
 // - The Sims demo: live, stats, options, stand, standwindow, movelot, and accent, which shows the
 //   options panel after its Accent Color button is pressed.
+// - The city demo's main menu: citymenu, citymenusettings, citycredits, and citylicense. See
+//   CityMenu.swift.
 // - The city demo: city, citybudget, cityconfirm, cityordinances, citylevels, citypetition,
 //   citysettings, and citylarge. See CityDemo.swift.
 // - PearOS: pearos, pearosmenu, pearoshelp, pearoswindow, and pearosdark. See PearOS.swift.
@@ -409,7 +411,7 @@ while let argument = arguments.popFirst() {
 }
 let menuScenes = ["menu", "menulight"]
 let simsScenes = ["live", "stats", "options", "stand", "standwindow", "movelot", "accent"]
-let cityScenes = ["city", "citybudget", "cityconfirm", "cityordinances", "citylevels", "citypetition", "citysettings", "citylarge"]
+let cityScenes = CityMenu.scenes + ["city", "citybudget", "cityconfirm", "cityordinances", "citylevels", "citypetition", "citysettings", "citylarge"]
 let pearScenes = ["pearos", "pearosmenu", "pearoshelp", "pearoswindow", "pearosdark"]
 let opalScenes = ["opal", "opalmenu", "opalstep"]
 if let sceneArgument {
@@ -542,7 +544,7 @@ var demoScene = sceneArgument
 while let current = demo, current != .sims {
     let backToMenu = switch current {
     case .city:
-        CityDemo(theme: theme).run(scene: demoScene, screenshot: screenshot) == .menu
+        runCity(theme: theme, scene: demoScene, screenshot: screenshot)
     // The desktops take their looks from their appearance documents, over a theme that gives only
     // the fonts they don't name, so the other demos' colors don't reach them.
     case .pearos:
@@ -554,6 +556,7 @@ while let current = demo, current != .sims {
             .run(scene: demoScene, screenshot: screenshot) == .menu
     }
     demoScene = nil
+    forgetPresses()
     demo = backToMenu ? showMenu(screenshot: nil) : nil
 }
 guard demo == .sims else {
