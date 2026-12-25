@@ -1,6 +1,6 @@
 # ``ConfirmPanel``
 
-![A map of trees and flowers, dimmed behind a panel that asks: Pull up everything you've planted? Clear is filled, beside Keep.](map-confirm)
+![A map of trees and flowers, dimmed behind a panel that asks: Pull up everything you've planted? Keep is filled, beside Clear.](map-confirm)
 
 ### Asking a question
 
@@ -12,5 +12,6 @@ Then update it each frame, before anything under it, act on the answer, and draw
 
 @Snippet(path: "MapTools", slice: "confirm")
 
-Enter picks the filled button, so keep the question to what can be done again. With a ``WindowManager``, a window
-of your own can put the safe answer there instead, as <doc:Managing-Windows> shows.
+Enter picks the filled button, which is the confirm button unless you say otherwise. This question loses something, so
+its `defaultAnswer` is `.cancelled`: a stray Enter keeps the map. With a ``WindowManager``, a sheet asks over one window
+instead, as <doc:Managing-Windows> shows.

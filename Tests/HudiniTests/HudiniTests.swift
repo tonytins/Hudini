@@ -1045,6 +1045,15 @@ nonisolated private let lotList = "<List name='lots' x='0' y='0' width='100' hei
     #expect(panel.isOpen)
 }
 
+@Test func confirmPanelsDefaultAnswerIsForOneQuestion() {
+    let panel = ConfirmPanel()
+    panel.show(title: "Clear?", message: "Pull it all up?", defaultAnswer: .cancelled)
+    #expect(panel.defaultAnswer == .cancelled)
+
+    panel.show(title: "Save?", message: "Keep a copy?")
+    #expect(panel.defaultAnswer == .confirmed)
+}
+
 @Test func formLayoutToleratesBoundsTooSmallForIt() {
     let name = TextField(maximumLength: 20)
     let layout = FormLayout(fields: [.init(label: "Name", control: name)], footerHeight: 40)

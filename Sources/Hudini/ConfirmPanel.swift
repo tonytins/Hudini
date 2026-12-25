@@ -33,6 +33,8 @@ public final class ConfirmPanel {
 
     private var cancelTitle = "No"
 
+    private(set) var defaultAnswer = Answer.confirmed
+
     /// Whether the panel is currently visible.
     public private(set) var isOpen: Bool = false
 
@@ -71,13 +73,17 @@ public final class ConfirmPanel {
     ///   - message: The question.
     ///   - confirmTitle: The confirm button's label.
     ///   - cancelTitle: The cancel button's label.
+    ///   - defaultAnswer: The answer Enter gives, whose button is filled. Use `.cancelled` when
+    ///     confirming loses something, and `.pending` to have Enter do nothing.
     public func show(
         title: String,
         message: String,
         confirmTitle: String = "Yes",
-        cancelTitle: String = "No"
+        cancelTitle: String = "No",
+        defaultAnswer: Answer = .confirmed
     ) {
         (frame.title, self.message, self.confirmTitle, self.cancelTitle) = (title, message, confirmTitle, cancelTitle)
+        self.defaultAnswer = defaultAnswer
         wrapMessage()
         isOpen = true
     }
@@ -93,7 +99,7 @@ public final class ConfirmPanel {
     /// Handles this frame's input, including dragging, and returns the selected action. Any
     /// answer closes the panel.
     ///
-    /// Escape cancels. raylib also closes the window on Escape by default, so
+    /// Enter gives the default answer, and Escape cancels. raylib also closes the window on Escape by default, so
     /// call `SetExitKey(.null)` after `InitWindow` when using this panel.
     public func update() -> ConfirmPanel.Answer {
         guard isOpen else {
@@ -119,8 +125,8 @@ public final class ConfirmPanel {
             theme.drawText(line, x: Int(clamping: bounds.x) + Self.padding, y: y, size: theme.textSizes.body, color: theme.secondaryText)
             y += lineHeight
         }
-        theme.drawPanelButton(confirmTitle, in: confirmBounds(), size: theme.textSizes.button, leads: true)
-        theme.drawPanelButton(cancelTitle, in: cancelBounds(), size: theme.textSizes.button, leads: false)
+        theme.drawPanelButton(confirmTitle, in: confirmBounds(), size: theme.textSizes.button, leads: defaultAnswer == .confirmed)
+        theme.drawPanelButton(cancelTitle, in: cancelBounds(), size: theme.textSizes.button, leads: defaultAnswer == .cancelled)
     }
 
     private func currentAnswer() -> ConfirmPanel.Answer {
@@ -131,7 +137,7 @@ public final class ConfirmPanel {
             return .cancelled
         }
         if IsKeyPressed(KeyboardKey.enter) || IsKeyPressed(KeyboardKey.kpEnter) {
-            return .confirmed
+            return defaultAnswer
         }
         guard IsMouseButtonPressed(MouseButton.left) else {
             return .pending

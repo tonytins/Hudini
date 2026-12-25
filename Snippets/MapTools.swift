@@ -36,7 +36,8 @@ let notice = NoticePanel(theme: theme)
     confirm.show(
         title: "Clear the Map",
         message: "Pull up everything you've planted?",
-        confirmTitle: "Clear", cancelTitle: "Keep"
+        confirmTitle: "Clear", cancelTitle: "Keep",
+        defaultAnswer: .cancelled
     )
 }
 // snippet.end
