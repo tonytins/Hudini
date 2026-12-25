@@ -106,6 +106,19 @@ only has when there's something to put in it, and a sidebar goes down the left. 
 
 The manager keeps windows clear of both. Set ``WindowManager/workArea`` only for bars you draw yourself.
 
+The bar has the theme's title bar colors. For a look of your own, such as a gloss, draw its background and
+Hudini puts the menus and toolbar items over it:
+
+```swift
+desktop.drawBarBackground = { bar in
+    DrawRectangleRec(bar, .rayWhite)
+    let line = Rectangle(
+        x: bar.x, y: bar.y + bar.height - 1, width: bar.width, height: 1
+    )
+    DrawRectangleRec(line, .lightGray)
+}
+```
+
 ### Share its menu bar
 
 With ``WindowManager/showsMenusInWindows`` off, the front window's menus join the shell's bar, and an item reports to

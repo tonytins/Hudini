@@ -414,6 +414,8 @@ the window at the very back: it takes the whole screen, and windows open over it
 - [x] Find things by name without searching the document, for CityLimits' long pages. A page of 64
   mods took 78 ms a frame to update and draw on Linux in Release and takes 14, with everything
   in the same place.
+- [x] Let a game draw the background of a shell's bar, for Distro Tycoon 2's gloss. Checked on Linux in
+  PearOS, light and dark.
 
 ## Later
 

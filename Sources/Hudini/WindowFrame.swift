@@ -208,6 +208,13 @@ public final class WindowFrame {
     /// wherever it's drawn, including by a ``WindowManager``.
     public var drawRegion: ((_ name: String, _ bounds: Rectangle) -> Void)?
 
+    /// Draws the background of the bar across a shell's top, given its screen bounds, in place of the
+    /// theme's fill and the line under it. The bar's menus and toolbar items draw over it.
+    ///
+    /// Use it for a look the theme doesn't have, such as a gloss. Without it, the bar has the theme's
+    /// ``InterfaceTheme/titleBar`` colors. It's called for a shell with a bar, and never for a window.
+    public var drawBarBackground: ((_ bounds: Rectangle) -> Void)?
+
     /// Returns a validation message for an invalid edited title, or `nil` when it is valid.
     public var validateTitle: ((String) -> String?)?
 
@@ -875,8 +882,14 @@ public final class WindowFrame {
         guard bar.height > 0 else {
             return
         }
-        theme.fillShellBar(bar)
-        Shape.strip(Rectangle(x: bar.x, y: bar.y + bar.height - 1, width: bar.width, height: 1), theme.border)
+        if let drawBarBackground {
+            drawBarBackground(bar)
+            InterfaceScale.restore()
+            Clip.restore()
+        } else {
+            theme.fillShellBar(bar)
+            Shape.strip(Rectangle(x: bar.x, y: bar.y + bar.height - 1, width: bar.width, height: 1), theme.border)
+        }
         drawToolbar(in: bounds, titleColor: theme.titleText)
         if let menuBar, let strip = menuBarBounds(in: bounds) {
             menuBar.drawTitles(in: strip)

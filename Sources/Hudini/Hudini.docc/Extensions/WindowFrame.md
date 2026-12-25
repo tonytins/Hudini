@@ -24,6 +24,7 @@ With more than one window, give them to a manager and let it do this.
 - ``Event``
 - ``draw(in:)``
 - ``drawRegion``
+- ``drawBarBackground``
 - ``drawPopup(in:)``
 - ``drawTooltip(in:)``
 

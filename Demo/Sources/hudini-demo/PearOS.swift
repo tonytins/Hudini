@@ -291,6 +291,7 @@ final class PearOS {
         helpView = UIView(script: loadPearScript(named: "help"), theme: theme)
         helpFrame = WindowFrame(view: helpView, title: "PearOS Help")
         helpFrame.showsMinimizeButton = true
+        desktop.drawBarBackground = { [unowned self] in drawGloss(in: $0) }
         notes.showTips = { [unowned self] in
             showHelp(title: "Notes Tips", text: Self.notesTips)
         }
@@ -315,6 +316,20 @@ final class PearOS {
             }
         }
         return .quit
+    }
+
+    // The bar's gloss: the theme's fade, a bright band over its top half, and a sheen along the top edge.
+    private func drawGloss(in bar: Rectangle) {
+        func strip(y: Float, height: Float, _ color: Color) {
+            DrawRectangleRec(Rectangle(x: bar.x, y: bar.y + y, width: bar.width, height: height), color)
+        }
+        let bottom = theme.titleBarBottom ?? theme.titleBar
+        DrawRectangleGradientV(
+            Int(bar.x), Int(bar.y), Int(bar.width.rounded(.up)), Int(bar.height), theme.titleBar, bottom
+        )
+        strip(y: 0, height: bar.height / 2, Color(r: 255, g: 255, b: 255, a: isDarkMode ? 18 : 120))
+        strip(y: 0, height: 1, Color(r: 255, g: 255, b: 255, a: isDarkMode ? 46 : 230))
+        strip(y: bar.height - 1, height: 1, theme.border)
     }
 
     private func setUp(scene: String?) {
@@ -410,7 +425,7 @@ final class PearOS {
     // of which passes it on to its view and its menus.
     private func setDarkMode(_ isDark: Bool) {
         isDarkMode = isDark
-        theme = baseTheme.withAppearance(appearance, mode: isDark ? .dark : .light, loadFont: loadAppearanceFont)
+        theme = baseTheme.withAppearance(appearance, mode: isDarkMode ? .dark : .light, loadFont: loadAppearanceFont)
         for frame in [desktop, aboutFrame] + allFrames {
             frame.theme = theme
         }
