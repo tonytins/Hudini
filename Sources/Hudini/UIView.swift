@@ -1242,15 +1242,16 @@ public final class UIView {
     /// `origin`.
     ///
     /// Use this to keep a click on the interface from also reaching the game
-    /// behind it. Boxes count, and so does the whole of a panel whose document gives it a style. What's on a
-    /// scrolling page counts where the page shows it, and all of a page that has a scroll bar does. A
+    /// behind it. Boxes count, and so does the whole of a modal shell, or of a panel or shell whose document gives
+    /// it a style. What's on a scrolling page counts where the page shows it, and all of a page that has a scroll bar does. A
     /// background the host draws itself is not part of the view.
     ///
     /// - Parameters:
     ///   - point: The point to test, in screen coordinates.
     ///   - origin: The view's top-left corner.
     public func containsPoint(_ point: Vector2, origin: Vector2) -> Bool {
-        if script.panelStyle != nil, CheckCollisionPointRec(point, panelBounds(at: origin)) {
+        let isAllOne = script.panelStyle != nil || script.shell?.style != nil || script.shell?.isModal == true
+        if isAllOne, CheckCollisionPointRec(point, wholeBounds(at: origin)) {
             return true
         }
         let names = script.controls.map(\.name) + script.visuals.map(\.name) + script.boxes.map(\.name)
@@ -1855,9 +1856,14 @@ public final class UIView {
     ///
     /// Once a control has the keyboard, Tab and Shift+Tab move it through the document's controls in
     /// order, and Space and Enter press a button that has it. After a Tab, an Escape that no `cancel`
-    /// button takes gives the keyboard back to the host.
+    /// button takes gives the keyboard back to the host. In a modal shell, Tab works from the start.
     public func update(at origin: Vector2) -> [Event] {
-        update(at: origin, keys: .normal)
+        update(at: origin, keys: ownKeys)
+    }
+
+    /// The keys a view takes with no ``WindowManager`` to say.
+    var ownKeys: KeyUse {
+        script.shell?.isModal == true ? .modal : .normal
     }
 
     /// Which keys a view may take, besides those for the control with the keyboard.
@@ -2578,7 +2584,7 @@ public final class UIView {
         return .toggled(control: name, isOn: isOn)
     }
 
-    /// Draws a panel's background when its document styles one, then the visible boxes, then the
+    /// Draws a panel's or a shell's background when its document styles one, then the visible boxes, then the
     /// visuals, then the controls, each in document order, later ones on top. Each scrolling page follows
     /// in the same way, cut off at its room, with its bar when it's too long.
     ///
@@ -2593,6 +2599,7 @@ public final class UIView {
         drawRegion: (_ name: String, _ bounds: Rectangle) -> Void = { _, _ in }
     ) {
         drawPanel(at: origin)
+        drawShell(at: origin)
         drawContents(of: nil, at: origin, drawRegion: drawRegion)
         for scroll in script.scrolls where isShown(scroll.name) {
             guard let room = bounds(named: scroll.name, at: origin) else {
@@ -2736,7 +2743,7 @@ public final class UIView {
         )
     }
 
-    private func panelBounds(at origin: Vector2) -> Rectangle {
+    private func wholeBounds(at origin: Vector2) -> Rectangle {
         Rectangle(x: origin.x, y: origin.y, width: windowSize.x, height: windowSize.y)
     }
 
@@ -2753,10 +2760,18 @@ public final class UIView {
         guard let edge = script.panelEdge, let name = script.panelStyle else {
             return
         }
-        let bounds = panelBounds(at: origin)
+        let bounds = wholeBounds(at: origin)
         let style = resolvedStyles[name]
         Shape.fill(bounds, style?.backgroundColor ?? theme.panel)
         Shape.strip(Self.panelLine(of: bounds, edge: edge), style?.borderColor ?? theme.border, keepsFarSide: edge != .bottom)
+    }
+
+    // The fill of a shell whose document gives it a style. It reaches the screen's edges, so it has no line.
+    private func drawShell(at origin: Vector2) {
+        guard let name = script.shell?.style else {
+            return
+        }
+        Shape.fill(wholeBounds(at: origin), resolvedStyles[name]?.backgroundColor ?? theme.panel)
     }
 
     /// Draws the tooltip of the control the pointer has rested on, if any.

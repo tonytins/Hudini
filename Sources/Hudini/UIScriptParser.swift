@@ -199,10 +199,12 @@ enum UIScriptParser {
             .map(String.init) ?? []
 
         var window: UIScript.Window?
-        // The element that gave the window or panel, so a second of either reports both names.
+        // The element that gave the window, or what takes its place, so a second one reports both names.
         var windowElement: Element?
         var panelEdge: UIScript.PanelEdge?
         var panelStyle: String?
+        var shell: UIScript.Shell?
+        var titleFieldLine = 0
         // The first title bar, tab, sidebar, or pane element, which a panel refuses wherever it
         // appears.
         var firstWindowOnlyElement: Element?
@@ -395,7 +397,7 @@ enum UIScriptParser {
         for element in elements {
             let reader = AttributeReader(element)
             switch element.name {
-            case "Window", "Panel", "StatusItem":
+            case "Window", "Panel", "Shell", "StatusItem":
                 if let windowElement {
                     guard windowElement.name == element.name else {
                         throw UIScriptError.conflictingElements(
@@ -406,9 +408,12 @@ enum UIScriptParser {
                 }
                 windowElement = element
                 if element.name == "Panel" {
-                    window = try makePanelWindow(reader)
+                    window = try makeFixedWindow(reader)
                     panelEdge = try makePanelEdge(reader)
                     panelStyle = reader.string("style")
+                } else if element.name == "Shell" {
+                    window = try makeFixedWindow(reader)
+                    shell = UIScript.Shell(isModal: try reader.boolean("modal") ?? false, style: reader.string("style"))
                 } else if element.name == "StatusItem" {
                     // A status item that's a button has no size. `width` and `height` size a
                     // panel, which Hudini doesn't open, so they're left unread and listed.
@@ -496,6 +501,7 @@ enum UIScriptParser {
                     throw UIScriptError.duplicateElement("TitleField", line: element.line)
                 }
                 firstWindowOnlyElement = firstWindowOnlyElement ?? element
+                titleFieldLine = element.line
                 titleField = UIScript.TitleField(
                     name: try reader.requiredString("name"),
                     placeholder: reader.string("placeholder")
@@ -518,6 +524,9 @@ enum UIScriptParser {
         }
         if panelEdge != nil, let firstWindowOnlyElement {
             throw UIScriptError.notAllowedInPanel(firstWindowOnlyElement.name, line: firstWindowOnlyElement.line)
+        }
+        if shell != nil, titleField != nil {
+            throw UIScriptError.notAllowedInShell("TitleField", line: titleFieldLine)
         }
         if let statusItem {
             if let firstWindowOnlyElement {
@@ -546,6 +555,7 @@ enum UIScriptParser {
             window: window,
             panelEdge: panelEdge,
             panelStyle: panelStyle,
+            shell: shell,
             resources: UIScript.Resources(images: images, strings: strings),
             styles: styles,
             visuals: visuals,
@@ -735,9 +745,9 @@ enum UIScriptParser {
         try makeWindow(reader, isResizable: reader.boolean("resizable") ?? false)
     }
 
-    /// Reads a panel's size. A panel takes `minWidth` and `minHeight`, which floor its layout when
+    /// Reads a panel's or a shell's size. It takes `minWidth` and `minHeight`, which floor its layout when
     /// the host stretches it to the screen, but not `resizable`, which stays unread and is listed.
-    private static func makePanelWindow(_ reader: AttributeReader) throws -> UIScript.Window {
+    private static func makeFixedWindow(_ reader: AttributeReader) throws -> UIScript.Window {
         try makeWindow(reader, isResizable: false)
     }
 

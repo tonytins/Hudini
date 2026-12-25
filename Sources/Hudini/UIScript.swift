@@ -34,7 +34,7 @@ public struct UIScript: Sendable {
     /// The features the document says a reader must understand.
     public let requiredFeatures: [String]
 
-    /// Window-level size settings. For a panel, these are the panel's size and smallest size. A
+    /// Window-level size settings. For a panel or a shell, these are its size and smallest size. A
     /// status item's document has no window, so its size is zero.
     public let window: Window
 
@@ -46,6 +46,11 @@ public struct UIScript: Sendable {
     /// The style a `<Panel>` draws its background with, or `nil` when it leaves that to the host, as
     /// a window does to its ``WindowFrame``.
     public let panelStyle: String?
+
+    /// What the document says of its shell, when it describes a `<Shell>` rather than a `<Window>`, or
+    /// `nil`. A shell takes the whole screen, and windows open over it, so give its view the screen's
+    /// size with ``UIView/setWindowSize(_:)`` and draw it first.
+    public let shell: Shell?
 
     /// Named image and localized-string references.
     public let resources: Resources
@@ -93,7 +98,7 @@ public struct UIScript: Sendable {
     public let menus: [Menu]
 
     /// The status item the document describes in place of a window, when its root holds a
-    /// `<StatusItem>` rather than a `<Window>` or `<Panel>`. A host shows it in a ``MenuBar``'s
+    /// `<StatusItem>` rather than a `<Window>`, `<Panel>`, or `<Shell>`. A host shows it in a ``MenuBar``'s
     /// ``MenuBar/statusItems``, with ``MenuBar/StatusItem/init(_:image:)``.
     public let statusItem: StatusItem?
 
@@ -172,6 +177,7 @@ public struct UIScript: Sendable {
         window: Window,
         panelEdge: PanelEdge? = nil,
         panelStyle: String? = nil,
+        shell: Shell? = nil,
         resources: Resources,
         styles: [String: Style],
         visuals: [Visual],
@@ -196,6 +202,7 @@ public struct UIScript: Sendable {
         self.window = window
         self.panelEdge = panelEdge
         self.panelStyle = panelStyle
+        self.shell = shell
         self.resources = resources
         self.styles = styles
         self.visuals = visuals
@@ -279,6 +286,7 @@ public struct UIScript: Sendable {
             window: window,
             panelEdge: panelEdge,
             panelStyle: panelStyle,
+            shell: shell,
             resources: Resources(images: images, strings: resources.strings, fonts: fonts),
             styles: styles,
             visuals: visuals,
@@ -386,6 +394,9 @@ public struct UIScript: Sendable {
 
         if let panelStyle {
             try validateReference(panelStyle, in: styles, owner: "Panel", property: "style")
+        }
+        if let shellStyle = shell?.style {
+            try validateReference(shellStyle, in: styles, owner: "Shell", property: "style")
         }
         for scroll in scrolls {
             try validate(scroll: scroll)
@@ -606,6 +617,9 @@ public struct UIScript: Sendable {
                 guard panelEdge == nil else {
                     throw UIScriptError.formKeyInPanel(form: form.name, attribute: attribute)
                 }
+                guard shell?.isModal != false else {
+                    throw UIScriptError.formKeyInShell(form: form.name, attribute: attribute)
+                }
                 guard isOwnButton(button) else {
                     throw UIScriptError.invalidFormButton(form: form.name, attribute: attribute, button: button)
                 }
@@ -791,6 +805,19 @@ public struct UIScript: Sendable {
 
         /// Along the bottom of the screen.
         case bottom
+    }
+
+    /// A document that takes the whole screen, such as a main menu, a desktop, or a HUD, with windows open
+    /// over it.
+    public struct Shell: Sendable, Equatable {
+        /// Whether the shell takes every click that no window does, and Tab at once, as a main menu or a
+        /// credits screen does. Without it, as on a HUD, the game gets what isn't on something of the
+        /// shell's.
+        public let isModal: Bool
+
+        /// The style that fills the shell behind everything on it, or `nil` when it leaves what's behind it
+        /// to the host.
+        public let style: String?
     }
 
     /// A width and height in pixels.
@@ -1842,6 +1869,10 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
     /// Escape from the game.
     case formKeyInPanel(form: String, attribute: String)
 
+    /// A form in a shell that isn't modal has a `default` or `cancel`. That shell is always there, as a panel
+    /// is, so it would take Enter or Escape from the game.
+    case formKeyInShell(form: String, attribute: String)
+
     /// A control has `tab`. Tabs only nest: their controls go inside the `Tab`.
     case tabAttributeOnControl(owner: String, line: Int)
 
@@ -1862,6 +1893,9 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
 
     /// An element appears in a document that describes a panel, which can't have it.
     case notAllowedInPanel(String, line: Int)
+
+    /// A title field appears in a document that describes a shell, which has no title to edit.
+    case notAllowedInShell(String, line: Int)
 
     /// An element that may appear once appears again.
     case duplicateElement(String, line: Int)
@@ -2054,6 +2088,8 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
             "Form '\(form)' has '\(button)' as its \(attribute), which isn't a button in the form."
         case let .formKeyInPanel(form, attribute):
             "Form '\(form)' has a \(attribute), which only a window's form takes. In a panel it would take the key from the game."
+        case let .formKeyInShell(form, attribute):
+            "Form '\(form)' has a \(attribute), which only a modal shell's form takes. In any other it would take the key from the game."
         case let .tabAttributeOnControl(owner, line):
             "UIScript line \(line): '\(owner)' has 'tab'. A tab holds its controls, so put it inside the 'Tab'."
         case let .tabWithoutItem(tab):
@@ -2063,13 +2099,15 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
         case let .unexpectedText(line):
             "Line \(line): text must be written in an attribute."
         case .missingElement("Window"):
-            "UIScript document needs a 'Window', a 'Panel', or a 'StatusItem' element."
+            "UIScript document needs a 'Window', a 'Panel', a 'Shell', or a 'StatusItem' element."
         case let .missingElement(name):
             "UIScript document needs a '\(name)' element."
         case let .conflictingElements(first, second, line):
             "UIScript line \(line): a document can't have both '\(first)' and '\(second)'."
         case let .notAllowedInPanel(name, line):
             "UIScript line \(line): a panel has no title bar or sidebar, so it can't have '\(name)'."
+        case let .notAllowedInShell(name, line):
+            "UIScript line \(line): a shell has no title, so it can't have '\(name)'."
         case let .duplicateElement(name, line):
             "Line \(line): only one '\(name)' element is allowed."
         case let .missingAttribute(element, attribute, line):

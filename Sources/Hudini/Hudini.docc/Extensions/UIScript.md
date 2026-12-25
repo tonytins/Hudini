@@ -25,6 +25,7 @@ A view brings the document to life. See ``UIView``.
 - ``window``
 - ``panelEdge``
 - ``panelStyle``
+- ``shell``
 - ``controls``
 - ``visuals``
 - ``boxes``
@@ -60,10 +61,11 @@ A view brings the document to life. See ``UIView``.
 - ``conversionNotes``
 - ``ConversionNote``
 
-### Windows and Panels
+### Windows, Panels, and Shells
 
 - ``Window``
 - ``PanelEdge``
+- ``Shell``
 - ``TitleField``
 - ``ToolbarItem``
 - ``Tab``

@@ -74,7 +74,7 @@ Hudini's demo documents, in `Demo/Sources/hudini-demo/Resources`, are complete e
 
 ## Window
 
-Exactly one `<Window>` is required, unless the document describes a [panel](#panel) or a
+Exactly one `<Window>` is required, unless the document describes a [panel](#panel), a [shell](#shell), or a
 [status item](#status-items) instead. It gives the interface's size in pixels, not counting its title bar or its
 [sidebar](#sidebar).
 
@@ -143,6 +143,64 @@ A host that shows panels:
 
 A panel is where a document's interface goes on the screen. The views a host draws inside it, or inside each other,
 are up to the host.
+
+## Shell
+
+A document can take the whole screen in place of a window: a main menu, a credits screen, a desktop, or a HUD. It's the
+window at the very back, as Finder's desktop is. Windows open over it, each from a document of its own.
+
+```xml
+<UIScript version="1">
+  <Shell width="1280" height="720" minWidth="800" minHeight="600" modal="true"/>
+  <Style name="item" backgroundColor="#00000000" borderColor="#00000000" fontSize="24"/>
+
+  <VStack name="menu" x="102" y="212" width="240" spacing="20">
+    <Button name="newGame" height="30" style="item" alignment="left" text="New Game"/>
+    <Button name="quit" height="30" style="item" alignment="left" text="Quit"/>
+  </VStack>
+  <Text name="version" x="1100" y="692" width="164" height="12" alignment="right"
+        edgeOffsetRight="16" edgeOffsetBottom="16" text="1.0"/>
+</UIScript>
+```
+
+`<Shell>` takes the place of `<Window>`: a document has exactly one of the two.
+
+| Attribute | Required | Value |
+| --- | --- | --- |
+| `width`, `height` | Yes | The size it's designed at, as a window's: its bar and sidebar aren't counted. Both must be positive. |
+| `minWidth`, `minHeight` | No | The smallest size it lays out at, as a window's. Give both or neither. |
+| `modal` | No | `true` or `false`, which defaults to `false`. Whether the game waits for it, as below. |
+| `style` | No | The name of a `<Style>` whose `backgroundColor` fills it. Without one, the host draws whatever is behind it. |
+
+`modal` tells a menu from a HUD:
+
+| | `modal="true"`: a main menu, credits | Without it: a desktop, a HUD |
+| --- | --- | --- |
+| Clicks no window takes | The shell's, wherever they land | The shell's on what it shows, or anywhere with a `style`, and the game's elsewhere |
+| Tab | Works at once | The game's, until a control has the keyboard |
+| A form's `default` and `cancel` | Work | Refuse the document: a HUD is always there, so it would take Enter and Escape from the game |
+
+Rules:
+
+- A shell can have toolbar items, tabs, a sidebar with panes, and menus, as a window can. The toolbar items and menus go
+  in a bar across the top, and the sidebar down the left. A shell with neither toolbar items nor menus has no bar.
+- It has no title, so a title field refuses the document.
+- It's as large as the screen and has no grip, so `resizable` is ignored and listed.
+- A document with a `<Shell>` and any other root, or with two shells, refuses the document.
+- `<Shell>` holds nothing. Its controls sit in `<UIScript>`, as a window's do. A `<Window>` never goes inside one: the
+  host opens it over the shell from its own document.
+
+A reader from before refuses `<Shell>` as an unknown element. That's the right failure: a main menu in a window the player
+can drag or close isn't a working fallback.
+
+A host that shows shells:
+
+- Lays one out at the screen's size, less its bar and sidebar, and never below its smallest size.
+- Draws it under every window, with no frame, and doesn't let it be dragged, minimized, or closed by the player. Leaving
+  it is up to the document, such as with a Quit button.
+- Shows one at a time. A menu that opens the credits puts one in place of the other.
+- Leaves clicks and keys to an open window first.
+- Decides whether its menus share a bar with the front window's, as for any [menu](#menus).
 
 ## Status items
 
@@ -383,7 +441,7 @@ Rules:
 - A box sits in `<UIScript>`, a tab, a pane, a form, or a scrolling page, never in a stack or grid, and holds nothing. It takes no `tab` or
   `pane`. Any of them refuses the document.
 
-`<Box>` goes inside an interface, in a window or a panel. [`<Panel>`](#panel) says where a whole interface sits on the
+`<Box>` goes inside an interface, in a window or a panel. [`<Panel>`](#panel) or [`<Shell>`](#shell) says where a whole interface sits on the
 screen.
 
 A reader from before refuses a box as an unknown element.
@@ -693,8 +751,8 @@ Rules:
   pane, or a scrolling page. A form in a form, a grid, or a stack, or one that holds anything else, refuses the document.
 - `submit`, `default`, and `cancel` each name a button in the form, or in one of its grids, stacks, or scrolling pages.
   Anything else refuses the document. They can name the same one.
-- A form in a `<Panel>` takes no `default` or `cancel`, which refuse the document: a panel is always there, so it would
-  take the keys from the game.
+- A form in a `<Panel>`, or in a [`<Shell>`](#shell) that isn't modal, takes no `default` or `cancel`, which refuse the
+  document: it's always there, so it would take the keys from the game.
 - Forms only nest. A form takes no `tab` or `pane`, and a control in one takes no `pane`: any of them refuses the
   document.
 - Positions in a form are the window's content's, as for any control: a form is a set of controls, not a box. It draws
@@ -765,7 +823,7 @@ document says nothing more about it, so list controls in the order someone would
   click does. Enter submits the chosen item as a double-click does, in place of the `default` button.
 - Every other control keeps the keys it has when it's clicked.
 - The host marks the control Tab reached, whatever its style or image.
-- In a modal window, Tab always works. In any other, it's the game's until a control has the keyboard. After that, a
+- In a modal window or shell, Tab always works. In any other, it's the game's until a control has the keyboard. After that, a
   click elsewhere gives it back, and so does Escape when no `cancel` button takes it.
 - Clicking a button doesn't give it the keyboard, so the next Space is still the game's.
 
@@ -1153,6 +1211,8 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
+- **2026-12-24:** `<Shell>`, a root in place of `<Window>`, for an interface that takes the whole screen. A reader from
+  before refuses it as an unknown element; `version` stays `1`.
 - **2026-12-24:** `centerOffsetX` and `centerOffsetY`, which center something across or down its window. A reader from
   before ignores and lists them, and places it at its `x` and `y`; `version` stays `1`.
 - **2026-12-24:** `alignment` on `<Button>`. A reader from before ignores it and centers the words; `version` stays `1`.

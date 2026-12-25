@@ -403,7 +403,8 @@ the window at the very back: it takes the whole screen, and windows open over it
 
 - [x] Center things across and down a window, and align a button's words. Checked by tests, and on
   Linux at three window sizes.
-- [ ] Read `<Shell>`, with a window's tabs, toolbar items, sidebar, and menus.
+- [x] Read `<Shell>`, with a window's tabs, toolbar items, sidebar, and menus. Checked by tests, and
+  a modal shell and a HUD with keys and clicks on Linux.
 - [ ] Run one in `WindowManager`, under its windows: its input, menus, and the room it leaves them.
 - [ ] Show a main menu and credits in the CityLimits demo, and make PearOS's desktop a shell.
 - [ ] Write its guide, and hand off to CityLimits, Distro Tycoon 2, and Depot.

@@ -53,6 +53,10 @@ Any other unknown attribute, such as a misspelled one, is listed in `ignoredAttr
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2026-12-24:** `<Shell>`, read into `UIScript.shell`. A `UIView` draws its fill, and takes
+  Tab and every click in a modal one. A view alone doesn't draw a bar or a sidebar, as
+  for a window, and `WindowManager` doesn't run a shell yet. `UIScriptError` gains `formKeyInShell`
+  and `notAllowedInShell`, so a game that switches over every error adds them.
 - **2026-12-24:** `centerOffsetX` and `centerOffsetY`, read into `UIScript.Frame`, and
   `alignment` on a `<Button>`. A button's `Control.alignment` is `.center` without one, where
   it was `.left` and did nothing. A button that already had an `alignment` now follows it.
