@@ -21,6 +21,7 @@ public final class UIView {
     private static let textInset = 6
     private static let textLineGap = 4
     private static let buttonLabelInset = 4
+    private static let alignedLabelInset = 10
     private static let selectedPictureBorder = 3
     private static let missingImageSize: Float = 24
     private static let sliderThumbLength: Float = 10
@@ -637,6 +638,7 @@ public final class UIView {
                 size: height,
                 leading: offsets?.top,
                 trailing: offsets?.top == nil ? offsets?.bottom : nil,
+                center: frame.centerOffsetY,
                 available: area.size.y
             )
             return Rectangle(x: area.corner.x + x, y: area.corner.y + y, width: width, height: height)
@@ -647,6 +649,7 @@ public final class UIView {
             size: size.x,
             leading: frame.edgeOffsets?.left,
             trailing: frame.edgeOffsets?.right,
+            center: frame.centerOffsetX,
             available: area.size.x
         )
         let (y, height) = Self.placement(
@@ -654,6 +657,7 @@ public final class UIView {
             size: size.y,
             leading: frame.edgeOffsets?.top,
             trailing: frame.edgeOffsets?.bottom,
+            center: frame.centerOffsetY,
             available: area.size.y
         )
         return Rectangle(x: area.corner.x + x, y: area.corner.y + y, width: width, height: height)
@@ -679,6 +683,7 @@ public final class UIView {
             size: frame.width ?? 0,
             leading: frame.edgeOffsets?.left,
             trailing: frame.edgeOffsets?.right,
+            center: frame.centerOffsetX,
             available: available
         )
         return (x, width)
@@ -689,9 +694,14 @@ public final class UIView {
         size: Float,
         leading: Float?,
         trailing: Float?,
+        center: Float?,
         available: Float
     ) -> (position: Float, size: Float) {
-        switch (leading, trailing) {
+        if let center {
+            // On a whole pixel, so words and thin lines stay sharp.
+            return ((((available - size) / 2) + center).rounded(.down), size)
+        }
+        return switch (leading, trailing) {
         case let (leading?, trailing?):
             (leading, max(0, available - leading - trailing))
         case let (nil, trailing?):
@@ -724,7 +734,7 @@ public final class UIView {
     ///
     /// It's the lowest edge of what's shown, and `margin` under it. A scrolling page counts as its room,
     /// not its length. What's anchored to the window's
-    /// bottom doesn't count, since it moves with the window. Pass it to ``setWindowSize(_:)`` after
+    /// bottom, or centered down it, doesn't count, since it moves with the window. Pass it to ``setWindowSize(_:)`` after
     /// changing the text or what's hidden, with a limit of the game's own, such as the screen's
     /// height.
     ///
@@ -732,25 +742,25 @@ public final class UIView {
     public func fittingHeight(margin: Float = 0) -> Float {
         let names = script.controls.map(\.name) + script.visuals.map(\.name) + script.boxes.map(\.name)
             + script.scrolls.map(\.name)
-        let bottoms = names.filter { scrollsAround[$0] == nil && isShown($0) && !isAnchoredToBottom($0) }
+        let bottoms = names.filter { scrollsAround[$0] == nil && isShown($0) && !movesWithHeight($0) }
             .compactMap { bounds(named: $0, at: .zero) }
             .map { $0.y + $0.height }
         return max(0, bottoms.max() ?? 0) + margin
     }
 
-    // Whether the window's bottom edge decides where something is, itself or through a grid or stack
-    // around it.
-    private func isAnchoredToBottom(_ name: String) -> Bool {
+    // Whether the window's height decides where something is, by its bottom edge or its center, itself or
+    // through a grid or stack around it.
+    private func movesWithHeight(_ name: String) -> Bool {
         guard boundsOverrides[name] == nil else {
             return false
         }
-        if frame(named: name)?.edgeOffsets?.bottom != nil {
+        if let frame = frame(named: name), frame.edgeOffsets?.bottom != nil || frame.centerOffsetY != nil {
             return true
         }
         if let around = script.box(named: name)?.around {
-            return isAnchoredToBottom(around)
+            return movesWithHeight(around)
         }
-        return containedIn[name].map { isAnchoredToBottom($0.container) } ?? false
+        return containedIn[name].map { movesWithHeight($0.container) } ?? false
     }
 
     /// Returns where to draw a panel against the edge its document names.
@@ -3118,20 +3128,25 @@ public final class UIView {
         }
         let theme = self.theme(for: control.name)
         let fontSize = style?.fontSize ?? theme.textSizes.body
+        let inset = Self.labelInset(for: control, style: style)
         if control.overflow != nil {
-            let room = Int(clamping: bounds.width) - (Self.buttonLabelInset * 2)
+            let room = Int(clamping: bounds.width) - (inset * 2)
             label = shownLines(of: control, label: label, in: room, fontSize: fontSize) { theme.textWidth(of: $0, size: fontSize) }
                 .joined(separator: "\n")
         }
         let width = Float(theme.textWidth(of: label, size: fontSize))
-        var left = bounds.x + ((bounds.width - width) / 2)
+        var keyRoom: Float = 0
+        var keyWidth: Float = 0
         if control.image == nil, state != .disabled, let key {
-            let keyWidth = Float(theme.textWidth(of: key, size: theme.textSizes.tooltip)) + (Self.keyPadding * 2)
+            keyWidth = Float(theme.textWidth(of: key, size: theme.textSizes.tooltip)) + (Self.keyPadding * 2)
             // Only when it fits beside the words, which come first.
-            if width + Self.keyGap + keyWidth <= bounds.width - (Self.keyPadding * 2) {
-                left -= (Self.keyGap + keyWidth) / 2
-                drawKey(key, at: Vector2(x: left + width + Self.keyGap, y: bounds.y + (bounds.height / 2)), width: keyWidth, theme: theme, color: color)
+            if width + Self.keyGap + keyWidth <= bounds.width - Float(inset * 2) {
+                keyRoom = Self.keyGap + keyWidth
             }
+        }
+        let left = Self.labelStart(ofWidth: width + keyRoom, in: bounds, inset: inset, alignment: control.alignment)
+        if keyRoom > 0, let key {
+            drawKey(key, at: Vector2(x: left + width + Self.keyGap, y: bounds.y + (bounds.height / 2)), width: keyWidth, theme: theme, color: color)
         }
         theme.drawText(
             label,
@@ -3140,6 +3155,30 @@ public final class UIView {
             size: fontSize,
             color: color
         )
+    }
+
+    /// Where a button's words, and the key beside them, start across it.
+    static func labelStart(
+        ofWidth width: Float,
+        in bounds: Rectangle,
+        inset: Int,
+        alignment: UIScript.TextAlignment
+    ) -> Float {
+        switch alignment {
+        case .left: bounds.x + Float(inset)
+        case .center: bounds.x + ((bounds.width - width) / 2)
+        case .right: bounds.x + bounds.width - Float(inset) - width
+        }
+    }
+
+    /// The least room between a button's words and its sides. Words held to a side clear its rounded corners.
+    /// With no edge to be seen, they line up with whatever is above and below the button.
+    static func labelInset(for button: UIScript.Control, style: UIScript.Style?) -> Int {
+        guard button.alignment != .center else {
+            return buttonLabelInset
+        }
+        let isOnlyWords = button.image == nil && style?.backgroundColor?.a == 0 && style?.borderColor?.a == 0
+        return isOnlyWords ? 0 : alignedLabelInset
     }
 
     private static let keyGap: Float = 8

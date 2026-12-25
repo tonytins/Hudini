@@ -53,6 +53,11 @@ Any other unknown attribute, such as a misspelled one, is listed in `ignoredAttr
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2026-12-24:** `centerOffsetX` and `centerOffsetY`, read into `UIScript.Frame`, and
+  `alignment` on a `<Button>`. A button's `Control.alignment` is `.center` without one, where
+  it was `.left` and did nothing. A button that already had an `alignment` now follows it.
+  `UIView.fittingHeight(margin:)` leaves out what's centered down the window. `UIScriptError`
+  gains `centerOffsetInScroll`, so a game that switches over every error adds it.
 - **2026-12-24, breaking to look at:** window shadows fall below the window instead of
   spreading evenly around it, and windows behind the front one have a fainter one.
   `menuShadow` is soft and falls below too, where it was a hard-edged copy of the menu down

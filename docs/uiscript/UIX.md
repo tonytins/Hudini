@@ -312,11 +312,25 @@ Visuals, boxes, and controls share these attributes:
 | `x`, `y` | Yes | The position within the window, or on its [scrolling page](#scrolling-pages), which may be negative. |
 | `width`, `height` | See below | The size, which must not be negative. |
 | `edgeOffsetLeft`, `edgeOffsetRight`, `edgeOffsetTop`, `edgeOffsetBottom` | No | Distances to the window edges. |
+| `centerOffsetX`, `centerOffsetY` | No | How far right of the window's center, and below it, the middle of this sits. `0` centers it, and it may be negative. |
 
 An edge offset replaces the position on its axis. `edgeOffsetRight` alone anchors a control to the right edge, and
 `edgeOffsetLeft` with `edgeOffsetRight` stretches it between both. Top and bottom work the same way. Offsets measure
 from the document's window size until the host gives the view another size, and never from less than `minWidth` and
 `minHeight`.
+
+A center offset also replaces the position on its axis, and measures from the same size, so what's centered stays so
+as the window grows:
+
+```xml
+<Button name="ok" x="150" y="260" width="100" height="24" text="OK" centerOffsetX="0" edgeOffsetBottom="16"/>
+```
+
+- It lands on a whole pixel, rounded left and up.
+- Something larger than the window runs past both edges alike.
+- A center offset and an edge offset on the same axis refuse the document.
+- Write the `x` and `y` that center it at the document's own size. A reader from before ignores the offsets and places it
+  there: right at that size, and off-center at any other.
 
 A button or visual with an image may leave out `width`, `height`, or both to take them from one slice of the image.
 Any other control needs both, a checkbox with images included, since they show only its box. If the host cannot supply the image, it draws a 24-pixel stand-in with a red outline.
@@ -364,7 +378,7 @@ Rules:
 - A box takes no input. A click or the wheel reaches what's on it as if it weren't there, though it still counts as part
   of the interface, so a click on it doesn't reach the game.
 - With `around`, the box follows the stack as its words and contents change. It's hidden while the stack is, or while
-  the stack has no height. A position, size, or edge offset beside `around` refuses the document, as does `padding`
+  the stack has no height. A position, size, or edge or center offset beside `around` refuses the document, as does `padding`
   without it.
 - A box sits in `<UIScript>`, a tab, a pane, a form, or a scrolling page, never in a stack or grid, and holds nothing. It takes no `tab` or
   `pane`. Any of them refuses the document.
@@ -389,7 +403,7 @@ Every control takes `name` and the position and size attributes. All of these ar
 | --- | --- | --- |
 | `<Text>` | Text at its position | `text` or `string`, `alignment`, `overflow` |
 | `<FormattedText>` | Text on a background, with an inset | `text` or `string`, `alignment`, `overflow` |
-| `<Button>` | A clickable button | `text` or `string`, `image`, `overflow` |
+| `<Button>` | A clickable button | `text` or `string`, `image`, `alignment`, `overflow` |
 | `<Checkbox>` | A box to check and uncheck, with a label | `text` or `string`, `image` with `checkedImage`. See [Checkboxes](#checkboxes). |
 | `<Popup>` | A button that shows one choice and opens a list to pick another | `placeholder` or `placeholderString`. See [Popups](#popups). |
 | `<TextField>` | A one-line text entry | `text` or `string`, `placeholder` or `placeholderString`, `maximumLength`, `readOnly`, `secure`, `alignment` |
@@ -404,9 +418,11 @@ Every control takes `name` and the position and size attributes. All of these ar
   `placeholder` and `placeholderString` work the same way.
 - **`image`:** an `<Image>` a button shows, scaled to it, in the slice for its state. Only a button takes
   it, and a [checkbox](#checkboxes), for its box.
-- **`alignment`:** `left`, `center`, or `right`, which defaults to `left`. A text area aligns each of its lines, and a
+- **`alignment`:** `left`, `center`, or `right`, which defaults to `left`, and to `center` on a button. A text area aligns each of its lines, and a
   text field its text while all of it fits; a field's text that doesn't fit fills it from the left and scrolls, as
-  before. Either places its caret, selection, and placeholder with the text.
+  before. Either places its caret, selection, and placeholder with the text. A button keeps a gap between its words
+  and its side, unless its style's `backgroundColor` and `borderColor` are both fully clear, such as `#00000000`. Its
+  words then line up with what's above and below it. A reader from before ignores it on a button and centers the words.
 - **`overflow`:** what happens to text wider than its control. `wrap` breaks it between words, and inside a word only
   when the word is wider than a whole line, and keeps the text's own line breaks. Lines past the control's bottom still
   draw. `shorten` cuts each line and ends it with `...`. A `<Text>` and a `<FormattedText>` take either, and a
@@ -543,7 +559,7 @@ or a row of color swatches does.
 A grid holds controls, any but another grid, and nothing else: a `<Visual>` or a grid in a grid refuses the
 document. The cells run from the grid's top-left corner, in as many columns as fit, row after row, in document
 order. A control in a grid takes its position and size from its cell, so it takes no `x`, `y`, `width`, `height`,
-or edge offset, and names no `tab` or `pane`: one that does refuses the document. A grid in a tab or pane takes its
+or edge or center offset, and names no `tab` or `pane`: one that does refuses the document. A grid in a tab or pane takes its
 controls with it.
 
 A grid doesn't scroll. One whose controls need more cells than fit in its size refuses the document. When a grid
@@ -584,6 +600,7 @@ whose words the document can't know the length of.
 | `x`, `y` | Outermost only | Its position. |
 | `width` | See below | How wide it is. |
 | `edgeOffsetLeft`, `edgeOffsetRight`, `edgeOffsetTop`, `edgeOffsetBottom` | No | Outermost only, as for [any control](#position-and-size). |
+| `centerOffsetX`, `centerOffsetY` | No | Outermost only, as for [any control](#position-and-size). `centerOffsetY` centers the height its contents come to. |
 
 Widths go from the outside in, and heights from the inside out:
 
@@ -601,7 +618,7 @@ Rules:
 
 - A stack holds controls, visuals, and other stacks, up to 16 deep. It sits in `<UIScript>`, a tab, a pane, a form,
   or a scrolling page. A form in a stack, a stack in a grid, or anything else in a stack refuses the document.
-- What's in a stack takes no `x`, `y`, or edge offset, and stacks only nest, so neither takes a `tab` or `pane`. Any of
+- What's in a stack takes no `x`, `y`, or edge or center offset, and stacks only nest, so neither takes a `tab` or `pane`. Any of
   them refuses the document.
 - Something hidden gives up its room and the spacing beside it, and so does a stack or grid with everything in it hidden.
   A stack that holds nothing keeps its room: in an `<HStack>` it's a spacer, which pushes what's after it to the far end.
@@ -628,10 +645,11 @@ A `<Scroll>` is a page of controls that can be longer than the room it has, and 
 | `name` | Yes | What a host shows, hides, and scrolls it by. |
 | `x`, `y`, `width`, `height` | Yes | The room it has. |
 | `edgeOffsetLeft`, `edgeOffsetRight`, `edgeOffsetTop`, `edgeOffsetBottom` | No | As for [any control](#position-and-size). Both on an axis replace that size. |
+| `centerOffsetX`, `centerOffsetY` | No | As for [any control](#position-and-size). |
 
 - Positions on the page are measured from the room's top-left corner while the page is at its top. `edgeOffsetLeft`,
-  `edgeOffsetRight`, and `edgeOffsetTop` measure from the page's edges. `edgeOffsetBottom` refuses the document, since a
-  page is as long as its contents.
+  `edgeOffsetRight`, and `edgeOffsetTop` measure from the page's edges, and `centerOffsetX` from its middle.
+  `edgeOffsetBottom` and `centerOffsetY` refuse the document, since a page is as long as its contents.
 - The page ends as far below its lowest content that shows as its highest is from the top.
 - A page that's longer than its room has a scroll bar down its right edge, as a list does, and is narrower by the bar's
   width. Leave room for it beside what has a place and size of its own. A page that fits has no bar.
@@ -1135,6 +1153,9 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
+- **2026-12-24:** `centerOffsetX` and `centerOffsetY`, which center something across or down its window. A reader from
+  before ignores and lists them, and places it at its `x` and `y`; `version` stays `1`.
+- **2026-12-24:** `alignment` on `<Button>`. A reader from before ignores it and centers the words; `version` stays `1`.
 - **2026-12-24:** `heading`, `value`, `dim`, `primary`, `good`, and `warning` are styles a document can use without
   defining them. A reader from before refuses one that does, as an undefined style; `version` stays `1`.
 - **2026-12-24:** `font="title"` on `<Style>`. A reader from before refuses it as an invalid value; `version` stays `1`.

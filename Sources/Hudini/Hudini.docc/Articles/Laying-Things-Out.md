@@ -31,6 +31,27 @@ A `resizable` window has a grip, which ``WindowFrame`` handles. To resize a view
 ``UIView/setWindowSize(_:)`` and draw the window at ``UIView/windowSize``, which never goes below the
 minimum.
 
+### Keep something in the middle
+
+A center offset of 0 keeps the middle of a control in the middle of the window, however large it gets.
+Any other number moves it right or down from there, and a negative one left or up. It works on a stack
+too, so a whole menu can sit in the middle:
+
+```xml
+<UIScript version="1">
+  <Window width="640" height="480"/>
+  <VStack name="menu" x="220" y="206" width="200"
+          centerOffsetX="0" centerOffsetY="0">
+    <Button name="play" height="30" alignment="left" text="Play"/>
+    <Button name="quit" height="30" alignment="left" text="Quit"/>
+  </VStack>
+</UIScript>
+```
+
+An `x` and `y` are still needed, for readers that don't know about center offsets. A control is centered
+on an axis or held to its edges, not both. The words on a button are centered unless its `alignment`
+says otherwise.
+
 ### Stack what has no known size
 
 You can't know how long a letter is, or how long it gets in another language. A `<VStack>` places things

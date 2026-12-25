@@ -1256,6 +1256,32 @@ public struct UIScript: Sendable {
 
         /// Optional offsets from the window edges used during resizing.
         public let edgeOffsets: EdgeOffsets?
+
+        /// How far right of the window's center the middle of this sits, or `nil` when it isn't centered
+        /// across. It replaces ``x``, and is negative to sit left of the center.
+        public let centerOffsetX: Float?
+
+        /// How far below the window's center the middle of this sits, or `nil` when it isn't centered
+        /// down. It replaces ``y``, and is negative to sit above the center.
+        public let centerOffsetY: Float?
+
+        init(
+            x: Float,
+            y: Float,
+            width: Float?,
+            height: Float?,
+            edgeOffsets: EdgeOffsets?,
+            centerOffsetX: Float? = nil,
+            centerOffsetY: Float? = nil
+        ) {
+            self.x = x
+            self.y = y
+            self.width = width
+            self.height = height
+            self.edgeOffsets = edgeOffsets
+            self.centerOffsetX = centerOffsetX
+            self.centerOffsetY = centerOffsetY
+        }
     }
 
     /// Distances from a frame to the corresponding window edges.
@@ -1687,7 +1713,8 @@ public struct UIScript: Sendable {
         /// Whether clicking an item in a list selects it.
         public let isSelectable: Bool
 
-        /// How text sits within a text or formatted text control.
+        /// How text sits within its control. A button's is centered unless its document says otherwise, and
+        /// every other control's is at the left.
         public let alignment: TextAlignment
 
         /// What a text, formatted text, or button does with text wider than it is, or `nil` to let
@@ -1785,6 +1812,10 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
     /// Something on a scrolling page has an `edgeOffsetBottom`. A page is as long as its contents, so it
     /// has no bottom edge to measure from.
     case bottomOffsetInScroll(owner: String, line: Int)
+
+    /// Something on a scrolling page has a `centerOffsetY`. A page is as long as its contents, so it has no
+    /// middle to measure from.
+    case centerOffsetInScroll(owner: String, line: Int)
 
     /// A box goes around a stack that isn't on the same scrolling page as the box.
     case boxAcrossScroll(box: String, stack: String)
@@ -1989,6 +2020,8 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
             "UIScript line \(line): a 'Scroll' can't be inside another."
         case let .bottomOffsetInScroll(owner, line):
             "UIScript line \(line): '\(owner)' is on a scrolling page, which is as long as its contents, so it can't have 'edgeOffsetBottom'."
+        case let .centerOffsetInScroll(owner, line):
+            "UIScript line \(line): '\(owner)' is on a scrolling page, which is as long as its contents, so it can't have 'centerOffsetY'."
         case let .boxAcrossScroll(box, stack):
             "UIScript box '\(box)' goes around '\(stack)', so both belong on the same 'Scroll', or both outside one."
         case let .invalidChild(name, "VStack", line), let .invalidChild(name, "HStack", line):

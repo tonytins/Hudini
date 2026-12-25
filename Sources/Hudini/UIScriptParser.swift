@@ -254,6 +254,9 @@ enum UIScriptParser {
             if isInScroll, !isInGrid, !isInStack, reader.string("edgeOffsetBottom") != nil {
                 throw UIScriptError.bottomOffsetInScroll(owner: try reader.requiredString("name"), line: element.line)
             }
+            if isInScroll, !isInGrid, !isInStack, reader.string("centerOffsetY") != nil {
+                throw UIScriptError.centerOffsetInScroll(owner: try reader.requiredString("name"), line: element.line)
+            }
             // A box goes behind a stack or grid, not in it.
             if element.name == "Box" {
                 if let container, isInGrid || isInStack {
@@ -802,7 +805,12 @@ enum UIScriptParser {
     }
 
     /// Reads a position and size. Something in a stack has only a size, and the stack places it.
-    private static func makeFrame(_ reader: AttributeReader, isStacked: Bool = false) throws -> UIScript.Frame {
+    /// Without `readsHeight`, a `height` is left unread and listed.
+    private static func makeFrame(
+        _ reader: AttributeReader,
+        isStacked: Bool = false,
+        readsHeight: Bool = true
+    ) throws -> UIScript.Frame {
         if isStacked {
             return UIScript.Frame(
                 x: 0, y: 0, width: try reader.number("width"), height: try reader.number("height"), edgeOffsets: nil
@@ -812,14 +820,16 @@ enum UIScriptParser {
             x: try reader.requiredNumber("x"),
             y: try reader.requiredNumber("y"),
             width: try reader.number("width"),
-            height: try reader.number("height"),
-            edgeOffsets: try makeEdgeOffsets(reader)
+            height: readsHeight ? try reader.number("height") : nil,
+            edgeOffsets: try makeEdgeOffsets(reader),
+            centerOffsetX: try makeCenterOffset(reader, "centerOffsetX", insteadOf: ["edgeOffsetLeft", "edgeOffsetRight"]),
+            centerOffsetY: try makeCenterOffset(reader, "centerOffsetY", insteadOf: ["edgeOffsetTop", "edgeOffsetBottom"])
         )
     }
 
     // What's in a stack takes none of these: the stack places it.
     private static let positionAttributes = [
-        "x", "y", "edgeOffsetLeft", "edgeOffsetRight", "edgeOffsetTop", "edgeOffsetBottom"
+        "x", "y", "edgeOffsetLeft", "edgeOffsetRight", "edgeOffsetTop", "edgeOffsetBottom", "centerOffsetX", "centerOffsetY"
     ]
 
     // A control in a grid takes none of these: the grid places it in a cell.
@@ -874,14 +884,8 @@ enum UIScriptParser {
             }
             alignment = known
         }
-        let offsets = isStacked ? nil : try makeEdgeOffsets(reader)
-        let frame = UIScript.Frame(
-            x: isStacked ? 0 : try reader.requiredNumber("x"),
-            y: isStacked ? 0 : try reader.requiredNumber("y"),
-            width: try reader.number("width"),
-            height: nil,
-            edgeOffsets: offsets
-        )
+        let place = isStacked ? nil : try makeFrame(reader, readsHeight: false)
+        let frame = try place ?? UIScript.Frame(x: 0, y: 0, width: reader.number("width"), height: nil, edgeOffsets: nil)
         return { contents in
             UIScript.Stack(name: name, axis: axis, spacing: spacing, alignment: alignment, frame: frame, contents: contents)
         }
@@ -896,6 +900,21 @@ enum UIScriptParser {
             return nil
         }
         return UIScript.EdgeOffsets(left: left, right: right, top: top, bottom: bottom)
+    }
+
+    // Something is either centered on an axis or held to its edges, so both refuse the document.
+    private static func makeCenterOffset(
+        _ reader: AttributeReader,
+        _ attribute: String,
+        insteadOf edges: [String]
+    ) throws -> Float? {
+        guard let offset = try reader.number(attribute) else {
+            return nil
+        }
+        for edge in edges where reader.string(edge) != nil {
+            throw reader.conflicting(attribute, edge)
+        }
+        return offset
     }
 
     /// Reads what a grid takes beyond the rules for controls: its cell size, which also sizes the
@@ -946,7 +965,7 @@ enum UIScriptParser {
             isReadOnly: try reader.boolean("readOnly") ?? false,
             isSecure: try reader.boolean("secure") ?? false,
             isSelectable: try reader.boolean("selectable") ?? false,
-            alignment: try reader.alignment("alignment") ?? .left,
+            alignment: try reader.alignment("alignment") ?? (type == .button ? .center : .left),
             overflow: try reader.overflow("overflow"),
             valueRange: try makeValueRange(owner: name, reader),
             step: try reader.number("step"),

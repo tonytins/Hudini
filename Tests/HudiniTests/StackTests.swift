@@ -46,7 +46,7 @@ private func bounds(_ view: UIView, _ name: String) -> Rectangle? {
     #expect(script.ignoredAttributes.isEmpty)
 }
 
-@Test(arguments: ["x", "y", "edgeOffsetLeft", "edgeOffsetRight", "edgeOffsetTop", "edgeOffsetBottom"])
+@Test(arguments: ["x", "y", "edgeOffsetLeft", "edgeOffsetRight", "edgeOffsetTop", "edgeOffsetBottom", "centerOffsetX", "centerOffsetY"])
 func whatsInAStackTakesNoPosition(attribute: String) {
     for element in ["Text", "Visual", "VStack", "Grid"] {
         #expect(throws: UIScriptError.placedStackContent(owner: "a", attribute: attribute, line: 3)) {

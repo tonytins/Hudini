@@ -135,7 +135,7 @@ func aGridHoldsOnlyControlsOtherThanGrids(child: String) throws {
     }
 }
 
-@Test(arguments: ["x", "y", "width", "height", "edgeOffsetLeft", "edgeOffsetRight", "edgeOffsetTop", "edgeOffsetBottom"])
+@Test(arguments: ["x", "y", "width", "height", "edgeOffsetLeft", "edgeOffsetRight", "edgeOffsetTop", "edgeOffsetBottom", "centerOffsetX", "centerOffsetY"])
 func aControlInAGridTakesNoPlaceOfItsOwn(attribute: String) {
     #expect(throws: UIScriptError.placedGridControl(owner: "b", attribute: attribute, line: 4)) {
         try script("<Grid name='g' \(box) \(cells)>\n<Button name='b' \(attribute)='4'/>\n</Grid>")

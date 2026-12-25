@@ -395,6 +395,19 @@ Every type is documented, but nothing takes a newcomer from an empty package to 
 - [x] Give each demo and the finished stand a page that says what it teaches, and the main types
   examples. The examples compile with the library, and a test finds each sample's code in its files.
 
+## Oncilla — A document for the whole screen
+
+A main menu, a desktop, and a HUD aren't windows, so games draw and click them by hand. A `<Shell>` is
+the window at the very back: it takes the whole screen, and windows open over it. The
+[design note](design/2026-12-24-shell.md) has the plan.
+
+- [x] Center things across and down a window, and align a button's words. Checked by tests, and on
+  Linux at three window sizes.
+- [ ] Read `<Shell>`, with a window's tabs, toolbar items, sidebar, and menus.
+- [ ] Run one in `WindowManager`, under its windows: its input, menus, and the room it leaves them.
+- [ ] Show a main menu and credits in the CityLimits demo, and make PearOS's desktop a shell.
+- [ ] Write its guide, and hand off to CityLimits, Distro Tycoon 2, and Depot.
+
 ## Later
 
 Pinned, not scheduled. What a game asks for goes first.

@@ -576,7 +576,7 @@ private struct UISBuilder {
             text = stringNames[value.lowercased()].map(UIScript.Text.string) ?? .literal(value)
         }
 
-        var alignment = UIScript.TextAlignment.left
+        var alignment = type == .button ? UIScript.TextAlignment.center : .left
         if let value = reader.integer("alignment") {
             if value == Self.centeredAlignment {
                 alignment = .center
