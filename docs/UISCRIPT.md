@@ -53,6 +53,8 @@ Any other unknown attribute, such as a misspelled one, is listed in `ignoredAttr
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2026-12-24:** finding something by name no longer searches the document, so a large one draws much
+  faster. What it shows is the same.
 - **2026-12-24:** `<Shell>`, read into `UIScript.shell`. A `UIView` draws its fill, and takes
   Tab and every click in a modal one. A view alone doesn't draw a bar or a sidebar, as
   for a window. `UIScriptError` gains `formKeyInShell`

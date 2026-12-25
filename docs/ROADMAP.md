@@ -411,6 +411,9 @@ the window at the very back: it takes the whole screen, and windows open over it
   Checked with a mouse and keys on Linux, and PearOS looks as it did before.
 - [x] Write its guide, and hand off to CityLimits, Distro Tycoon 2, and Depot. The games' code and
   Depot's renderer were built against it in copies: shells break nothing in them.
+- [x] Find things by name without searching the document, for CityLimits' long pages. A page of 64
+  mods took 78 ms a frame to update and draw on Linux in Release and takes 14, with everything
+  in the same place.
 
 ## Later
 

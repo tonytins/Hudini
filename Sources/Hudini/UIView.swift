@@ -181,8 +181,6 @@ public final class UIView {
     private let formsByControl: [String: UIScript.Form]
     private let textFields: [String: TextField]
     private let textAreas: [String: TextArea]
-    // Each control's place in the document, to find it by name without looking through them all.
-    private let controlIndices: [String: Int]
     // The appearance fonts styles name, by name, for those that loaded.
     private var namedFonts: [String: Font]
     private let textures: [String: Texture2D]
@@ -516,7 +514,6 @@ public final class UIView {
         }
         self.textFields = textFields
         self.textAreas = textAreas
-        controlIndices = Dictionary(script.controls.enumerated().map { ($1.name, $0) }) { first, _ in first }
         self.namedFonts = namedFonts
         self.missingFonts = missingFonts
         self.textures = textures
@@ -586,7 +583,7 @@ public final class UIView {
     ///   - origin: The view's top-left corner.
     /// - Returns: Its screen bounds, or `nil` when nothing has this name.
     public func bounds(named name: String, at origin: Vector2) -> Rectangle? {
-        guard let frame = frame(named: name) else {
+        guard let frame = script.frame(named: name) else {
             return nil
         }
         if boundsOverrides[name] == nil, let box = script.box(named: name), let around = box.around,
@@ -599,12 +596,6 @@ public final class UIView {
             )
         }
         return screenRectangle(for: frame, named: name, at: origin)
-    }
-
-    // The frame the document gives something it places.
-    private func frame(named name: String) -> UIScript.Frame? {
-        script.control(named: name)?.frame ?? script.visual(named: name)?.frame ?? script.box(named: name)?.frame
-            ?? script.stack(named: name)?.frame ?? script.scroll(named: name)?.frame
     }
 
     private func screenRectangle(
@@ -754,7 +745,7 @@ public final class UIView {
         guard boundsOverrides[name] == nil else {
             return false
         }
-        if let frame = frame(named: name), frame.edgeOffsets?.bottom != nil || frame.centerOffsetY != nil {
+        if let frame = script.frame(named: name), frame.edgeOffsets?.bottom != nil || frame.centerOffsetY != nil {
             return true
         }
         if let around = script.box(named: name)?.around {
@@ -2257,7 +2248,7 @@ public final class UIView {
     // The theme a control draws and measures with: the view's, in the appearance font its style
     // names, or in its monospace font when the style asks for one.
     func theme(for name: String) -> InterfaceTheme {
-        Self.theme(theme, for: controlIndices[name].flatMap { resolvedStyle(for: script.controls[$0]) }, namedFonts: namedFonts)
+        Self.theme(theme, for: script.control(named: name).flatMap(resolvedStyle), namedFonts: namedFonts)
     }
 
     private static func theme(

@@ -17,6 +17,24 @@ private let button = "<Button name='b' x='10' y='10' width='50' height='20'/>"
 
 // MARK: Reading
 
+@Test func everythingIsFoundByItsOwnName() throws {
+    let loaded = try script("""
+        <Scroll name='page' x='1' y='1' width='300' height='200'>
+          <VStack name='column' x='2' y='2' width='90'><Text name='words' height='9' text='Hi'/></VStack>
+        </Scroll>
+        <Box name='frame' x='3' y='3' width='30' height='30'/>
+        <Visual name='space' x='4' y='4' width='40' height='40'/>
+        \(button)
+        """)
+    let names = ["page", "column", "words", "frame", "space", "b", "nobody"]
+    #expect(names.filter { loaded.control(named: $0)?.name == $0 } == ["words", "b"])
+    #expect(names.filter { loaded.visual(named: $0)?.name == $0 } == ["space"])
+    #expect(names.filter { loaded.box(named: $0)?.name == $0 } == ["frame"])
+    #expect(names.filter { loaded.stack(named: $0)?.name == $0 } == ["column"])
+    #expect(names.filter { loaded.scroll(named: $0)?.name == $0 } == ["page"])
+    #expect(names.map { loaded.frame(named: $0)?.x } == [1, 2, 0, 3, 4, 10, nil])
+}
+
 @Test func aShellTakesThePlaceOfAWindow() throws {
     let loaded = try script(button, shell: "minWidth='200' minHeight='100'")
     #expect(loaded.shell == UIScript.Shell(isModal: false, style: nil))

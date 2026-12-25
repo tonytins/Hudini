@@ -125,6 +125,13 @@ public struct UIScript: Sendable {
     /// interprets much of a `.uis` file, so a real file normally has notes.
     public let conversionNotes: [ConversionNote]
 
+    // Where each thing the document places is, by name, so finding one doesn't search the document. No two
+    // share a name: validation refuses that.
+    private enum Place {
+        case control(Int), visual(Int), box(Int), stack(Int), scroll(Int)
+    }
+    private let places: [String: Place]
+
     /// Parses and validates a UIScript XML document.
     ///
     /// With an `appearance`, the document's `style` and `image` references that it doesn't define
@@ -221,6 +228,18 @@ public struct UIScript: Sendable {
         self.scrollBar = scrollBar
         self.ignoredAttributes = ignoredAttributes
         self.conversionNotes = conversionNotes
+        var places: [String: Place] = [:]
+        func add(_ names: [String], as place: (Int) -> Place) {
+            for (index, name) in names.enumerated() where places[name] == nil {
+                places[name] = place(index)
+            }
+        }
+        add(controls.map(\.name), as: Place.control)
+        add(visuals.map(\.name), as: Place.visual)
+        add(boxes.map(\.name), as: Place.box)
+        add(stacks.map(\.name), as: Place.stack)
+        add(scrolls.map(\.name), as: Place.scroll)
+        self.places = places
     }
 
     /// The styles every document can use without defining them, drawn in the theme's own colors and
@@ -315,27 +334,55 @@ public struct UIScript: Sendable {
 
     /// Returns the control with this name, or `nil` when there is none.
     public func control(named name: String) -> Control? {
-        controls.first { $0.name == name }
+        guard case let .control(index)? = places[name] else {
+            return nil
+        }
+        return controls[index]
     }
 
     /// Returns the visual with this name, or `nil` when there is none.
     public func visual(named name: String) -> Visual? {
-        visuals.first { $0.name == name }
+        guard case let .visual(index)? = places[name] else {
+            return nil
+        }
+        return visuals[index]
     }
 
     /// Returns the box with this name, or `nil` when there is none.
     public func box(named name: String) -> Box? {
-        boxes.first { $0.name == name }
+        guard case let .box(index)? = places[name] else {
+            return nil
+        }
+        return boxes[index]
     }
 
     /// Returns the stack with this name, or `nil` when there is none.
     public func stack(named name: String) -> Stack? {
-        stacks.first { $0.name == name }
+        guard case let .stack(index)? = places[name] else {
+            return nil
+        }
+        return stacks[index]
     }
 
     /// Returns the scrolling page with this name, or `nil` when there is none.
     public func scroll(named name: String) -> Scroll? {
-        scrolls.first { $0.name == name }
+        guard case let .scroll(index)? = places[name] else {
+            return nil
+        }
+        return scrolls[index]
+    }
+
+    /// The frame the document gives a control, visual, box, stack, or scrolling page, or `nil` when none has
+    /// this name.
+    func frame(named name: String) -> Frame? {
+        switch places[name] {
+        case let .control(index)?: controls[index].frame
+        case let .visual(index)?: visuals[index].frame
+        case let .box(index)?: boxes[index].frame
+        case let .stack(index)?: stacks[index].frame
+        case let .scroll(index)?: scrolls[index].frame
+        case nil: nil
+        }
     }
 
     /// The scrolling page each thing in one is on, by name, however deep: in a form, stack, or grid too.
