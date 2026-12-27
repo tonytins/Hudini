@@ -239,6 +239,14 @@ public final class WindowFrame {
     /// it has something to go in it, and nothing to drag, resize, minimize, or close it by.
     var isShell = false
 
+    /// Whether the frame is a ``WindowManager``'s drawer. The manager sets it.
+    var isDrawer = false
+
+    /// Whether the frame has no title bar, border, or title, as a shell's and a drawer's don't.
+    var isUnframed: Bool {
+        isShell || isDrawer
+    }
+
     /// Whether the user is dragging the window.
     public var isDragging: Bool {
         placement.isDragging
@@ -359,17 +367,17 @@ public final class WindowFrame {
         return showsMenuBar && !(menuBar?.menus.isEmpty ?? true)
     }
 
-    // How tall the bar across a shell's top is: as tall as a title bar for toolbar items, as a menu bar for
+    // How tall the bar across a shell's or drawer's top is: as tall as a title bar for toolbar items, as a menu bar for
     // menus alone, or 0 with neither.
-    private var shellBarHeight: Float {
+    private var topBarHeight: Float {
         if !itemTitles.isEmpty {
             return Float(Self.titleHeight)
         }
         return hasMenuBar ? Float(Self.menuBarHeight) : 0
     }
 
-    private func shellBar(in bounds: Rectangle) -> Rectangle {
-        Rectangle(x: bounds.x, y: bounds.y, width: bounds.width, height: min(shellBarHeight, bounds.height))
+    private func topBar(in bounds: Rectangle) -> Rectangle {
+        Rectangle(x: bounds.x, y: bounds.y, width: bounds.width, height: min(topBarHeight, bounds.height))
     }
 
     /// Returns where the menu bar sits, across the window under the title bar, or `nil` when it
@@ -381,7 +389,7 @@ public final class WindowFrame {
             return nil
         }
         if isShell {
-            var strip = shellBar(in: bounds)
+            var strip = topBar(in: bounds)
             if !itemTitles.isEmpty {
                 strip.width = max(0, toolBounds(bounds, 0).x - Float(Self.margin) - strip.x)
             }
@@ -399,8 +407,8 @@ public final class WindowFrame {
 
     // The area under the title bar and the menu bar, which the sidebar and the view share.
     private func underBars(in bounds: Rectangle) -> Rectangle {
-        if isShell {
-            let height = shellBar(in: bounds).height
+        if isUnframed {
+            let height = topBar(in: bounds).height
             return Rectangle(x: bounds.x, y: bounds.y + height, width: bounds.width, height: bounds.height - height)
         }
         var area = Self.content(in: bounds)
@@ -593,7 +601,7 @@ public final class WindowFrame {
     ///   - point: The point to test, in screen coordinates.
     ///   - bounds: Where the window is drawn.
     public func isCloseButton(at point: Vector2, in bounds: Rectangle) -> Bool {
-        showsCloseButton && !isShell && CheckCollisionPointRec(point, buttonBounds(bounds, slot: 0))
+        showsCloseButton && !isUnframed && CheckCollisionPointRec(point, buttonBounds(bounds, slot: 0))
     }
 
     /// Returns whether `point` is on the minimize button. This is always false when the frame has
@@ -603,7 +611,7 @@ public final class WindowFrame {
     ///   - point: The point to test, in screen coordinates.
     ///   - bounds: Where the window is drawn.
     public func isMinimizeButton(at point: Vector2, in bounds: Rectangle) -> Bool {
-        showsMinimizeButton && !isShell && CheckCollisionPointRec(point, buttonBounds(bounds, slot: showsCloseButton ? 1 : 0))
+        showsMinimizeButton && !isUnframed && CheckCollisionPointRec(point, buttonBounds(bounds, slot: showsCloseButton ? 1 : 0))
     }
 
     /// Drops an edit of the title, as closing the window does. A frame around a view puts its title
@@ -840,16 +848,16 @@ public final class WindowFrame {
         }
     }
 
-    // MARK: Shells
+    // MARK: Shells and drawers
 
-    /// Handles this frame's input for a shell at `bounds`, apart from its menu bar's, which the
-    /// ``WindowManager`` shares with its windows.
+    /// Handles this frame's input for a shell or drawer at `bounds`, apart from a shell's menu bar's, which
+    /// the ``WindowManager`` shares with its windows.
     ///
     /// - Parameters:
-    ///   - bounds: Where the shell is drawn.
-    ///   - keys: The keys that are the shell's.
-    ///   - hasPointer: Whether the pointer is on the shell, rather than a window over it.
-    func updateShell(in bounds: Rectangle, keys: UIView.KeyUse, hasPointer: Bool) -> [Event] {
+    ///   - bounds: Where it's drawn.
+    ///   - keys: The keys that are its own.
+    ///   - hasPointer: Whether the pointer is on it, rather than something over it.
+    func updateUnframed(in bounds: Rectangle, keys: UIView.KeyUse, hasPointer: Bool) -> [Event] {
         guard let view else {
             return []
         }
@@ -865,7 +873,7 @@ public final class WindowFrame {
     /// Whether `point` is on something a shell at `bounds` shows: its bar, its sidebar, or its view.
     func shellShows(_ point: Vector2, in bounds: Rectangle) -> Bool {
         let content = viewBounds(in: bounds)
-        return CheckCollisionPointRec(point, shellBar(in: bounds))
+        return CheckCollisionPointRec(point, topBar(in: bounds))
             || sidebarBounds(in: bounds).map { CheckCollisionPointRec(point, $0) } == true
             || view?.containsPoint(point, origin: Vector2(x: content.x, y: content.y)) == true
     }
@@ -878,7 +886,34 @@ public final class WindowFrame {
         let content = viewBounds(in: bounds)
         view.draw(at: Vector2(x: content.x, y: content.y), drawRegion: drawRegion ?? { _, _ in })
         drawSidebar(in: bounds)
-        let bar = shellBar(in: bounds)
+        drawTopBar(in: bounds)
+    }
+
+    /// Draws a drawer: its background, a line along the side that faces the game, its bar, and its view.
+    func drawDrawer(in bounds: Rectangle) {
+        guard let view else {
+            return
+        }
+        let style = view.drawerStyle
+        if let color = style?.backgroundColor {
+            Shape.fill(bounds, color)
+        } else {
+            theme.fillDrawer(bounds)
+        }
+        let content = viewBounds(in: bounds)
+        view.draw(at: Vector2(x: content.x, y: content.y), drawRegion: drawRegion ?? { _, _ in })
+        drawTopBar(in: bounds)
+        let isOnLeft = view.script.drawer?.edge != .right
+        Shape.strip(
+            Rectangle(x: isOnLeft ? bounds.x + bounds.width - 1 : bounds.x, y: bounds.y, width: 1, height: bounds.height),
+            style?.borderColor ?? theme.border,
+            keepsFarSide: isOnLeft
+        )
+    }
+
+    // The bar across a shell's or drawer's top, when it has toolbar items or menus.
+    private func drawTopBar(in bounds: Rectangle) {
+        let bar = topBar(in: bounds)
         guard bar.height > 0 else {
             return
         }

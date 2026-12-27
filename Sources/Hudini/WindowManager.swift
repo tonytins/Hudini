@@ -30,6 +30,9 @@ import Raylib
 /// A ``shell`` goes under them all and takes the whole screen, such as a main menu or a desktop. See
 /// ``showShell(_:modal:handler:)``.
 ///
+/// One ``drawer`` at a time goes between them, against the screen's left or right, with the game going on beside it. See
+/// ``openDrawer(_:handler:)``.
+///
 /// HUD panels that never stack, such as a control panel along the screen's edge, stay outside the
 /// manager: draw them first, and use ``WindowManager/contains(_:)`` with their own check to keep clicks off the game.
 /// Set `workArea` to the room the panels leave, so windows open there and can't be dragged under
@@ -171,14 +174,17 @@ public final class WindowManager {
 
     private var shellHandler: Handler?
 
-    // Whose the keyboard is, the windows' or the shell's.
+    // Whose the keyboard is, the windows', the drawer's, or the shell's.
     private var keyboard = KeyboardOwner()
 
-    // Whether a press that began on the shell is still held, which keeps the pointer the shell's as it moves.
-    private var isShellHeld = false
+    private var drawerLayer = DrawerLayer()
 
-    // Whether the shell took this update's press, or its menus had the input, whatever they did since.
-    private var shellTookPointer = false
+    // The drawer or the shell while a press that began on it is held, which keeps the pointer its own as it moves.
+    private var heldBy: KeyboardOwner.Layer?
+
+    // Whether the drawer or the shell took this update's press, or the shell's menus had the input, whatever they
+    // did since.
+    private var tookPointer = false
 
     // What the shell's bar was last made from, so its menus are only replaced when something changed.
     private var joined: (own: [UIScript.Menu], windows: [UIScript.Menu])?
@@ -215,11 +221,11 @@ public final class WindowManager {
     ///     such as a `.uis` file that was made to fill the screen.
     ///   - modal: Whether it takes every click no window does, or `nil` for what its document says.
     ///   - handler: Receives the shell's events during ``update()``.
-    /// - Returns: Whether it's showing. It isn't, and nothing changes, when `frame` is open as a window or has no
-    ///   view.
+    /// - Returns: Whether it's showing. It isn't, and nothing changes, when `frame` is open as a window or a
+    ///   drawer, or has no view.
     @discardableResult
     public func showShell(_ frame: WindowFrame, modal: Bool? = nil, handler: Handler? = nil) -> Bool {
-        guard let view = frame.view, !isOpen(frame) else {
+        guard let view = frame.view, !isOpen(frame), frame !== drawer else {
             return false
         }
         if shell !== frame {
@@ -254,7 +260,7 @@ public final class WindowManager {
         shellHandler = nil
         isShellModal = false
         keyboard.forget(.shell)
-        isShellHeld = false
+        heldBy = heldBy == .shell ? nil : heldBy
         joined = nil
         shellMenus = []
         shareWorkArea()
@@ -318,15 +324,24 @@ public final class WindowManager {
         return items.union(menus.map(\.name))
     }
 
-    // Whether the pointer is the shell's: no window is under it, dragged by it, or waiting for its menu to close.
+    // What the pointer is on, or `nil` for the game alone. It's the windows' while one is dragged by it or waits for its
+    // menu to close, wherever it is.
+    private func layer(at point: Vector2) -> KeyboardOwner.Layer? {
+        if hasModal || window(at: point) != nil {
+            return .windows
+        }
+        if let front = frontWindow, front.isDragging || front.isResizing || front.hasOpenMenu {
+            return .windows
+        }
+        if drawerLayer.covers(point, in: drawerArea) {
+            return .drawer
+        }
+        return shell == nil ? nil : .shell
+    }
+
+    // Whether the pointer is the shell's, with nothing over it there.
     func isShellPointer(at point: Vector2) -> Bool {
-        guard shell != nil, shellTakesInput, !hasModal, window(at: point) == nil else {
-            return false
-        }
-        guard let front = frontWindow else {
-            return true
-        }
-        return !front.isDragging && !front.isResizing && !front.hasOpenMenu
+        shellTakesInput && layer(at: point) == .shell
     }
 
     // Whether a point no window covers belongs to the shell and not the game.
@@ -337,30 +352,37 @@ public final class WindowManager {
         return isShellModal || shell.menuBar?.openMenu != nil || shell.shellShows(point, in: shellBounds)
     }
 
-    // What the windows and the shell say for themselves when it's settled who has the keyboard, front to back.
+    // What each layer says for itself when it's settled who has the keyboard, front to back.
     private var keyboardClaims: [KeyboardOwner.Claim] {
         let front = frontWindow
         return [
             KeyboardOwner.Claim(
                 layer: .windows, isShowing: front != nil, hasFocus: front?.view?.focusedControl != nil, isModal: hasModal
             ),
+            KeyboardOwner.Claim(layer: .drawer, isShowing: drawer != nil, hasFocus: drawer?.view?.focusedControl != nil),
             KeyboardOwner.Claim(layer: .shell, isShowing: shell != nil, hasFocus: shell?.view?.focusedControl != nil)
         ]
     }
 
-    // Whether the keyboard is the shell's: no window is showing, or the player clicked into one of its controls.
+    // Whether the keyboard is the shell's: nothing over it is showing, or the player clicked into one of its controls.
     var shellHasKeys: Bool {
         KeyboardOwner.layer(among: keyboardClaims) == .shell
     }
 
+    // Whether the keyboard is the drawer's, by the same rule.
+    var drawerHasKeys: Bool {
+        KeyboardOwner.layer(among: keyboardClaims) == .drawer
+    }
+
     // Tells every view whether the keys come to it, which decides whether it shows them on its buttons.
     private func shareKeys() {
-        let isShells = shellHasKeys
+        let owner = KeyboardOwner.layer(among: keyboardClaims)
         let front = frontWindow
         for entry in entries {
-            entry.frame.view?.hasKeys = !isShells && entry.frame === front
+            entry.frame.view?.hasKeys = owner == .windows && entry.frame === front
         }
-        shell?.view?.hasKeys = isShells
+        drawer?.view?.hasKeys = owner == .drawer
+        shell?.view?.hasKeys = owner == .shell
     }
 
     // Hands the shell's bar this frame's input, and returns what came of it, or `nil` when it took none.
@@ -382,7 +404,7 @@ public final class WindowManager {
         guard bar.tookInput else {
             return nil
         }
-        shellTookPointer = true
+        tookPointer = true
         tookInput = true
         if input.isPressed {
             frontWindow?.cancelEdit()
@@ -408,10 +430,103 @@ public final class WindowManager {
             shell.view?.clearFocus()
             return []
         }
-        let reported = shell.updateShell(in: shellBounds, keys: keys, hasPointer: hasPointer)
+        let reported = shell.updateUnframed(in: shellBounds, keys: keys, hasPointer: hasPointer)
         tookInput = tookInput || shell.view?.tookInput == true
         listTookInput = listTookInput || shell.view?.openPopup != nil
         return deliver(reported, from: shell)
+    }
+
+    // MARK: The drawer
+
+    /// The open drawer, or `nil`. It isn't one of ``windows``.
+    public var drawer: WindowFrame? {
+        drawerLayer.frame
+    }
+
+    // The room a drawer has: what the game's panels and the shell's bar and sidebar leave.
+    private var drawerArea: Rectangle {
+        windowArea ?? screenBounds
+    }
+
+    /// Opens a drawer against the side of the screen its document says, in place of any open now.
+    ///
+    /// - It's as wide as its document says, and as tall as the ``workArea``, less a ``shell``'s bar and sidebar. Its
+    ///   toolbar items, such as those of its tabs, go in a bar across its top.
+    /// - It's under every window, and over the shell. The game goes on beside it, and ``contains(_:)`` keeps clicks on
+    ///   it from the game.
+    /// - It has the keyboard when no window is showing, or once a click gives it to one of its controls. Tab stays the
+    ///   game's until then.
+    /// - Escape reports ``WindowFrame/Event/closeRequested``, unless one of its controls used it or its frame's
+    ///   ``WindowFrame/showsCloseButton`` is off. As with a window, the game decides, and calls ``closeDrawer()``.
+    ///   Check ``tookInput`` before using Escape for something else.
+    /// - While a modal window is open, the drawer waits.
+    ///
+    /// Opening the drawer that's open now gives it the new handler. Opening another says nothing to the old one's.
+    ///
+    /// - Parameters:
+    ///   - frame: A frame made with `WindowFrame(view:)`, whose document is a `<Drawer>`.
+    ///   - handler: Receives the drawer's events during ``update()``.
+    /// - Returns: Whether it's open. It isn't, and nothing changes, when the document isn't a `<Drawer>`, or when `frame`
+    ///   is open as a window or is the shell.
+    @discardableResult
+    public func openDrawer(_ frame: WindowFrame, handler: Handler? = nil) -> Bool {
+        guard frame.view?.script.drawer != nil, !isOpen(frame), frame !== shell else {
+            return false
+        }
+        if frame !== drawer {
+            letGoOfDrawer()
+        }
+        drawerLayer.open(frame, handler: handler)
+        drawerLayer.fit(in: drawerArea)
+        shareKeys()
+        return true
+    }
+
+    /// Closes the drawer, and says nothing to its handler.
+    ///
+    /// - Returns: Whether one was open.
+    @discardableResult
+    public func closeDrawer() -> Bool {
+        letGoOfDrawer()
+        let wasOpen = drawerLayer.close()
+        shareKeys()
+        return wasOpen
+    }
+
+    // Takes the keyboard and a held press from the drawer, so the next one doesn't start with them.
+    private func letGoOfDrawer() {
+        keyboard.forget(.drawer)
+        heldBy = heldBy == .drawer ? nil : heldBy
+    }
+
+    /// Returns a snapshot of the open drawer, or `nil`. ``WindowSnapshot/isFront`` says whether no window is in front of
+    /// it.
+    public func drawerSnapshot() -> WindowSnapshot? {
+        guard let drawer, let bounds = drawerLayer.bounds(in: drawerArea) else {
+            return nil
+        }
+        let snapshot = drawer.snapshot(in: bounds)
+        return WindowSnapshot(
+            title: snapshot.title, bounds: snapshot.bounds, isFront: frontWindow == nil, controls: snapshot.controls
+        )
+    }
+
+    // Gives the drawer what's left of this frame's input after the windows.
+    private func updateDrawer(keys: UIView.KeyUse, hasPointer: Bool, isPressed: Bool) -> [Event] {
+        guard let drawer, !hasModal else {
+            return []
+        }
+        // A press anywhere else takes the keyboard from it.
+        if isPressed, !hasPointer {
+            drawer.view?.clearFocus()
+            return []
+        }
+        let (events, usedInput) = drawerLayer.update(
+            in: drawerArea, keys: keys, hasPointer: hasPointer, isEscapePressed: IsKeyPressed(.escape)
+        )
+        tookInput = tookInput || usedInput
+        listTookInput = listTookInput || drawer.view?.openPopup != nil
+        return deliver(events, from: drawer)
     }
 
     // MARK: Windows
@@ -466,8 +581,8 @@ public final class WindowManager {
         handler: Handler? = nil
     ) {
         precondition(window.view != nil, "A WindowManager needs frames made with WindowFrame(view:)")
-        // It's already showing, across the whole screen.
-        guard window !== shell else {
+        // It's already showing, across the whole screen or at its side.
+        guard window !== shell, window !== drawer else {
             return
         }
         if index(of: window) != nil {
@@ -522,7 +637,7 @@ public final class WindowManager {
     ///   a sheet itself, when `window` is already open anywhere else, or when it has no view.
     @discardableResult
     public func open(_ window: WindowFrame, over parent: WindowFrame, handler: Handler? = nil) -> Bool {
-        guard window.view != nil, window !== shell, let parentIndex = index(of: parent),
+        guard window.view != nil, window !== shell, window !== drawer, let parentIndex = index(of: parent),
               entries[parentIndex].parent == nil else {
             return false
         }
@@ -718,25 +833,26 @@ public final class WindowManager {
         }?.frame
     }
 
-    /// Returns whether `point` is over a showing window, or something on the ``shell``, or anywhere at all with a
+    /// Returns whether `point` is over a showing window, the ``drawer``, or something on the ``shell``, or anywhere at all with a
     /// modal shell, so the game behind should ignore it. While `hasModal` is true, the game should ignore the
     /// pointer wherever it is.
     ///
     /// Every point counts while a popup's list is open, and for the frame that closed it: a click
     /// beside the list only closes it, wherever it lands.
     public func contains(_ point: Vector2) -> Bool {
-        listTookInput || shellTookPointer || hasOpenPopup || window(at: point) != nil || shellCovers(point)
+        listTookInput || tookPointer || hasOpenPopup || window(at: point) != nil
+            || drawerLayer.covers(point, in: drawerArea) || shellCovers(point)
     }
 
-    /// Whether the front window or the shell has a popup's list open, which takes all input until it closes. Update
+    /// Whether the front window, the drawer, or the shell has a popup's list open, which takes all input until it closes. Update
     /// the manager before a ``MenuBar`` or anything else while it is, and leave them out that frame.
     public var hasOpenPopup: Bool {
-        frontWindow?.view?.openPopup != nil || shell?.view?.openPopup != nil
+        [frontWindow, drawer, shell].contains { $0?.view?.openPopup != nil }
     }
 
-    /// Whether the last ``update()``'s input was the front window's or the shell's alone: a popup's list had it, the
-    /// frame it opened or closed included, the shell's menu bar did, or its content used a key, as
-    /// ``UIView/tookInput`` says.
+    /// Whether the last ``update()``'s input was the front window's, the drawer's, or the shell's alone: a popup's list had it,
+    /// the frame it opened or closed included, the shell's menu bar did, its content used a key, as
+    /// ``UIView/tookInput`` says, or the drawer asked to close on Escape.
     /// A host that closes a window on Escape checks it first, so one Escape doesn't do both.
     public private(set) var tookInput = false
 
@@ -755,25 +871,29 @@ public final class WindowManager {
     /// While the window in front has a popup's list open, the list takes all of it instead: a press
     /// elsewhere only closes the list.
     ///
-    /// A ``shell`` gets what the windows leave, as ``showShell(_:modal:handler:)`` describes.
+    /// A ``drawer`` gets what the windows leave, and a ``shell`` what they both do, as ``openDrawer(_:handler:)`` and
+    /// ``showShell(_:modal:handler:)`` describe.
     ///
     /// When the ``InterfaceScale`` has changed since the last update, each window first moves to keep its
     /// place in the ``workArea``, so set that for the new scale before this.
     @discardableResult
     public func update() -> [Event] {
         fitShell()
+        drawerLayer.fit(in: drawerArea)
         // A sheet goes where its parent does.
         for entry in entries where entry.parent == nil {
             entry.frame.followScale(from: entry.start)
         }
         listTookInput = hasOpenPopup
         tookInput = listTookInput
-        shellTookPointer = false
-        // The shell still hears the release. After it, a hold that ended while a menu or list had the input is over.
-        isShellHeld = isShellHeld && (IsMouseButtonDown(MouseButton.left) || IsMouseButtonReleased(MouseButton.left))
+        tookPointer = false
+        // The one held still hears the release. After it, a hold that ended while a menu or list had the input is over.
+        if !IsMouseButtonDown(MouseButton.left), !IsMouseButtonReleased(MouseButton.left) {
+            heldBy = nil
+        }
         defer {
             returnFocusToFront()
-            shareShellFocus()
+            shareFocusUnderWindows()
             lastFront = frontWindow
         }
         if listTookInput {
@@ -783,19 +903,26 @@ public final class WindowManager {
         let isPressed = IsMouseButtonPressed(MouseButton.left)
         // Settled before the windows hear anything, since a press may close the one it's on.
         let isWindowsMenuOpen = frontWindow?.hasOpenMenu == true
-        let hasShellPointer = isShellHeld || isShellPointer(at: pointer)
+        let hasShellPointer = heldBy.map { $0 == .shell } ?? isShellPointer(at: pointer)
+        let hasDrawerPointer = (heldBy ?? layer(at: pointer)) == .drawer
+        let oldDrawer = drawer
+        let drawerKeys: UIView.KeyUse = !keyboard.allows(.drawer, among: keyboardClaims) ? .none : isShellModal ? .modal : .normal
         let shellMayUseKeys = keyboard.allows(.shell, among: keyboardClaims)
         let shellKeys: UIView.KeyUse = !shellMayUseKeys ? .none : isShellModal ? .modal : .normal
-        if isPressed, hasShellPointer {
-            shellTookPointer = shellCovers(pointer)
-            isShellHeld = shellTookPointer
+        if isPressed {
+            heldBy = hasDrawerPointer ? .drawer : hasShellPointer && shellCovers(pointer) ? .shell : nil
+            tookPointer = heldBy != nil
         }
         // Menus shared by all come first, as an open one is over the windows. A window with its own goes first.
         let isBarFirst = !showsMenusInWindows || shell?.menuBar?.openMenu != nil
         if isBarFirst, let events = updateShellBar() {
             return events
         }
-        let events = updateWindows(pointer: pointer, isPressed: isPressed)
+        var events = updateWindows(pointer: pointer, isPressed: isPressed)
+        // One that a window's handler has just opened waits for the next frame.
+        if drawer === oldDrawer {
+            events += updateDrawer(keys: drawerKeys, hasPointer: hasDrawerPointer, isPressed: isPressed)
+        }
         if !isBarFirst, !isWindowsMenuOpen, !tookInput, frontWindow?.menuBar?.tookInput != true, let picked = updateShellBar() {
             return events + picked
         }
@@ -807,10 +934,14 @@ public final class WindowManager {
         if let front = frontWindow, front.view?.openPopup != nil, let bounds = bounds(of: front) {
             return deliver(front.updateWindow(in: bounds), from: front)
         }
+        if let drawer, drawer.view?.openPopup != nil {
+            let (events, _) = drawerLayer.update(in: drawerArea, keys: .normal, hasPointer: true, isEscapePressed: false)
+            return deliver(events, from: drawer)
+        }
         guard let shell else {
             return []
         }
-        return deliver(shell.updateShell(in: shellBounds, keys: .normal, hasPointer: true), from: shell)
+        return deliver(shell.updateUnframed(in: shellBounds, keys: .normal, hasPointer: true), from: shell)
     }
 
     private func updateWindows(pointer: Vector2, isPressed: Bool) -> [Event] {
@@ -888,7 +1019,9 @@ public final class WindowManager {
 
     /// Hands a window's events to its handler, and labels them with the window.
     func deliver(_ events: [WindowFrame.Event], from window: WindowFrame) -> [Event] {
-        let handler = window === shell ? shellHandler : index(of: window).flatMap { entries[$0].handler }
+        let handler = window === shell ? shellHandler
+            : window === drawer ? drawerLayer.handler
+            : index(of: window).flatMap { entries[$0].handler }
         for event in events {
             handler?(event)
         }
@@ -904,13 +1037,14 @@ public final class WindowManager {
         bringToFront(target)
     }
 
-    /// Draws the ``shell``, then the showing windows from back to front. A modal window that dims what's behind it draws
+    /// Draws the ``shell``, the ``drawer``, then the showing windows from back to front. A modal window that dims what's behind it draws
     /// its theme's `overlay` over the whole screen first. A popup's open list goes over them all, and so does the shell's open menu.
     ///
-    /// A host that draws its windows itself, from ``windows``, calls ``drawShell()`` before them and
-    /// ``drawShellMenus()`` after.
+    /// A host that draws its windows itself, from ``windows``, calls ``drawShell()`` and ``drawDrawer()`` before them
+    /// and ``drawShellMenus()`` after.
     public func draw() {
         drawShell()
+        drawDrawer()
         for entry in entries where !entry.isMinimized {
             if entry.dimsBehind {
                 DrawRectangleRec(InterfaceScale.current.screenBounds, entry.frame.theme.overlay)
@@ -929,13 +1063,28 @@ public final class WindowManager {
             return
         }
         // Nothing on it lights up while the pointer is on a window, or while it waits.
-        UIView.isPointerElsewhere = !isShellHeld && !isShellPointer(at: InterfaceScale.current.pointer)
+        UIView.isPointerElsewhere = !(heldBy.map { $0 == .shell } ?? isShellPointer(at: InterfaceScale.current.pointer))
         defer { UIView.isPointerElsewhere = false }
         shell.drawShell(in: shellBounds)
     }
 
-    /// Draws the shell's open menu or popup's list, over the windows. ``draw()`` does it.
+    /// Draws the drawer, if one is open, without its popup's list. ``draw()`` does it, after the shell and before the
+    /// windows.
+    public func drawDrawer() {
+        guard drawer != nil else {
+            return
+        }
+        let isUnderMenu = shell?.menuBar?.openMenu != nil
+        UIView.isPointerElsewhere = isUnderMenu || (heldBy ?? layer(at: InterfaceScale.current.pointer)) != .drawer
+        defer { UIView.isPointerElsewhere = false }
+        drawerLayer.draw(in: drawerArea)
+    }
+
+    /// Draws the shell's open menu, and the shell's or drawer's open popup's list, over the windows. ``draw()`` does it.
     public func drawShellMenus() {
+        if let drawer, let bounds = drawerLayer.bounds(in: drawerArea) {
+            drawer.drawPopup(in: bounds)
+        }
         guard let shell else {
             return
         }
@@ -945,10 +1094,13 @@ public final class WindowManager {
         shell.drawPopup(in: shellBounds)
     }
 
-    /// Draws the tooltip of the front window's or the shell's control the pointer rests on. Call this after
+    /// Draws the tooltip of the front window's, the drawer's, or the shell's control the pointer rests on. Call this after
     /// everything else, so nothing covers it.
     public func drawTooltip() {
         shell?.drawTooltip(in: shellBounds)
+        if let drawer, let bounds = drawerLayer.bounds(in: drawerArea) {
+            drawer.drawTooltip(in: bounds)
+        }
         guard let front = frontWindow, let bounds = bounds(of: front) else {
             return
         }
@@ -985,10 +1137,10 @@ public final class WindowManager {
         }
     }
 
-    // The shell gives the keyboard up to a window that comes to the front, and takes its place back when the last
-    // one goes.
-    private func shareShellFocus() {
-        if let view = shell?.view {
+    // The drawer and the shell give the keyboard up to a window that comes to the front, and take their place back when
+    // the last one goes.
+    private func shareFocusUnderWindows() {
+        for view in [drawer?.view, shell?.view].compactMap({ $0 }) {
             if frontWindow == nil {
                 view.takeBackFocus()
             } else if frontWindow !== lastFront, view.focusedControl != nil || view.openPopup != nil {

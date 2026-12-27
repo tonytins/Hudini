@@ -426,7 +426,8 @@ milestones first. The [design note](design/2026-12-26-drawer.md) has the plan.
   rather than one more case. Checked by tests, and with a mouse and keys on Linux, where a shell and
   its windows did the same before and after.
 - [x] Read `<Drawer>`, with a window's tabs and toolbar items. Checked by tests.
-- [ ] Run one in `WindowManager`, over the shell and under the windows.
+- [x] Run one in `WindowManager`, over the shell and under the windows. Checked by tests, and with a
+  mouse and keys on Linux, over a game and over a HUD shell, with a window and a modal one above.
 - [ ] Slide it in and out, with a handle that closes it and a background the game can draw.
 - [ ] Show drawers in the CityLimits demo, one of them with tabs, and write the guide.
 - [ ] Bring the tutorial's lemonade stand into the demo, with a drawer for its pause menu that brings

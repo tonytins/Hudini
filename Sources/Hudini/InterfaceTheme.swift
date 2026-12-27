@@ -854,12 +854,24 @@ public struct InterfaceTheme: Sendable {
     /// Fills the bar across a shell's top as a title bar's, with square corners to meet the screen's.
     @MainActor
     func fillShellBar(_ bar: Rectangle) {
-        guard let titleBarBottom else {
-            Shape.fill(bar, titleBar)
+        Self.fillSquare(bar, from: titleBar, to: titleBarBottom)
+    }
+
+    /// Fills a drawer in the panel's colors, with square corners to meet the screen's.
+    @MainActor
+    func fillDrawer(_ bounds: Rectangle) {
+        Self.fillSquare(bounds, from: panel, to: panelBottom)
+    }
+
+    @MainActor
+    private static func fillSquare(_ bounds: Rectangle, from top: Color, to bottom: Color?) {
+        guard let bottom else {
+            Shape.fill(bounds, top)
             return
         }
         DrawRectangleGradientV(
-            Int(clamping: bar.x), Int(clamping: bar.y), Int(clamping: bar.width.rounded(.up)), Int(clamping: bar.height), titleBar, titleBarBottom
+            Int(clamping: bounds.x), Int(clamping: bounds.y),
+            Int(clamping: bounds.width.rounded(.up)), Int(clamping: bounds.height), top, bottom
         )
     }
 

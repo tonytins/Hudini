@@ -39,6 +39,13 @@ and <doc:Taking-the-Whole-Screen> what goes under them.
 - ``drawShell()``
 - ``drawShellMenus()``
 
+### A Drawer at the Side
+
+- ``openDrawer(_:handler:)``
+- ``closeDrawer()``
+- ``drawer``
+- ``drawDrawer()``
+
 ### Sheets
 
 - ``open(_:over:handler:)``
@@ -84,3 +91,4 @@ and <doc:Taking-the-Whole-Screen> what goes under them.
 
 - ``snapshot()``
 - ``shellSnapshot()``
+- ``drawerSnapshot()``

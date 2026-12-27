@@ -56,6 +56,9 @@ including the changes made while VentureOS kept it. Changes to Hudini's reader:
 - **2026-12-26:** `<Drawer>`, read into `UIScript.drawer`. A view alone doesn't draw a drawer's
   background or toolbar items, as for a window. `UIScriptError` gains `formKeyInDrawer` and
   `notAllowedInDrawer`, so a game that switches over every error adds them.
+- **2026-12-26:** `WindowManager.openDrawer` runs a drawer over the shell and under the windows,
+  in the room `workArea` leaves. Its toolbar items go in a bar across its top, and Escape asks to
+  close it.
 - **2026-12-24:** `WindowFrame.drawBarBackground` draws the background of a shell's bar in place of the
   theme's, under its menus and toolbar items.
 - **2026-12-24:** finding something by name no longer searches the document, so a large one draws much

@@ -2748,6 +2748,11 @@ public final class UIView {
         )
     }
 
+    /// The style a document gives its drawer, with its colors worked out for the theme.
+    var drawerStyle: UIScript.Style? {
+        script.drawer?.style.flatMap { resolvedStyles[$0] }
+    }
+
     private func wholeBounds(at origin: Vector2) -> Rectangle {
         Rectangle(x: origin.x, y: origin.y, width: windowSize.x, height: windowSize.y)
     }

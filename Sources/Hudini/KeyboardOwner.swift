@@ -5,7 +5,9 @@ struct KeyboardOwner {
     enum Layer {
         /// A ``WindowManager``'s windows, which settle among themselves which one is in front.
         case windows
-        /// The shell under them.
+        /// The drawer under them.
+        case drawer
+        /// The shell under both.
         case shell
     }
 
