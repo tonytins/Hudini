@@ -486,6 +486,12 @@ public final class WindowFrame {
         return place(size: Vector2(x: size.x + sidebarWidth, y: size.y + Float(Self.titleHeight) + menuBarRoom), at: start)
     }
 
+    // Moves the window to the middle of its work area.
+    func center() {
+        let bounds = place(at: .zero)
+        placement.center(size: Vector2(x: bounds.width, y: bounds.height))
+    }
+
     // MARK: Toolbar items and title
 
     // The items' titles, from the document for a frame around a view.

@@ -31,7 +31,7 @@ This file holds the rules every change follows. Read the guide for the work at h
 - `Demo` is a package of its own, which depends on this checkout by path. Keep it out of the root `Package.swift`, so
   games that depend on Hudini never see or build it.
 
-The demo (`Demo/Sources/hudini-demo`) opens on a menu (`Menu.swift`), in Hudini's default look, with four demos:
+The demo (`Demo/Sources/hudini-demo`) opens on a menu (`Menu.swift`), in Hudini's default look, with five demos:
 
 - **The Sims**-style one, the rest of `main.swift`, with its documents in `Resources` and its look in
   `appearance.xml`.
@@ -45,6 +45,8 @@ The demo (`Demo/Sources/hudini-demo`) opens on a menu (`Menu.swift`), in Hudini'
   its own menus and the front window's, the shape Distro Tycoon 2 gives its menu bar.
 - **Opal 3.1**, `Opal.swift`, with its documents in `Resources/opal`: the other choice, a desktop whose windows each
   show their menus in a bar of their own.
+- **Lemonade Stand**, `LemonadeStand.swift`, with its documents in `Resources/stand`: the tutorial's finished game with a
+  drawer for its pause menu. Its rules, look, and windows are copies, so a change to the tutorial's may belong there too.
 
 ## Build and test
 

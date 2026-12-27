@@ -196,3 +196,43 @@ private let besideDrawer = Vector2(x: 350, y: 300)
     #expect(!manager.drawerHasKeys)
     #expect(manager.drawerSnapshot()?.isFront == false)
 }
+
+// MARK: Bringing a window back to the middle
+
+@Test func aDraggedWindowComesBackToTheMiddle() throws {
+    let (manager, window) = (manager(), try window())
+    manager.workArea = Rectangle(x: 0, y: 40, width: 800, height: 500)
+    manager.open(window, at: Vector2(x: 10, y: 50))
+    let start = try #require(manager.bounds(of: window))
+    #expect(window.beginDragging(at: Vector2(x: start.x + 100, y: start.y + 10), within: start))
+    window.drag(to: Vector2(x: 790, y: 530), isHeld: true, windowSize: Vector2(x: start.width, y: start.height))
+    #expect(try #require(manager.bounds(of: window)).x > 600)
+
+    #expect(manager.center(window))
+    let middle = try #require(manager.bounds(of: window))
+    #expect(middle.x == 300 && middle.y == 40 + ((500 - middle.height) / 2).rounded(.down))
+    #expect(!window.isDragging)
+    // It opens where it was last put.
+    manager.close(window)
+    manager.open(window, at: .zero)
+    #expect(manager.bounds(of: window) == middle)
+}
+
+@Test func onlyAnOpenWindowOfItsOwnCanBeCentered() throws {
+    let (manager, parent, sheet) = (manager(), try window(), try window())
+    #expect(!manager.center(parent))
+    manager.open(parent, at: .zero)
+    #expect(manager.open(sheet, over: parent))
+    #expect(!manager.center(sheet) && manager.center(parent))
+    let (over, under) = (try #require(manager.bounds(of: sheet)), try #require(manager.bounds(of: parent)))
+    #expect(over.x == under.x)
+}
+
+@Test func aWindowTooBigForTheAreaGoesToItsTopLeft() throws {
+    let (manager, window) = (manager(), try window())
+    manager.workArea = Rectangle(x: 20, y: 30, width: 100, height: 60)
+    manager.open(window, at: Vector2(x: 60, y: 50))
+    manager.center(window)
+    let bounds = try #require(manager.bounds(of: window))
+    #expect(bounds.x == 20 && bounds.y == 30)
+}

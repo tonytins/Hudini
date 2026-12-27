@@ -62,6 +62,16 @@ final class WindowPlacement {
         isDragging = isHeld
     }
 
+    /// Moves the window to the middle of the area, or to its top left when it's too big for it. It ends any drag.
+    func center(size: Vector2) {
+        let area = currentArea
+        isDragging = false
+        position = Vector2(
+            x: (area.x + max(0, (area.width - size.x) / 2)).rounded(.down),
+            y: (area.y + max(0, (area.height - size.y) / 2)).rounded(.down)
+        )
+    }
+
     /// Moves the window along when the interface's scale has changed since the last call, so it keeps its
     /// place in the area rather than ending up past its edge. One that hung past an edge still does.
     ///

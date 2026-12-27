@@ -179,10 +179,10 @@ The [documentation](https://tonytins.github.io/Hudini/documentation/hudini/) has
 
 ## The demo
 
-The demo in [`Demo`](Demo) opens on a menu with four runnable demos. It's a package
+The demo in [`Demo`](Demo) opens on a menu with five runnable demos. It's a package
 of its own, so games that depend on Hudini don't build it. From the repository's
 root, run it with `swift run --package-path Demo hudini-demo`, or skip the menu with
-`--demo sims`, `--demo city`, `--demo pearos`, or `--demo opal`. The menu is in Hudini's
+`--demo sims`, `--demo city`, `--demo pearos`, `--demo opal`, or `--demo lemonade`. The menu is in Hudini's
 default look, and its Look buttons switch between the dark one and its light twin.
 
 - **The Sims style:** a property chat window over a control panel with live,
@@ -213,6 +213,9 @@ default look, and its Look buttons switch between the dark one and its light twi
   the `WindowManager`'s `showsMenusInWindows`. A launcher opens Jotter, Tally, and
   Clock, each with menus of its own whose shortcuts work while its window is in
   front, and minimized windows wait as icons along the bottom.
+- **Lemonade Stand:** the tutorial's finished game, with a pause menu that slides in
+  from the side. Closing the stand's window puts it away while customers keep coming,
+  and the pause menu brings it back to the middle.
 
 The demo hosts own all the game state and images, and they generate placeholder art
 because Hudini ships no game assets.

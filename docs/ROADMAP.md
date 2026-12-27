@@ -434,8 +434,10 @@ milestones first. The [design note](design/2026-12-26-drawer.md) has the plan.
   [guide](https://tonytins.github.io/Hudini/documentation/hudini/adding-a-drawer/). Milestones opens by
   itself when the city earns something, and Meet opens petitions over it. Checked with a mouse and keys on
   Linux.
-- [ ] Bring the tutorial's lemonade stand into the demo, with a drawer for its pause menu that brings
-  the stand's window back once it's closed.
+- [x] Share the bar of a drawer evenly between its tabs. Checked by tests, and drawn on Linux.
+- [x] Bring the tutorial's lemonade stand into the demo, with a drawer for its pause menu that brings
+  the stand's window back once it's closed, through `WindowManager.center`. Checked by tests, and with a
+  mouse and keys on Linux, from the demo's menu and back to it.
 
 ## Later
 

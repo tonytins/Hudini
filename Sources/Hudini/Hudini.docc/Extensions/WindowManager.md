@@ -67,6 +67,7 @@ and <doc:Taking-the-Whole-Screen> what goes under them.
 - ``windows``
 - ``frontWindow``
 - ``bringToFront(_:)``
+- ``center(_:)``
 - ``window(at:)``
 
 ### Minimizing

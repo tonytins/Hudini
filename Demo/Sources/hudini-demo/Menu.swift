@@ -17,6 +17,10 @@ enum DemoChoice: String, CaseIterable {
 
     /// The Opal 3.1 demo in `Opal.swift`: a pretend desktop with a menu bar inside each window.
     case opal
+
+    /// The lemonade stand in `LemonadeStand.swift`: the tutorial's finished game, with a pause menu
+    /// that slides in from the side.
+    case lemonade
 }
 
 /// Whether the menu shows the light twin of Hudini's default look. It's kept while the demo runs, so
@@ -32,7 +36,7 @@ func showMenu(screenshot: String?) -> DemoChoice? {
     let script = loadUIScript(named: "menu")
     let view = UIView(script: script)
     let size = Vector2(x: script.window.size.width, y: script.window.size.height)
-    let rows = ["simsDemo", "cityDemo", "pearosDemo", "opalDemo"]
+    let rows = ["simsDemo", "cityDemo", "pearosDemo", "opalDemo", "lemonadeDemo"]
     // A row's title and note are on top of its button, so the menu draws only what's under them: a fill,
     // which is brighter for the row with the keyboard or the pointer.
     view.drawButton = { [unowned view] name, bounds, state in
@@ -65,6 +69,8 @@ func showMenu(screenshot: String?) -> DemoChoice? {
                 return .pearos
             case .pressed(control: "opalDemo"):
                 return .opal
+            case .pressed(control: "lemonadeDemo"):
+                return .lemonade
             case .pressed(control: "dark"):
                 isMenuLight = false
                 showMenuLook(in: view)

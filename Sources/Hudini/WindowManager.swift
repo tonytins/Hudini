@@ -807,6 +807,22 @@ public final class WindowManager {
         unfocusIfBehind(oldFront)
     }
 
+    /// Moves an open window to the middle of ``workArea``, and its sheet with it. It keeps its place in the order, so call
+    /// ``bringToFront(_:)`` as well for one that may be covered.
+    ///
+    /// Use it for a button that brings back a window the player lost sight of. A window opens where it was last left, so
+    /// opening one again isn't enough.
+    ///
+    /// - Returns: Whether it moved. A sheet doesn't, since it stays over its parent, and neither does a window that isn't open.
+    @discardableResult
+    public func center(_ window: WindowFrame) -> Bool {
+        guard let index = index(of: window), entries[index].parent == nil else {
+            return false
+        }
+        window.center()
+        return true
+    }
+
     // Where a window and its sheet are, or a sheet and its parent, which are always side by side.
     private func group(of window: WindowFrame) -> Range<Int> {
         guard let index = index(of: parent(of: window) ?? window) else {

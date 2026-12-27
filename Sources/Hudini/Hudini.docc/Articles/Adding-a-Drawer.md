@@ -136,5 +136,6 @@ goals.drawBackground = { bounds in
 It takes ``WindowManager/drawerSlideTime``, which is 0.2 seconds. Set it to 0 for a player who doesn't want motion, and
 drawers come and go at once.
 
-<doc:Sample-CityLimits-Style> has two: milestones over a skyline, and one with three tabs. The format has every rule for
+<doc:Sample-CityLimits-Style> has two: milestones over a skyline, and one with three tabs. <doc:Sample-Lemonade-Stand> has a
+pause menu. The format has every rule for
 [drawers](https://github.com/tonytins/Hudini/blob/main/docs/uiscript/UIX.md#drawer).

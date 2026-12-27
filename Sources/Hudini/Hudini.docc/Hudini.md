@@ -42,7 +42,7 @@ rest is up to the game. These are all from Hudini's demo.
 
 @Row {
     @Column {
-        ![A menu of four demos in dark slate, with the first row outlined in amber.](demo-menu)
+        ![A menu of five demos in dark slate, with the first row outlined in amber.](demo-menu)
 
         Hudini's own look
     }

@@ -62,7 +62,7 @@ gives no way back, leave the button off.
 
 Make each window once and open it again when it's wanted. Its text, its scroll position, and where the
 player left it all stay. ``WindowManager/isOpen(_:)`` says whether it's already there, and
-``WindowManager/bringToFront(_:)`` shows it.
+``WindowManager/bringToFront(_:)`` shows it. ``WindowManager/center(_:)`` moves it back to the middle.
 
 If you keep your own windows without a manager, set each one's ``WindowFrame/isInFront``, so the ones
 behind fade.

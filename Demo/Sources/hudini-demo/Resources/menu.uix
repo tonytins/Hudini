@@ -4,13 +4,13 @@
      fills, with its title and its note on top. The host gives the first the keyboard, and Escape
      quits. -->
 <UIScript version="1">
-  <Window width="520" height="434"/>
+  <Window width="520" height="506"/>
 
   <Style name="lead" textColor="text" font="title" fontSize="largeTitle"/>
 
   <Text name="title" x="24" y="20" width="472" height="24" style="lead" text="Hudini demos"/>
   <Text name="intro" x="24" y="50" width="472" height="16" style="dim"
-        text="Four interfaces, built from the same library."/>
+        text="Five interfaces, built from the same library."/>
 
   <Form name="menu" cancel="quit">
     <Button name="simsDemo" x="20" y="82" width="480" height="62"/>
@@ -33,9 +33,14 @@
     <Text name="opalNote" x="36" y="333" width="448" height="16" style="dim"
           text="A desktop where each window has its own menu bar."/>
 
-    <Text name="lookLabel" x="24" y="392" width="44" height="16" style="dim" text="Look"/>
-    <Button name="dark" x="72" y="384" width="70" height="30" text="Dark"/>
-    <Button name="light" x="146" y="384" width="70" height="30" text="Light"/>
-    <Button name="quit" x="400" y="384" width="100" height="30" text="Quit"/>
+    <Button name="lemonadeDemo" x="20" y="370" width="480" height="62"/>
+    <Text name="lemonadeTitle" x="36" y="382" width="448" height="18" style="heading" text="Lemonade Stand"/>
+    <Text name="lemonadeNote" x="36" y="405" width="448" height="16" style="dim"
+          text="The tutorial's game, with a pause menu that slides in."/>
+
+    <Text name="lookLabel" x="24" y="464" width="44" height="16" style="dim" text="Look"/>
+    <Button name="dark" x="72" y="456" width="70" height="30" text="Dark"/>
+    <Button name="light" x="146" y="456" width="70" height="30" text="Light"/>
+    <Button name="quit" x="400" y="456" width="100" height="30" text="Quit"/>
   </Form>
 </UIScript>

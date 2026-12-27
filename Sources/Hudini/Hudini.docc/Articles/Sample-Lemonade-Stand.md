@@ -38,6 +38,20 @@ func followTheSun() {
 }
 ```
 
+### With a pause menu
+
+Hudini's demo has the stand too, with a drawer the tutorial leaves out:
+
+```sh
+swift run --package-path Demo hudini-demo --demo lemonade
+```
+
+![The stand in the evening, paused, with a drawer of buttons on the left.](stand-pause)
+
+Closing the stand's window there only puts it away. The pause menu brings it back to the middle, wherever it was last
+dragged. [`LemonadeStand.swift`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/LemonadeStand.swift)
+has it all, and <doc:Adding-a-Drawer> the parts.
+
 ### Where to look
 
 These are the tutorial's last versions of each file.

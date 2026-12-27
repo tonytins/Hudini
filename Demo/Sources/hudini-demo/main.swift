@@ -1,4 +1,4 @@
-// Hudini's demos. The demo opens on a menu (Menu.swift, Resources/menu.uix) offering four:
+// Hudini's demos. The demo opens on a menu (Menu.swift, Resources/menu.uix) offering five:
 //
 // - The Sims style, the rest of this file: a property chat window over a control panel that
 //   swaps between modes, with a lemonade stand panel that sits inside the live panel or in its own
@@ -13,11 +13,13 @@
 //   menu bar shows its own menus, then the menus of the window in front.
 // - Opal 3.1, in Opal.swift with its documents in Resources/opal: a pretend desktop with a menu bar
 //   inside each window instead.
+// - Lemonade Stand, in LemonadeStand.swift with its documents in Resources/stand: the tutorial's finished
+//   game, with a pause menu that slides in from the side.
 //
-// The city demo and the two desktops can go back to the menu. The Sims demo runs to the end of this file, so
+// All but the Sims demo can go back to the menu. The Sims demo runs to the end of this file, so
 // it can't.
 //
-// Usage: hudini-demo [--demo sims|city|pearos|opal] [--screenshot <file.png>] [--scene <name>] [--pointer <x> <y>]
+// Usage: hudini-demo [--demo sims|city|pearos|opal|lemonade] [--screenshot <file.png>] [--scene <name>] [--pointer <x> <y>]
 //                    [--font <file>] [--monospace-font <file>]
 //
 // --demo skips the menu. A scene also picks its demo, and a screenshot with neither shows the Sims
@@ -31,6 +33,7 @@
 //   citymilestones, cityearned, citymeet, cityadvisors, citysettings, and citylarge. See CityDemo.swift.
 // - PearOS: pearos, pearosmenu, pearoshelp, pearoswindow, and pearosdark. See PearOS.swift.
 // - Opal 3.1: opal, opalmenu, and opalstep. See Opal.swift.
+// - Lemonade Stand: lemonade, lemonadepause, and lemonadeevening. See LemonadeStand.swift.
 // --pointer holds the pointer in place, and a screenshot then waits long enough to show a tooltip.
 // --font draws the interface in a font file, such as a .ttf. The menu shows Hudini's own font, and the
 // city, the Sims demo, and PearOS take theirs from their appearances, which win over --font, so it shows on Opal.
@@ -382,7 +385,7 @@ while let argument = arguments.popFirst() {
         screenshot = path
     case "--demo":
         guard let name = arguments.popFirst(), let demo = DemoChoice(rawValue: name) else {
-            fail("--demo needs sims, city, pearos, or opal")
+            fail("--demo needs sims, city, pearos, opal, or lemonade")
         }
         requestedDemo = demo
     case "--scene":
@@ -406,7 +409,7 @@ while let argument = arguments.popFirst() {
         }
         monospaceFontPath = path
     default:
-        fail("usage: hudini-demo [--demo sims|city|pearos|opal] [--screenshot <file.png>] [--scene <name>] [--pointer <x> <y>] [--font <file>] [--monospace-font <file>]")
+        fail("usage: hudini-demo [--demo sims|city|pearos|opal|lemonade] [--screenshot <file.png>] [--scene <name>] [--pointer <x> <y>] [--font <file>] [--monospace-font <file>]")
     }
 }
 let menuScenes = ["menu", "menulight"]
@@ -426,6 +429,8 @@ if let sceneArgument {
         sceneDemo = .pearos
     } else if opalScenes.contains(sceneArgument) {
         sceneDemo = .opal
+    } else if LemonadeStand.scenes.contains(sceneArgument) {
+        sceneDemo = .lemonade
     } else {
         fail("Unknown scene '\(sceneArgument)'.")
     }
@@ -550,6 +555,8 @@ while let current = demo, current != .sims {
     case .pearos:
         PearOS(baseTheme: InterfaceTheme(font: font, monospaceFont: monospaceFont))
             .run(scene: demoScene, screenshot: screenshot) == .menu
+    case .lemonade:
+        LemonadeStand().run(scene: demoScene, screenshot: screenshot)
     case .opal, .sims:
         // Opal is as old as raylib's pixel font looks.
         Opal(theme: makeOpalTheme(baseTheme: InterfaceTheme(font: font ?? GetFontDefault(), monospaceFont: monospaceFont)))
