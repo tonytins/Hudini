@@ -28,7 +28,7 @@
 // - The city demo's main menu: citymenu, citymenusettings, citycredits, and citylicense. See
 //   CityMenu.swift.
 // - The city demo: city, citybudget, cityconfirm, cityordinances, citylevels, citypetition,
-//   citysettings, and citylarge. See CityDemo.swift.
+//   citymilestones, cityearned, citymeet, cityadvisors, citysettings, and citylarge. See CityDemo.swift.
 // - PearOS: pearos, pearosmenu, pearoshelp, pearoswindow, and pearosdark. See PearOS.swift.
 // - Opal 3.1: opal, opalmenu, and opalstep. See Opal.swift.
 // --pointer holds the pointer in place, and a screenshot then waits long enough to show a tooltip.
@@ -411,7 +411,7 @@ while let argument = arguments.popFirst() {
 }
 let menuScenes = ["menu", "menulight"]
 let simsScenes = ["live", "stats", "options", "stand", "standwindow", "movelot", "accent"]
-let cityScenes = CityMenu.scenes + ["city", "citybudget", "cityconfirm", "cityordinances", "citylevels", "citypetition", "citysettings", "citylarge"]
+let cityScenes = CityMenu.scenes + ["city", "citybudget", "cityconfirm", "cityordinances", "citylevels", "citypetition", "citymilestones", "cityearned", "citymeet", "cityadvisors", "citysettings", "citylarge"]
 let pearScenes = ["pearos", "pearosmenu", "pearoshelp", "pearoswindow", "pearosdark"]
 let opalScenes = ["opal", "opalmenu", "opalstep"]
 if let sceneArgument {

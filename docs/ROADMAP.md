@@ -430,7 +430,10 @@ milestones first. The [design note](design/2026-12-26-drawer.md) has the plan.
   mouse and keys on Linux, over a game and over a HUD shell, with a window and a modal one above.
 - [x] Slide it in and out, with a handle that closes it and a background the game can draw. Checked by
   tests, and with a mouse and keys on Linux, slowed down to see it on its way.
-- [ ] Show drawers in the CityLimits demo, one of them with tabs, and write the guide.
+- [x] Show drawers in the CityLimits demo, one of them with tabs, and write the
+  [guide](https://tonytins.github.io/Hudini/documentation/hudini/adding-a-drawer/). Milestones opens by
+  itself when the city earns something, and Meet opens petitions over it. Checked with a mouse and keys on
+  Linux.
 - [ ] Bring the tutorial's lemonade stand into the demo, with a drawer for its pause menu that brings
   the stand's window back once it's closed.
 

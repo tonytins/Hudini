@@ -89,6 +89,7 @@ of its own, with every element, attribute, and rule.
 
 - <doc:Managing-Windows>
 - <doc:Taking-the-Whole-Screen>
+- <doc:Adding-a-Drawer>
 - <doc:Menus-and-Status-Items>
 
 ### Choosing a Look

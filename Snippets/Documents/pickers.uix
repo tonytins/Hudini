@@ -1,0 +1,15 @@
+<UIScript version="1">
+  <Drawer width="230" height="400" edge="right"/>
+
+  <ToolbarItem name="hereItem" title="Here" tab="here"/>
+  <ToolbarItem name="lookingItem" title="Looking" tab="looking"/>
+
+  <Tab name="here">
+    <List name="pickers" x="12" y="12" width="206" height="376"
+          selectable="true" edgeOffsetTop="12" edgeOffsetBottom="12"/>
+  </Tab>
+  <Tab name="looking">
+    <Text name="nobody" x="12" y="12" width="206" height="16"
+          text="Nobody wants a job today."/>
+  </Tab>
+</UIScript>

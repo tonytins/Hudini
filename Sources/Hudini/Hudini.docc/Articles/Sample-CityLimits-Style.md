@@ -60,6 +60,18 @@ if hudTakesInput {
 ```
 
 - **One window for every question.** `ConfirmWindow` takes the words, and what to do with the answer.
+- **Drawers that slide in from the sides.** Milestones sits over a skyline the demo paints, and opens by itself when the
+  city earns something. Meet has tabs, and opens petitions in a window over it:
+
+![A drawer of milestones on the left of the map, with the tools moved over beside it.](demo-city-drawer)
+
+- **Room for a drawer.** The tools and the overview follow its edge, so they're still in reach:
+
+```swift
+let handle = 20 * windows.drawerProgress
+let isOnLeft = covered.x <= 0
+```
+
 - **Larger text.** The settings grow the interface and leave the map alone.
 - **Tabs, pop-up lists, and a page that scrolls**, which work with no code of the game's.
 
@@ -74,9 +86,11 @@ if hudTakesInput {
 | [`budget.uix`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/city/budget.uix) | A window that leads with one number |
 | [`citypanel.uix`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/city/citypanel.uix) | Tabs, and a title the player can edit |
 | [`petition.uix`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/city/petition.uix) | Stacks that fit words of any length |
+| [`milestones.uix`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/city/milestones.uix) | A drawer whose cards change as they're earned |
+| [`meet.uix`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/city/meet.uix) | A drawer with tabs |
 | [`settings.uix`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/city/settings.uix) | A long page in a `<Scroll>` |
 | [`appearance.xml`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/city/appearance.xml) | One accent, only for what can be clicked or is chosen |
 
 ### Go further
 
-<doc:Taking-the-Whole-Screen> covers the menu, <doc:Managing-Windows> the manager, and <doc:Making-Text-Larger> the scale.
+<doc:Taking-the-Whole-Screen> covers the menu, <doc:Adding-a-Drawer> the drawers, <doc:Managing-Windows> the manager, and <doc:Making-Text-Larger> the scale.

@@ -37,8 +37,9 @@ The demo (`Demo/Sources/hudini-demo`) opens on a menu (`Menu.swift`), in Hudini'
   `appearance.xml`.
 - **CityLimits**-style, `CityDemo.swift`, with its documents in `Resources/city`, and CityLimits' look in
   its `appearance.xml`: HUD panels outside a `WindowManager`, a tool palette that's a `<Grid>`, windows as small classes
-  with their own handlers, a city panel whose tabs switch with no code of the demo's, and settings on a page that
-  scrolls, with a text size that draws the HUD and windows larger. `CityMenu.swift` has its main menu and tabbed credits,
+  with their own handlers, a city panel whose tabs switch with no code of the demo's, settings on a page that
+  scrolls, with a text size that draws the HUD and windows larger, and two drawers: milestones over a skyline of the demo's,
+  and Meet, with tabs. `CityMenu.swift` has its main menu and tabbed credits,
   which are `<Shell>` documents.
 - **PearOS**, `PearOS.swift`, with its documents in `Resources/pearos`: a pretend desktop, a `<Shell>` whose bar shows
   its own menus and the front window's, the shape Distro Tycoon 2 gives its menu bar.

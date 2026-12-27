@@ -2564,7 +2564,7 @@ private func managedFrame(_ body: String = "<TextField name='entry' x='0' y='0' 
     #expect(InterfaceTheme.contrast(theme.backTitleText, theme.backTitleBar) >= 4.5)
 }
 
-@Test(arguments: ["tools", "overview", "status", "budget", "confirm", "demand", "help", "citypanel", "meet", "petition", "opinion", "settings"].map { "city/\($0).uix" }
+@Test(arguments: ["tools", "overview", "status", "budget", "confirm", "demand", "help", "citypanel", "meet", "milestones", "petition", "opinion", "settings"].map { "city/\($0).uix" }
     + ["notes", "lamp", "about", "help"].map { "pearos/\($0).uix" })
 func demoCityAndPearOSDocumentsLoadCleanly(name: String) throws {
     // The city leans on the styles of the appearance its documents share.

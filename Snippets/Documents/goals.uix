@@ -1,0 +1,24 @@
+<UIScript version="1">
+  <Drawer width="230" height="400" minWidth="200" minHeight="160"
+          edge="left"/>
+
+  <Text name="title" x="16" y="16" width="198" height="24"
+        style="heading" text="The Orchard"/>
+  <Scroll name="page" x="0" y="48" width="230" height="352"
+          edgeOffsetTop="48" edgeOffsetBottom="0">
+    <Box name="shadeBox" around="shade" padding="10"/>
+    <Box name="ciderBox" around="cider" padding="10"/>
+    <VStack name="goals" x="26" y="12" width="178" spacing="30">
+      <VStack name="shade">
+        <Text name="shadeName" style="value" text="Some shade"/>
+        <Text name="shadeCount" style="dim" text="0 of 5 trees"/>
+        <ProgressBar name="shadeBar" height="6" maxValue="5"/>
+      </VStack>
+      <VStack name="cider">
+        <Text name="ciderName" style="value" text="Cider season"/>
+        <Text name="ciderCount" style="dim" text="0 of 20 trees"/>
+        <ProgressBar name="ciderBar" height="6" maxValue="20"/>
+      </VStack>
+    </VStack>
+  </Scroll>
+</UIScript>

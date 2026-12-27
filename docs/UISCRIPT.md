@@ -26,6 +26,8 @@ The format has pages of its own here: [UIScript Extended](uiscript/UIX.md) for H
 
 Several windows are in [Managing Windows](https://tonytins.github.io/Hudini/documentation/hudini/managing-windows/), which the README had.
 
+Drawers came later, in [Adding a Drawer](https://tonytins.github.io/Hudini/documentation/hudini/adding-a-drawer/).
+
 ## What Hudini reads
 
 Hudini reads version 1 of the spec, all of it but submenus: a `<Menu>` inside

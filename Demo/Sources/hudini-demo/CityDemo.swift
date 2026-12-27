@@ -15,7 +15,6 @@
 //   - ConfirmWindow (city/confirm.uix) is modal, dims what's behind it, and stacks over the budget.
 //     One window answers every yes-or-no question: whoever asks passes what to do with the answer,
 //     which is how play and an editor could share a window without mode checks.
-//   - MeetWindow (city/meet.uix) lists who's waiting, and a click opens their petition.
 //   - PetitionWindow (city/petition.uix) shows portraits the demo makes, through UIView.setImage,
 //     with words of any length, which its stacks lay out and its window is sized to. An advisor's opinion (city/opinion.uix) opens as a sheet over it:
 //     the petition waits for it, while the city and the other windows go on.
@@ -29,6 +28,10 @@
 //     <Scroll>, which scrolls with no code of the demo's. The demo reads the choices each frame, so
 //     they show at once. Its text size draws the HUD and the windows larger, through an InterfaceScale,
 //     and leaves the map alone. The sizes the screen has no room for can't be picked.
+//   - MilestonesDrawer (city/milestones.uix) and MeetDrawer (city/meet.uix) are drawers, which slide in from the
+//     sides while the city goes on. The first is over a skyline the demo draws, and opens by itself when the city
+//     earns a landmark. The second has tabs, and opens petitions in a window over it. The tools, the overview,
+//     and the minimized windows move out of a drawer's way.
 //
 // It opens on a main menu, with credits, which are shells: documents that take the whole screen. See
 // CityMenu.swift.
@@ -39,7 +42,8 @@
 // Scenes for screenshots: city (windows open, help minimized), citybudget (the budget open),
 // cityconfirm (a confirm stacked over the budget), cityordinances (the city panel on its
 // Ordinances tab, with two passed), citylevels (the same, with an ordinance's list of levels open),
-// citypetition (a petition, with an advisor asked), citysettings (the settings, partway down), and
+// citypetition (a petition over the Meet drawer, with an advisor asked), citymilestones (the milestones),
+// cityearned (the same, opened by a new one), citymeet and cityadvisors (Meet's first and last tabs), citysettings (the settings, partway down), and
 // citylarge (the settings, with the text at 150%).
 
 import Foundation
@@ -123,6 +127,7 @@ func grouped(_ number: Int) -> String {
 /// What one square of the map holds.
 enum Tile: Equatable {
     case water, land, trees, residential, commercial, industrial, road, park
+    case landmark(Landmark)
 
     var color: Color {
         switch self {
@@ -134,6 +139,7 @@ enum Tile: Equatable {
         case .industrial: Color(r: 205, g: 175, b: 80, a: 255)
         case .road: Color(r: 70, g: 70, b: 74, a: 255)
         case .park: Color(r: 120, g: 196, b: 110, a: 255)
+        case .landmark: Color(r: 236, g: 232, b: 220, a: 255)
         }
     }
 
@@ -142,12 +148,51 @@ enum Tile: Equatable {
         case .residential: "R"
         case .commercial: "C"
         case .industrial: "I"
+        case let .landmark(landmark): String(landmark.title.prefix(1))
         default: nil
         }
     }
 
     var isZone: Bool {
         self == .residential || self == .commercial || self == .industrial
+    }
+}
+
+/// A building the city earns the right to put up. Its raw value starts its controls' names in
+/// city/milestones.uix.
+enum Landmark: String, CaseIterable {
+    case clockTower, garden, stadium, seaport
+
+    var title: String {
+        switch self {
+        case .clockTower: "Clock Tower"
+        case .garden: "Botanic Garden"
+        case .stadium: "Stadium"
+        case .seaport: "Seaport"
+        }
+    }
+
+    var cost: Int {
+        switch self {
+        case .clockTower: 500
+        case .garden: 800
+        case .stadium: 3_000
+        case .seaport: 5_000
+        }
+    }
+
+    /// How many people the city needs, or parks for the garden.
+    var goal: Int {
+        switch self {
+        case .clockTower: 300
+        case .garden: 10
+        case .stadium: 1_000
+        case .seaport: 2_500
+        }
+    }
+
+    var measure: String {
+        self == .garden ? "park tiles" : "people"
     }
 }
 
@@ -206,6 +251,8 @@ final class City {
     var roadFunding: Float = 100
     var parkFunding: Float = 100
     private(set) var demand: (residential: Float, commercial: Float, industrial: Float) = (0.6, 0.4, 0.5)
+    /// The landmarks the city may build. One stays earned if the city shrinks.
+    private(set) var earned: Set<Landmark> = []
 
     init() {
         tiles = (0..<(City.width * City.height)).map { index in
@@ -234,6 +281,7 @@ final class City {
         set(.park, 27, 25)
         set(.park, 28, 25)
         updateDemand()
+        noteEarned()
     }
 
     func tile(_ x: Int, _ y: Int) -> Tile {
@@ -262,7 +310,34 @@ final class City {
         set(tool.tile, x, y)
         funds -= tool.cost
         updateDemand()
+        noteEarned()
         return true
+    }
+
+    /// Puts up an earned landmark, if the city can afford it and doesn't have one.
+    func build(_ landmark: Landmark, _ x: Int, _ y: Int) -> Bool {
+        guard earned.contains(landmark), !has(landmark), tile(x, y) != .water, funds >= landmark.cost else {
+            return false
+        }
+        set(.landmark(landmark), x, y)
+        funds -= landmark.cost
+        updateDemand()
+        return true
+    }
+
+    func has(_ landmark: Landmark) -> Bool {
+        tiles.contains(.landmark(landmark))
+    }
+
+    /// How much of a landmark's goal the city has now.
+    func progress(toward landmark: Landmark) -> Int {
+        landmark == .garden ? count(.park) : population
+    }
+
+    private func noteEarned() {
+        for landmark in Landmark.allCases where progress(toward: landmark) >= landmark.goal {
+            earned.insert(landmark)
+        }
     }
 
     var date: String {
@@ -305,6 +380,7 @@ final class City {
             year += 1
         }
         updateDemand()
+        noteEarned()
     }
 
     private func updateDemand() {
@@ -397,7 +473,8 @@ final class PetitionWindow {
         let opinions: [String]
     }
 
-    private struct Advisor {
+    struct Advisor {
+        /// Its button's name in the petition, which also starts its controls' names in city/meet.uix.
         let button: String
         let name: String
         let portrait: Texture2D
@@ -408,11 +485,13 @@ final class PetitionWindow {
     // An advisor's view, a sheet over the petition: the petition waits, and the city doesn't.
     private let opinion: UIView
     let opinionFrame: WindowFrame
-    private let advisors: [Advisor]
+    let advisors: [Advisor]
     private let petitions: [Petition]
     private var shown = 0
     // The petitions nobody has answered yet, by their places in `petitions`.
     private var waiting: [Int]
+    /// What the player told each petitioner, oldest first.
+    private(set) var answers: [String] = []
     /// Told when the player answers one.
     var onAnswer: () -> Void = {}
 
@@ -533,6 +612,8 @@ final class PetitionWindow {
         case "agree", "turnDown":
             // The demo's city only takes note: a real one would pass the petition or not.
             waiting.removeAll { $0 == shown }
+            let wanted = petitions[shown].wanted
+            answers.append("\(name == "agree" ? "Agreed to" : "Turned down") \(wanted)")
             windows.close(frame)
             onAnswer()
         default:
@@ -561,23 +642,26 @@ final class PetitionWindow {
     }
 }
 
-/// Who's waiting to see the mayor. A click on one opens their petition.
-final class MeetWindow {
+/// Who the mayor can meet, in a drawer with tabs. A click on someone waiting opens their petition over it.
+final class MeetDrawer {
     let frame: WindowFrame
     private let view: UIView
     private let petition: PetitionWindow
 
     init(theme: InterfaceTheme, petition: PetitionWindow) {
         view = makeCityView(loadCityScript(named: "meet"), theme: theme)
-        frame = WindowFrame(view: view, title: "Petitions")
-        frame.showsMinimizeButton = true
+        frame = WindowFrame(view: view)
         self.petition = petition
-        petition.onAnswer = { [unowned self] in showWaiting() }
-        showWaiting()
+        for advisor in petition.advisors {
+            view.setImage(advisor.portrait, named: advisor.button + "Portrait")
+            view.setText(advisor.name, named: advisor.button + "Name")
+        }
+        petition.onAnswer = { [unowned self] in showPetitions() }
+        showPetitions()
     }
 
-    func open(in windows: WindowManager, at start: Vector2? = nil) {
-        windows.open(frame, at: start) { [unowned self, unowned windows] event in
+    func open(in windows: WindowManager) {
+        windows.openDrawer(frame) { [unowned self, unowned windows] event in
             switch event {
             // A click opens a petition at once, but an arrow key only chooses one, for Enter to open.
             case .view(.selected(control: "waiting", index: _, item: _)):
@@ -587,9 +671,39 @@ final class MeetWindow {
             // Enter, or a quick second click on a row, which is a double-click.
             case .view(.submitted(control: "waiting", text: _)):
                 openPicked(in: windows)
+            // Its handle, or Escape.
+            case .closeRequested:
+                windows.closeDrawer()
             default:
-                handleCloseAndMinimize(event, of: frame, in: windows)
+                break
             }
+        }
+    }
+
+    /// Has the advisors say how the city is doing.
+    func show(_ city: City) {
+        let balance = city.balance
+        view.setText(
+            balance < 0
+                ? "We lose \(signed(-balance).dropFirst()) a month. Taxes or upkeep, Mayor. Pick one."
+                : "We're \(signed(balance).dropFirst()) ahead each month. I may smile.",
+            named: "treasurerWords"
+        )
+        let wanted = max(city.demand.residential, city.demand.commercial, city.demand.industrial)
+        let zone = wanted == city.demand.residential ? "homes" : wanted == city.demand.commercial ? "shops" : "industry"
+        view.setText("If you're zoning, make it \(zone). That's what people ask me for.", named: "plannerWords")
+        view.setText("\(grouped(city.population)) people, and I know most of them. Quiet week.", named: "sheriffWords")
+    }
+
+    /// Switches to a tab, for a scene.
+    func showTab(_ item: String) {
+        view.setSelected(true, named: item)
+    }
+
+    // The portraits are the petition's, which unloads them.
+    func forgetPortraits() {
+        for advisor in petition.advisors {
+            view.setImage(nil, named: advisor.button + "Portrait")
         }
     }
 
@@ -602,19 +716,151 @@ final class MeetWindow {
         petition.open(row: row, in: windows)
     }
 
-    private func showWaiting() {
+    private func showPetitions() {
         let summaries = petition.summaries
         view.list(named: "waiting")?.items = summaries
         view.setHidden(summaries.isEmpty, named: "heading")
         view.setHidden(summaries.isEmpty, named: "waiting")
         view.setHidden(!summaries.isEmpty, named: "nobody")
-        refit()
+        view.list(named: "answered")?.items = petition.answers
+        view.setHidden(petition.answers.isEmpty, named: "answered")
+        view.setHidden(!petition.answers.isEmpty, named: "noAnswers")
+    }
+}
+
+/// The landmarks the city has earned and is working toward, in a drawer over a skyline of the demo's own.
+final class MilestonesDrawer {
+    let frame: WindowFrame
+    private let view: UIView
+    // The landmark the drawer was opened for, whose card says so until it's opened again.
+    private var news: Landmark?
+
+    init(theme: InterfaceTheme) {
+        view = makeCityView(loadCityScript(named: "milestones"), theme: theme)
+        frame = WindowFrame(view: view)
+        // The skyline stays where it is while the cards scroll over it.
+        frame.drawBackground = drawDusk
+        frame.drawRegion = { name, bounds in
+            if name == "sign" {
+                drawSign(in: bounds)
+            }
+        }
     }
 
-    /// Fits the window to its words again, as ``PetitionWindow/refit()`` does.
-    func refit() {
-        view.setWindowSize(Vector2(x: view.windowSize.x, y: view.fittingHeight(margin: 12)))
+    /// Opens the drawer, at the card of a landmark that was just earned, if there is one.
+    ///
+    /// - Parameters:
+    ///   - windows: What runs the drawer.
+    ///   - news: The landmark just earned.
+    ///   - build: What to do when the player picks one to build.
+    func open(in windows: WindowManager, news: Landmark? = nil, build: @escaping (Landmark) -> Void) {
+        self.news = news
+        if let news {
+            view.scrollIntoView(news.rawValue + "Build")
+        }
+        windows.openDrawer(frame) { [unowned windows] event in
+            switch event {
+            case let .view(.pressed(control: name)):
+                if let landmark = Landmark.allCases.first(where: { $0.rawValue + "Build" == name }) {
+                    build(landmark)
+                }
+            // Its handle, or Escape.
+            case .closeRequested:
+                windows.closeDrawer()
+            default:
+                break
+            }
+        }
     }
+
+    func show(_ city: City) {
+        view.setText(city.name, named: "cityName")
+        view.setText("Population \(grouped(city.population))", named: "population")
+        for landmark in Landmark.allCases {
+            show(landmark, in: city)
+        }
+    }
+
+    private func show(_ landmark: Landmark, in city: City) {
+        let name = landmark.rawValue
+        let isEarned = city.earned.contains(landmark)
+        let isBuilt = city.has(landmark)
+        let done = min(city.progress(toward: landmark), landmark.goal)
+        view.setHidden(isEarned, named: name + "Locked")
+        view.setHidden(!isEarned, named: name + "Earned")
+        view.setHidden(isEarned, named: name + "Progress")
+        view.setHidden(!isEarned || isBuilt, named: name + "Build")
+        view.setDisabled(city.funds < landmark.cost, named: name + "Build")
+        view.setValue(Float(done) / Float(landmark.goal), named: name + "Progress")
+        view.setStyle(isEarned ? "earnedName" : "lockedName", named: name + "Name")
+        view.setStyle(isEarned ? "earnedStatus" : "lockedStatus", named: name + "Status")
+        view.setText(landmark == news ? "\(landmark.title) Approved" : landmark.title, named: name + "Name")
+        let status = if !isEarned {
+            "\(grouped(done)) of \(grouped(landmark.goal)) \(landmark.measure)"
+        } else if isBuilt {
+            "In the city"
+        } else if city.funds < landmark.cost {
+            "$\(grouped(landmark.cost)) to build, more than the city has"
+        } else {
+            "$\(grouped(landmark.cost)) to build"
+        }
+        view.setText(status, named: name + "Status")
+    }
+}
+
+// A town at dusk: a sky, two rows of buildings with a few lit windows, the sign's posts, and a road with a taxi.
+private func drawDusk(in bounds: Rectangle) {
+    func fill(_ x: Float, _ y: Float, _ width: Float, _ height: Float, _ color: Color) {
+        DrawRectangleRec(Rectangle(x: bounds.x + x, y: bounds.y + y, width: width, height: height), color)
+    }
+    let ground = bounds.height - 52
+    fill(0, 0, bounds.width, bounds.height, Color(r: 76, g: 92, b: 186, a: 255))
+    fill(0, bounds.height * 0.3, bounds.width, bounds.height, Color(r: 64, g: 78, b: 166, a: 255))
+    let rows: [(share: Float, width: Float, color: Color)] = [
+        (0.55, 46, Color(r: 52, g: 64, b: 144, a: 255)),
+        (0.34, 62, Color(r: 38, g: 48, b: 112, a: 255)),
+    ]
+    for (rowIndex, row) in rows.enumerated() {
+        for index in 0...Int(bounds.width / row.width) {
+            // Any repeating mix of heights and lights will do.
+            let mix = (index * 37) + (index * index * 11) + (rowIndex * 23)
+            let tall = ground * row.share * (0.5 + (Float(mix % 100) / 200))
+            let left = Float(index) * row.width
+            fill(left, ground - tall, row.width - 3, tall, row.color)
+            for light in 0..<3 where (mix + light) % 2 == 0 {
+                fill(left + 10 + (Float(light) * 14), ground - tall + 14 + (Float((mix * (light + 3)) % 60)), 5, 6, Color(r: 255, g: 210, b: 63, a: 255))
+            }
+        }
+    }
+    for post in [bounds.width * 0.22, bounds.width * 0.78] {
+        fill(post - 4, 100, 8, ground - 96, Color(r: 150, g: 160, b: 178, a: 255))
+        fill(post - 4, 100, 3, ground - 96, Color(r: 184, g: 192, b: 206, a: 255))
+    }
+    fill(0, ground, bounds.width, 12, Color(r: 44, g: 120, b: 62, a: 255))
+    fill(0, ground + 12, bounds.width, 40, Color(r: 58, g: 60, b: 70, a: 255))
+    for dash in 0...Int(bounds.width / 40) {
+        fill((Float(dash) * 40) + 6, ground + 31, 22, 3, Color(r: 255, g: 210, b: 63, a: 255))
+    }
+    // The taxi drives off the right side and comes back on the left.
+    let taxi = Float((GetTime() * 28).truncatingRemainder(dividingBy: Double(bounds.width + 120))) - 60
+    let yellow = Color(r: 255, g: 205, b: 40, a: 255)
+    fill(taxi, ground + 25, 50, 12, yellow)
+    fill(taxi + 11, ground + 16, 27, 10, yellow)
+    fill(taxi + 14, ground + 18, 9, 7, Color(r: 44, g: 58, b: 110, a: 255))
+    fill(taxi + 26, ground + 18, 9, 7, Color(r: 44, g: 58, b: 110, a: 255))
+    for wheel in [taxi + 11, taxi + 39] {
+        DrawCircleV(Vector2(x: bounds.x + wheel, y: bounds.y + ground + 38), 5, Color(r: 24, g: 26, b: 32, a: 255))
+    }
+}
+
+// A green road sign with a white line inside its edge. The document writes on it.
+private func drawSign(in bounds: Rectangle) {
+    let inner = Rectangle(x: bounds.x + 4, y: bounds.y + 4, width: bounds.width - 8, height: bounds.height - 8)
+    let face = Rectangle(x: bounds.x + 6, y: bounds.y + 6, width: bounds.width - 12, height: bounds.height - 12)
+    let green = Color(r: 23, g: 99, b: 58, a: 255)
+    DrawRectangleRounded(bounds, 0.18, 8, green)
+    DrawRectangleRounded(inner, 0.16, 8, .white)
+    DrawRectangleRounded(face, 0.14, 8, green)
 }
 
 /// The budget: taxes and funding, in a modal window that pauses the city.
@@ -754,12 +1000,16 @@ final class HelpWindow {
             Click the funds in the status bar for the budget. The city pauses while it's open, as it \
             does for every modal window.
 
+            Milestones shows what the city can earn, and opens by itself when it does. Meet shows who \
+            wants to see you. Both slide in from the side, and the city goes on. Their handles or Escape \
+            put them away, and so does picking a tool.
+
             The City, Demand, and Help windows stay open beside the map. Drag them by their title bars, \
             and minimize them with the orange button. They wait as icons above the status bar.
 
             Drag this window's bottom-right corner to resize it.
 
-            Press Escape to leave for the demo menu.
+            With nothing open to put away, Escape asks to leave for the main menu.
             """,
             named: "helpText"
         )
@@ -1108,10 +1358,15 @@ final class CityDemo {
     private let help: HelpWindow
     private let cityPanel: CityPanelWindow
     private let petition: PetitionWindow
-    private let meet: MeetWindow
+    private let meet: MeetDrawer
+    private let milestones: MilestonesDrawer
     private let settingsWindow: SettingsWindow
 
     private var tool = Tool.residential
+    // The landmark the next click on the map puts up, in place of the tool.
+    private var placing: Landmark?
+    // What the city had earned when the milestones last opened for it.
+    private var announced: Set<Landmark>
     private var speed = 1
     private var monthClock: Float = 0
     private var isPainting = false
@@ -1146,7 +1401,9 @@ final class CityDemo {
         help = HelpWindow(theme: theme)
         cityPanel = CityPanelWindow(theme: theme, city: city)
         petition = PetitionWindow(theme: theme)
-        meet = MeetWindow(theme: theme, petition: petition)
+        meet = MeetDrawer(theme: theme, petition: petition)
+        milestones = MilestonesDrawer(theme: theme)
+        announced = city.earned
         settingsWindow = SettingsWindow(theme: theme, confirm: confirm, settings: settings)
         choose(.residential)
         setSpeed(1)
@@ -1159,11 +1416,14 @@ final class CityDemo {
 
     /// Runs the demo until the player leaves or the window closes. A `scene` sets up what a
     /// screenshot shows: city, citybudget, cityconfirm, cityordinances, citylevels,
-    /// citypetition, citysettings, or citylarge.
+    /// citypetition, citymilestones, cityearned, citymeet, cityadvisors, citysettings, or citylarge.
     func run(scene: String?, screenshot: String?) -> CityDemoEnding {
         SetWindowTitle("Hudini Demo - CityLimits Style")
         setUp(scene: scene)
-        defer { petition.unload() }
+        defer {
+            meet.forgetPortraits()
+            petition.unload()
+        }
         var frameCount = 0
         while !WindowShouldClose() {
             update()
@@ -1182,8 +1442,12 @@ final class CityDemo {
 
     private func setUp(scene: String?) {
         keepWindowsAboveStatusBar()
+        // A picture shows a drawer in place, and a player sees it slide.
+        windows.drawerSlideTime = scene == nil ? 0.2 : 0
         let width = screen.x
-        cityPanel.open(in: windows, at: Vector2(x: 130, y: 70))
+        // Clear of the town, and nearly clear of both drawers.
+        let isOutOfTheWay = [nil, "citymilestones", "cityearned", "citymeet", "cityadvisors"].contains(scene)
+        cityPanel.open(in: windows, at: isOutOfTheWay ? Vector2(x: 328, y: 478) : Vector2(x: 130, y: 70))
         demand.open(in: windows, at: Vector2(x: width - 216, y: 226))
         help.open(in: windows, at: Vector2(x: width - 336, y: 340))
         switch scene {
@@ -1204,8 +1468,9 @@ final class CityDemo {
             cityPanel.openLevels(of: "clinics")
         case "citypetition":
             windows.minimize(help.frame)
-            meet.open(in: windows, at: Vector2(x: 40, y: 500))
-            petition.open(row: 0, in: windows, at: Vector2(x: 380, y: 250))
+            windows.minimize(demand.frame)
+            meet.open(in: windows)
+            petition.open(row: 0, in: windows, at: Vector2(x: 300, y: 250))
             petition.ask("planner", in: windows)
         case "citysettings":
             windows.minimize(help.frame)
@@ -1215,9 +1480,30 @@ final class CityDemo {
             windows.minimize(help.frame)
             settingsWindow.open(in: windows, at: Vector2(x: 380, y: 270))
             settingsWindow.pick(textSize: InterfaceScale(1.5))
+        case "citymilestones":
+            putAwayWindows()
+            openMilestones()
+        case "cityearned":
+            putAwayWindows()
+            for x in 27...34 {
+                city.apply(.park, x, 26)
+            }
+            announceEarned()
+        case "citymeet", "cityadvisors":
+            putAwayWindows()
+            meet.open(in: windows)
+            meet.showTab(scene == "citymeet" ? "waitingTab" : "advisorsTab")
+        case nil:
+            putAwayWindows()
         default:
             windows.minimize(help.frame)
         }
+    }
+
+    // The windows that wait as icons when a city starts.
+    private func putAwayWindows() {
+        windows.minimize(demand.frame)
+        windows.minimize(help.frame)
     }
 
     // MARK: Text size
@@ -1234,11 +1520,10 @@ final class CityDemo {
             show(theme, in: view, at: scale)
         }
         for frame in [confirm.frame, budget.frame, demand.frame, help.frame, cityPanel.frame, petition.frame,
-                      petition.opinionFrame, meet.frame, settingsWindow.frame] {
+                      petition.opinionFrame, meet.frame, milestones.frame, settingsWindow.frame] {
             show(theme, in: frame, at: scale)
         }
         petition.refit()
-        meet.refit()
     }
 
     // MARK: Layout
@@ -1248,12 +1533,23 @@ final class CityDemo {
         scale.screenSize
     }
 
+    // The left and right of what a drawer and its handle leave of the screen. The tools, the overview, and the icons
+    // keep to it, so they move aside as a drawer comes in, and the player can still pick a tool.
+    private var clearSides: (left: Float, right: Float) {
+        guard let covered = windows.drawerBounds else {
+            return (0, screen.x)
+        }
+        let handle = 20 * windows.drawerProgress
+        let isOnLeft = covered.x <= 0
+        return isOnLeft ? (covered.x + covered.width + handle, screen.x) : (0, covered.x - handle)
+    }
+
     private var toolsOrigin: Vector2 {
-        Vector2(x: 8, y: 8)
+        Vector2(x: clearSides.left + 8, y: 8)
     }
 
     private var overviewOrigin: Vector2 {
-        Vector2(x: screen.x - 216, y: 8)
+        Vector2(x: clearSides.right - 216, y: 8)
     }
 
     private var statusOrigin: Vector2 {
@@ -1283,9 +1579,10 @@ final class CityDemo {
     // A row along the status bar, and more above it when there isn't room for them all.
     private func iconBounds(_ index: Int) -> Rectangle {
         let step = Vector2(x: Self.iconSize.x + 6, y: Self.iconSize.y + 6)
-        let perRow = max(1, Int((screen.x - 8) / step.x))
+        let (left, right) = clearSides
+        let perRow = max(1, Int((right - left - 8) / step.x))
         return Rectangle(
-            x: 8 + (Float(index % perRow) * step.x),
+            x: left + 8 + (Float(index % perRow) * step.x),
             y: statusOrigin.y - (Float((index / perRow) + 1) * step.y),
             width: Self.iconSize.x,
             height: Self.iconSize.y
@@ -1342,8 +1639,15 @@ final class CityDemo {
                 windows.restore(pressedIcon)
             }
         }
-        if isPressed, hudTakesInput, pressedIcon == nil, !isOverHUD(pointer), tile(at: mapPointer) != nil {
-            isPainting = true
+        if isPressed, hudTakesInput, pressedIcon == nil, !isOverHUD(pointer), let square = tile(at: mapPointer) {
+            if let placing {
+                // One click, one landmark. The tool from before comes back once it's up.
+                if city.build(placing, square.x, square.y) {
+                    choose(tool)
+                }
+            } else {
+                isPainting = true
+            }
         }
         if !IsMouseButtonDown(.left) {
             isPainting = false
@@ -1354,7 +1658,7 @@ final class CityDemo {
 
         // The Escape that closes an open list or answers a window isn't also asking to leave.
         if IsKeyPressed(.escape), !windows.hasModal, !windows.tookInput, !wasTyping {
-            leave()
+            putAwayOrLeave()
         }
 
         // Every modal window pauses the city, as in CityLimits.
@@ -1369,6 +1673,36 @@ final class CityDemo {
             tickerOffset += GetFrameTime() * settings.newsSpeed.pixelsPerSecond
         }
         showCity()
+    }
+
+    // Escape puts away what's open first. A drawer hears of it itself only while it has the keyboard, which a window
+    // in front keeps from it, so the demo closes it then.
+    private func putAwayOrLeave() {
+        if windows.closeDrawer() {
+            return
+        }
+        if placing != nil {
+            choose(tool)
+        } else {
+            leave()
+        }
+    }
+
+    private func openMilestones(news: Landmark? = nil) {
+        milestones.show(city)
+        milestones.open(in: windows, news: news) { [unowned self] landmark in
+            place(landmark)
+        }
+    }
+
+    // Opens the milestones when something is earned, once the player isn't in the middle of something else.
+    private func announceEarned() {
+        guard city.earned != announced, !isPainting, !windows.hasModal, windows.drawer == nil else {
+            return
+        }
+        let news = Landmark.allCases.first { city.earned.contains($0) && !announced.contains($0) }
+        announced = city.earned
+        openMilestones(news: news)
     }
 
     // Asks first, unless the player chose not to be.
@@ -1386,6 +1720,7 @@ final class CityDemo {
         for case let .pressed(control: name) in tools.update(at: toolsOrigin) {
             if let chosen = Tool(rawValue: name) {
                 choose(chosen)
+                windows.closeDrawer()
             }
         }
         for case let .pressed(control: name) in overview.update(at: overviewOrigin) {
@@ -1393,7 +1728,11 @@ final class CityDemo {
             case "openCity": cityPanel.open(in: windows)
             case "openDemand": demand.open(in: windows)
             case "openHelp": help.open(in: windows)
-            case "openPetitions": meet.open(in: windows)
+            // Pressed again, it puts its drawer away.
+            case "openMilestones" where windows.drawer === milestones.frame: windows.closeDrawer()
+            case "openMeet" where windows.drawer === meet.frame: windows.closeDrawer()
+            case "openMilestones": openMilestones()
+            case "openMeet": meet.open(in: windows)
             case "openSettings": settingsWindow.open(in: windows)
             default: break
             }
@@ -1411,11 +1750,23 @@ final class CityDemo {
 
     private func choose(_ chosen: Tool) {
         tool = chosen
+        placing = nil
         for each in Tool.allCases {
             tools.setSelected(each == chosen, named: each.rawValue)
         }
         tools.setText(chosen.label, named: "toolName")
         tools.setText("$\(chosen.cost) a tile", named: "toolCost")
+    }
+
+    // The drawer makes room for the map, and the next click there builds the landmark.
+    private func place(_ landmark: Landmark) {
+        placing = landmark
+        for each in Tool.allCases {
+            tools.setSelected(false, named: each.rawValue)
+        }
+        tools.setText(landmark.title, named: "toolName")
+        tools.setText("$\(grouped(landmark.cost))", named: "toolCost")
+        windows.closeDrawer()
     }
 
     private func setSpeed(_ chosen: Int) {
@@ -1435,6 +1786,9 @@ final class CityDemo {
         status.setText(windows.hasModal ? "Paused" : ["Paused", "Normal", "Fast"][speed], named: "state")
         demand.show(city)
         cityPanel.show(city)
+        meet.show(city)
+        milestones.show(city)
+        announceEarned()
     }
 
     // MARK: Drawing
