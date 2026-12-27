@@ -203,6 +203,7 @@ enum UIScriptParser {
         var windowElement: Element?
         var panelEdge: UIScript.PanelEdge?
         var panelStyle: String?
+        var drawer: UIScript.Drawer?
         var shell: UIScript.Shell?
         var titleFieldLine = 0
         // The first title bar, tab, sidebar, or pane element, which a panel refuses wherever it
@@ -397,7 +398,7 @@ enum UIScriptParser {
         for element in elements {
             let reader = AttributeReader(element)
             switch element.name {
-            case "Window", "Panel", "Shell", "StatusItem":
+            case "Window", "Panel", "Drawer", "Shell", "StatusItem":
                 if let windowElement {
                     guard windowElement.name == element.name else {
                         throw UIScriptError.conflictingElements(
@@ -409,8 +410,11 @@ enum UIScriptParser {
                 windowElement = element
                 if element.name == "Panel" {
                     window = try makeFixedWindow(reader)
-                    panelEdge = try makePanelEdge(reader)
+                    panelEdge = try makeEdge(reader)
                     panelStyle = reader.string("style")
+                } else if element.name == "Drawer" {
+                    window = try makeFixedWindow(reader)
+                    drawer = UIScript.Drawer(edge: try makeEdge(reader), style: reader.string("style"))
                 } else if element.name == "Shell" {
                     window = try makeFixedWindow(reader)
                     shell = UIScript.Shell(isModal: try reader.boolean("modal") ?? false, style: reader.string("style"))
@@ -525,6 +529,9 @@ enum UIScriptParser {
         if panelEdge != nil, let firstWindowOnlyElement {
             throw UIScriptError.notAllowedInPanel(firstWindowOnlyElement.name, line: firstWindowOnlyElement.line)
         }
+        if drawer != nil, let element = elements.first(where: { Self.notInDrawers.contains($0.name) }) {
+            throw UIScriptError.notAllowedInDrawer(element.name, line: element.line)
+        }
         if shell != nil, titleField != nil {
             throw UIScriptError.notAllowedInShell("TitleField", line: titleFieldLine)
         }
@@ -555,6 +562,7 @@ enum UIScriptParser {
             window: window,
             panelEdge: panelEdge,
             panelStyle: panelStyle,
+            drawer: drawer,
             shell: shell,
             resources: UIScript.Resources(images: images, strings: strings),
             styles: styles,
@@ -577,6 +585,9 @@ enum UIScriptParser {
     /// The elements outside the controls that may hold others. A grid, form, stack, and scroll do too,
     /// which `readContent` checks.
     private static let holders: Set<String> = ["Tab", "Pane", "Sidebar", "Menu"]
+
+    /// What a drawer has nowhere to show. Its toolbar items and tabs go in a bar across its top.
+    private static let notInDrawers: Set<String> = ["TitleField", "Sidebar", "Pane", "Menu", "MenuItem", "MenuSeparator"]
 
     /// Reads a menu in the bar and the items and separators it holds. A `role` this reader doesn't
     /// know is ignored and listed, so the menu shows as the document's own.
@@ -751,9 +762,10 @@ enum UIScriptParser {
         try makeWindow(reader, isResizable: false)
     }
 
-    private static func makePanelEdge(_ reader: AttributeReader) throws -> UIScript.PanelEdge {
+    /// Reads the edge of the screen a panel or drawer is against, one of those its kind may have.
+    private static func makeEdge<Edge: RawRepresentable<String>>(_ reader: AttributeReader) throws -> Edge {
         let value = try reader.requiredString("edge")
-        guard let edge = UIScript.PanelEdge(rawValue: value) else {
+        guard let edge = Edge(rawValue: value) else {
             throw reader.invalid("edge", value)
         }
         return edge

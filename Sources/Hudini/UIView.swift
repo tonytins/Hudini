@@ -1243,15 +1243,15 @@ public final class UIView {
     /// `origin`.
     ///
     /// Use this to keep a click on the interface from also reaching the game
-    /// behind it. Boxes count, and so does the whole of a modal shell, or of a panel or shell whose document gives
-    /// it a style. What's on a scrolling page counts where the page shows it, and all of a page that has a scroll bar does. A
+    /// behind it. Boxes count, and so does the whole of a drawer or a modal shell, or of a panel or shell whose
+    /// document gives it a style. What's on a scrolling page counts where the page shows it, and all of a page that has a scroll bar does. A
     /// background the host draws itself is not part of the view.
     ///
     /// - Parameters:
     ///   - point: The point to test, in screen coordinates.
     ///   - origin: The view's top-left corner.
     public func containsPoint(_ point: Vector2, origin: Vector2) -> Bool {
-        let isAllOne = script.panelStyle != nil || script.shell?.style != nil || script.shell?.isModal == true
+        let isAllOne = script.drawer != nil || script.panelStyle != nil || script.shell?.style != nil || script.shell?.isModal == true
         if isAllOne, CheckCollisionPointRec(point, wholeBounds(at: origin)) {
             return true
         }

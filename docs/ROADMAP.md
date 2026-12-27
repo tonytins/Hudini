@@ -425,7 +425,7 @@ milestones first. The [design note](design/2026-12-26-drawer.md) has the plan.
 - [x] Take the rule for who has the keyboard out of `WindowManager`, so a drawer is one more layer
   rather than one more case. Checked by tests, and with a mouse and keys on Linux, where a shell and
   its windows did the same before and after.
-- [ ] Read `<Drawer>`, with a window's tabs and toolbar items.
+- [x] Read `<Drawer>`, with a window's tabs and toolbar items. Checked by tests.
 - [ ] Run one in `WindowManager`, over the shell and under the windows.
 - [ ] Slide it in and out, with a handle that closes it and a background the game can draw.
 - [ ] Show drawers in the CityLimits demo, one of them with tabs, and write the guide.

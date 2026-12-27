@@ -74,8 +74,8 @@ Hudini's demo documents, in `Demo/Sources/hudini-demo/Resources`, are complete e
 
 ## Window
 
-Exactly one `<Window>` is required, unless the document describes a [panel](#panel), a [shell](#shell), or a
-[status item](#status-items) instead. It gives the interface's size in pixels, not counting its title bar or its
+Exactly one `<Window>` is required, unless the document describes a [panel](#panel), a [drawer](#drawer),
+a [shell](#shell), or a [status item](#status-items) instead. It gives the interface's size in pixels, not counting its title bar or its
 [sidebar](#sidebar).
 
 | Attribute | Required | Value |
@@ -143,6 +143,61 @@ A host that shows panels:
 
 A panel is where a document's interface goes on the screen. The views a host draws inside it, or inside each other,
 are up to the host.
+
+## Drawer
+
+A document can describe a drawer in place of a window: a tall panel that slides in from the left or right of the screen,
+over the game, which goes on beside it. A city's milestones, a friends list, or a pause menu can be one.
+
+```xml
+<UIScript version="1">
+  <Drawer width="300" height="500" edge="left"/>
+
+  <ToolbarItem name="friendsItem" title="Friends" tab="friends"/>
+  <ToolbarItem name="requestsItem" title="Requests" tab="requests"/>
+
+  <Tab name="friends">
+    <List name="people" x="12" y="12" width="276" height="476"
+          edgeOffsetTop="12" edgeOffsetBottom="12"/>
+  </Tab>
+  <Tab name="requests">
+    <Text name="none" x="12" y="12" width="276" height="16" text="Nobody new"/>
+  </Tab>
+</UIScript>
+```
+
+`<Drawer>` takes the place of `<Window>`: a document has exactly one of the two.
+
+| Attribute | Required | Value |
+| --- | --- | --- |
+| `width`, `height` | Yes | The size it's designed at, as a window's: its bar isn't counted. Both must be positive. The host keeps the width, and makes it as tall as its room. |
+| `minWidth`, `minHeight` | No | The smallest size it lays out at, as a window's. Give both or neither. |
+| `edge` | Yes | `left` or `right`, in lowercase: the side of the screen it slides in from and stays against. |
+| `style` | No | The name of a `<Style>` for its background, and for the line along the side that faces the game. Without one, it has the theme's. |
+
+Rules:
+
+- An `edge` other than `left` or `right` refuses the document.
+- A drawer can have toolbar items and [tabs](#tabs), as a window can. They go in a bar of its own, and a drawer without
+  toolbar items has none.
+- It has no title, sidebar, or menus, so a title field, a sidebar, a pane, or anything of a menu's refuses the document.
+- A form in one takes no `default` or `cancel`, as in a panel. The game goes on beside a drawer, and may have opened it
+  while the player was busy, so Enter would press something they hadn't read.
+- It has no grip, so `resizable` is ignored and listed.
+- A document with a `<Drawer>` and any other root, or with two drawers, refuses the document.
+- `<Drawer>` holds nothing. Its controls sit in `<UIScript>`, as a window's do.
+
+A reader from before refuses `<Drawer>` as an unknown element. That's the right failure: a panel stuck over the game, with
+no way to put it away, isn't a working fallback.
+
+A host that shows drawers:
+
+- Lays one out as tall as the room between the game's own bars, and lays it out again when that changes.
+- Slides it in and out, or shows it at once for a player who turned motion off.
+- Draws it under any window, and over the game or a [shell](#shell).
+- Keeps every click on it from the game, on its way in and out too, and lets its controls answer only once it has arrived.
+- Gives the player a way to put it away, such as a handle on its outer side.
+- Decides where in the drawer its bar goes, and how many drawers it allows.
 
 ## Shell
 
@@ -751,8 +806,8 @@ Rules:
   pane, or a scrolling page. A form in a form, a grid, or a stack, or one that holds anything else, refuses the document.
 - `submit`, `default`, and `cancel` each name a button in the form, or in one of its grids, stacks, or scrolling pages.
   Anything else refuses the document. They can name the same one.
-- A form in a `<Panel>`, or in a [`<Shell>`](#shell) that isn't modal, takes no `default` or `cancel`, which refuse the
-  document: it's always there, so it would take the keys from the game.
+- A form in a `<Panel>`, a [`<Drawer>`](#drawer), or a [`<Shell>`](#shell) that isn't modal takes no `default` or
+  `cancel`, which refuse the document: the game goes on around it, so it would take the keys from the game.
 - Forms only nest. A form takes no `tab` or `pane`, and a control in one takes no `pane`: any of them refuses the
   document.
 - Positions in a form are the window's content's, as for any control: a form is a set of controls, not a box. It draws
@@ -1211,6 +1266,8 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
+- **2026-12-26:** `<Drawer>`, a root in place of `<Window>`, for a panel that slides in from the side of the screen. A
+  reader from before refuses it as an unknown element; `version` stays `1`.
 - **2026-12-24:** `<Shell>`, a root in place of `<Window>`, for an interface that takes the whole screen. A reader from
   before refuses it as an unknown element; `version` stays `1`.
 - **2026-12-24:** `centerOffsetX` and `centerOffsetY`, which center something across or down its window. A reader from
