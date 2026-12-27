@@ -190,6 +190,8 @@ public final class WindowFrame {
 
     /// Whether the frame has a close button. Without one, the frame reports no `.close` or
     /// `.closeRequested`, and the title and the drag area take the button's room.
+    ///
+    /// On a drawer it's the handle on the side that faces the game, and Escape reports `.closeRequested` too.
     public var showsCloseButton: Bool = true
 
     /// Whether the frame has a minimize button, beside the close button. It's off by default,
@@ -214,6 +216,13 @@ public final class WindowFrame {
     /// Use it for a look the theme doesn't have, such as a gloss. Without it, the bar has the theme's
     /// ``InterfaceTheme/titleBar`` colors. It's called for a shell with a bar, and never for a window.
     public var drawBarBackground: ((_ bounds: Rectangle) -> Void)?
+
+    /// Draws a drawer's background, given its screen bounds, in place of its document's style or the theme. It goes
+    /// under everything on the drawer, moves with it, and is cut off at its edges.
+    ///
+    /// It stays put while a page on the drawer scrolls. For what moves with the page, put a `<Region>` on it. It's called
+    /// for a drawer, and never for a window or a shell.
+    public var drawBackground: ((_ bounds: Rectangle) -> Void)?
 
     /// Returns a validation message for an invalid edited title, or `nil` when it is valid.
     public var validateTitle: ((String) -> String?)?
@@ -601,7 +610,7 @@ public final class WindowFrame {
     ///   - point: The point to test, in screen coordinates.
     ///   - bounds: Where the window is drawn.
     public func isCloseButton(at point: Vector2, in bounds: Rectangle) -> Bool {
-        showsCloseButton && !isUnframed && CheckCollisionPointRec(point, buttonBounds(bounds, slot: 0))
+        closeButtonBounds(in: bounds).map { CheckCollisionPointRec(point, $0) } ?? false
     }
 
     /// Returns whether `point` is on the minimize button. This is always false when the frame has
@@ -889,13 +898,73 @@ public final class WindowFrame {
         drawTopBar(in: bounds)
     }
 
-    /// Draws a drawer: its background, a line along the side that faces the game, its bar, and its view.
+    // How far a drawer's handle reaches past the side that faces the game, and how tall it is and how far down.
+    private static let handleSize = (width: Float(20), height: Float(40))
+    private static let handleTop: Float = 14
+
+    /// The room a drawer's handle takes beside it, or 0 without one.
+    var handleRoom: Float {
+        showsCloseButton ? Self.handleSize.width : 0
+    }
+
+    /// Where a drawer's handle is, outside the side of `bounds` that faces the game, or `nil` without one. A short
+    /// drawer has a short one.
+    func handleBounds(in bounds: Rectangle) -> Rectangle? {
+        guard showsCloseButton else {
+            return nil
+        }
+        let top = min(Self.handleTop, max(0, bounds.height - Self.handleSize.height))
+        return Rectangle(
+            x: view?.script.drawer?.edge == .right ? bounds.x - Self.handleSize.width : bounds.x + bounds.width,
+            y: bounds.y + top,
+            width: Self.handleSize.width,
+            height: min(Self.handleSize.height, bounds.height)
+        )
+    }
+
+    /// Where what closes the frame is: a window's close button, a drawer's handle, or `nil` for neither.
+    func closeButtonBounds(in bounds: Rectangle) -> Rectangle? {
+        if isDrawer {
+            return handleBounds(in: bounds)
+        }
+        return showsCloseButton && !isShell ? buttonBounds(bounds, slot: 0) : nil
+    }
+
+    // A tab in the drawer's colors with an arrow toward the edge it goes out by.
+    private func drawHandle(of bounds: Rectangle, isOnLeft: Bool, style: UIScript.Style?) {
+        guard let handle = handleBounds(in: bounds) else {
+            return
+        }
+        // Its far corners are under the drawer, which is drawn over it.
+        let tuck = theme.cornerRadius(for: handle) + 1
+        let tab = Rectangle(x: isOnLeft ? handle.x - tuck : handle.x, y: handle.y, width: handle.width + tuck, height: handle.height)
+        let words = style?.textColor ?? theme.text
+        let fill = style?.backgroundColor ?? theme.panel
+        let isLit = CheckCollisionPointRec(UIView.drawingPointer, handle)
+        theme.fillRectangle(tab, isLit ? InterfaceTheme.pointedAt(fill, text: words) : fill)
+        theme.outlineRectangle(tab, style?.borderColor ?? theme.border)
+        let center = Vector2(x: (handle.x + (handle.width / 2)).rounded(), y: (handle.y + (handle.height / 2)).rounded())
+        let (tip, tail): (Float, Float) = isOnLeft ? (-3, 2) : (3, -2)
+        for end: Float in [-5, 5] {
+            Shape.line(Vector2(x: center.x + tip, y: center.y), Vector2(x: center.x + tail, y: center.y + end), words)
+        }
+    }
+
+    /// Draws a drawer: its handle, its background, its view, its bar, and a line along the side that faces the game.
     func drawDrawer(in bounds: Rectangle) {
         guard let view else {
             return
         }
         let style = view.drawerStyle
-        if let color = style?.backgroundColor {
+        let isOnLeft = view.script.drawer?.edge != .right
+        drawHandle(of: bounds, isOnLeft: isOnLeft, style: style)
+        Clip.begin(bounds)
+        defer { Clip.end() }
+        if let drawBackground {
+            drawBackground(bounds)
+            InterfaceScale.restore()
+            Clip.restore()
+        } else if let color = style?.backgroundColor {
             Shape.fill(bounds, color)
         } else {
             theme.fillDrawer(bounds)
@@ -903,7 +972,6 @@ public final class WindowFrame {
         let content = viewBounds(in: bounds)
         view.draw(at: Vector2(x: content.x, y: content.y), drawRegion: drawRegion ?? { _, _ in })
         drawTopBar(in: bounds)
-        let isOnLeft = view.script.drawer?.edge != .right
         Shape.strip(
             Rectangle(x: isOnLeft ? bounds.x + bounds.width - 1 : bounds.x, y: bounds.y, width: 1, height: bounds.height),
             style?.borderColor ?? theme.border,

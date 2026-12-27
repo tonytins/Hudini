@@ -228,6 +228,7 @@ public final class WindowManager {
         guard let view = frame.view, !isOpen(frame), frame !== drawer else {
             return false
         }
+        makeRoom(for: frame)
         if shell !== frame {
             closeShell()
             frame.isShell = true
@@ -382,6 +383,7 @@ public final class WindowManager {
             entry.frame.view?.hasKeys = owner == .windows && entry.frame === front
         }
         drawer?.view?.hasKeys = owner == .drawer
+        drawerLayer.leaving?.view?.hasKeys = false
         shell?.view?.hasKeys = owner == .shell
     }
 
@@ -438,9 +440,27 @@ public final class WindowManager {
 
     // MARK: The drawer
 
-    /// The open drawer, or `nil`. It isn't one of ``windows``.
+    /// The open drawer, or `nil`, as it is once it starts on its way out. It isn't one of ``windows``.
     public var drawer: WindowFrame? {
         drawerLayer.frame
+    }
+
+    /// How long a drawer takes to slide in or out, in seconds. It's 0.2 by default. Set it to 0 for a player who turned
+    /// motion off, and drawers come and go at once.
+    public var drawerSlideTime: Float = 0.2
+
+    /// How far in the drawer is: 0 when none is showing, and 1 when it has arrived and its controls answer.
+    ///
+    /// It starts and ends slowly, as the drawer does. Once the drawer is closed, it goes back down to 0. When one opens in
+    /// another's place, it's 0 until the first has gone.
+    public var drawerProgress: Float {
+        drawerLayer.progress
+    }
+
+    /// The part of the screen a drawer covers now, on its way in and out too, or `nil` when none is showing. Its handle
+    /// isn't counted. Use it for what the game moves out of a drawer's way.
+    public var drawerBounds: Rectangle? {
+        drawerLayer.coveredBounds(in: drawerArea)
     }
 
     // The room a drawer has: what the game's panels and the shell's bar and sidebar leave.
@@ -448,17 +468,21 @@ public final class WindowManager {
         windowArea ?? screenBounds
     }
 
-    /// Opens a drawer against the side of the screen its document says, in place of any open now.
+    /// Opens a drawer, which slides in from the side of the screen its document says, in place of any open now.
     ///
+    /// - It takes ``drawerSlideTime`` to come in, and its controls answer once it has arrived. An open one slides out
+    ///   first, and one on its way out turns around.
     /// - It's as wide as its document says, and as tall as the ``workArea``, less a ``shell``'s bar and sidebar. Its
     ///   toolbar items, such as those of its tabs, go in a bar across its top.
     /// - It's under every window, and over the shell. The game goes on beside it, and ``contains(_:)`` keeps clicks on
     ///   it from the game.
     /// - It has the keyboard when no window is showing, or once a click gives it to one of its controls. Tab stays the
     ///   game's until then.
-    /// - Escape reports ``WindowFrame/Event/closeRequested``, unless one of its controls used it or its frame's
-    ///   ``WindowFrame/showsCloseButton`` is off. As with a window, the game decides, and calls ``closeDrawer()``.
-    ///   Check ``tookInput`` before using Escape for something else.
+    /// - The handle on the side that faces the game reports ``WindowFrame/Event/closeRequested``, and so does Escape,
+    ///   unless one of its controls used it. As with a window, the game decides, and calls ``closeDrawer()``. Check
+    ///   ``tookInput`` before using Escape for something else. A frame whose ``WindowFrame/showsCloseButton`` is off has
+    ///   no handle, and leaves Escape to the game.
+    /// - Its frame's ``WindowFrame/drawBackground`` draws behind what's on it.
     /// - While a modal window is open, the drawer waits.
     ///
     /// Opening the drawer that's open now gives it the new handler. Opening another says nothing to the old one's.
@@ -477,20 +501,30 @@ public final class WindowManager {
             letGoOfDrawer()
         }
         drawerLayer.open(frame, handler: handler)
+        drawerLayer.advance(by: 0, over: drawerSlideTime)
         drawerLayer.fit(in: drawerArea)
         shareKeys()
         return true
     }
 
-    /// Closes the drawer, and says nothing to its handler.
+    /// Closes the drawer, which slides out and does nothing more, and says nothing to its handler. Until it has gone,
+    /// ``contains(_:)`` still keeps clicks where it was from the game.
     ///
     /// - Returns: Whether one was open.
     @discardableResult
     public func closeDrawer() -> Bool {
         letGoOfDrawer()
         let wasOpen = drawerLayer.close()
+        drawerLayer.advance(by: 0, over: drawerSlideTime)
         shareKeys()
         return wasOpen
+    }
+
+    // A frame on its way out as a drawer goes at once when it's opened as something else.
+    private func makeRoom(for frame: WindowFrame) {
+        if drawerLayer.leaving === frame {
+            drawerLayer.finishLeaving()
+        }
     }
 
     // Takes the keyboard and a held press from the drawer, so the next one doesn't start with them.
@@ -500,12 +534,12 @@ public final class WindowManager {
     }
 
     /// Returns a snapshot of the open drawer, or `nil`. ``WindowSnapshot/isFront`` says whether no window is in front of
-    /// it.
+    /// it. Everything is where it's drawn, so wait for ``drawerProgress`` to be 1 before clicking on something.
     public func drawerSnapshot() -> WindowSnapshot? {
-        guard let drawer, let bounds = drawerLayer.bounds(in: drawerArea) else {
+        guard let drawer else {
             return nil
         }
-        let snapshot = drawer.snapshot(in: bounds)
+        let snapshot = drawer.snapshot(in: drawerLayer.bounds(of: drawer, in: drawerArea))
         return WindowSnapshot(
             title: snapshot.title, bounds: snapshot.bounds, isFront: frontWindow == nil, controls: snapshot.controls
         )
@@ -585,6 +619,7 @@ public final class WindowManager {
         guard window !== shell, window !== drawer else {
             return
         }
+        makeRoom(for: window)
         if index(of: window) != nil {
             restore(window)
             return
@@ -649,6 +684,7 @@ public final class WindowManager {
             restore(parent)
             return true
         }
+        makeRoom(for: window)
         closeSheet(of: parent)
         // The old sheet's handler may have closed the parent, or opened something over it.
         guard let parentIndex = index(of: parent), sheet(of: parent) == nil, index(of: window) == nil else {
@@ -879,6 +915,7 @@ public final class WindowManager {
     @discardableResult
     public func update() -> [Event] {
         fitShell()
+        drawerLayer.advance(by: GetFrameTime(), over: drawerSlideTime)
         drawerLayer.fit(in: drawerArea)
         // A sheet goes where its parent does.
         for entry in entries where entry.parent == nil {
@@ -1068,22 +1105,22 @@ public final class WindowManager {
         shell.drawShell(in: shellBounds)
     }
 
-    /// Draws the drawer, if one is open, without its popup's list. ``draw()`` does it, after the shell and before the
+    /// Draws the drawer, if one is showing, without its popup's list. ``draw()`` does it, after the shell and before the
     /// windows.
     public func drawDrawer() {
-        guard drawer != nil else {
+        guard drawerLayer.shown != nil else {
             return
         }
         let isUnderMenu = shell?.menuBar?.openMenu != nil
-        UIView.isPointerElsewhere = isUnderMenu || (heldBy ?? layer(at: InterfaceScale.current.pointer)) != .drawer
+        UIView.isPointerElsewhere = isUnderMenu || !drawerLayer.hasArrived || (heldBy ?? layer(at: InterfaceScale.current.pointer)) != .drawer
         defer { UIView.isPointerElsewhere = false }
         drawerLayer.draw(in: drawerArea)
     }
 
     /// Draws the shell's open menu, and the shell's or drawer's open popup's list, over the windows. ``draw()`` does it.
     public func drawShellMenus() {
-        if let drawer, let bounds = drawerLayer.bounds(in: drawerArea) {
-            drawer.drawPopup(in: bounds)
+        if let drawer {
+            drawer.drawPopup(in: drawerLayer.bounds(of: drawer, in: drawerArea))
         }
         guard let shell else {
             return
@@ -1098,8 +1135,8 @@ public final class WindowManager {
     /// everything else, so nothing covers it.
     public func drawTooltip() {
         shell?.drawTooltip(in: shellBounds)
-        if let drawer, let bounds = drawerLayer.bounds(in: drawerArea) {
-            drawer.drawTooltip(in: bounds)
+        if let drawer, drawerLayer.hasArrived {
+            drawer.drawTooltip(in: drawerLayer.bounds(of: drawer, in: drawerArea))
         }
         guard let front = frontWindow, let bounds = bounds(of: front) else {
             return

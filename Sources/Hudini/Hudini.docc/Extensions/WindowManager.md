@@ -44,6 +44,9 @@ and <doc:Taking-the-Whole-Screen> what goes under them.
 - ``openDrawer(_:handler:)``
 - ``closeDrawer()``
 - ``drawer``
+- ``drawerProgress``
+- ``drawerBounds``
+- ``drawerSlideTime``
 - ``drawDrawer()``
 
 ### Sheets

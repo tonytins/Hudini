@@ -29,6 +29,8 @@ private func shell(_ body: String = "") throws -> WindowFrame {
 private func manager() -> WindowManager {
     let manager = WindowManager()
     manager.testScreen = screen
+    // The slide has tests of its own.
+    manager.drawerSlideTime = 0
     return manager
 }
 
@@ -72,7 +74,7 @@ private let besideDrawer = Vector2(x: 350, y: 300)
     manager.workArea = Rectangle(x: 10, y: 0, width: 200, height: 0)
     manager.openDrawer(drawer)
     _ = manager.update()
-    #expect(manager.drawerSnapshot()?.bounds == Rectangle(x: 10, y: 0, width: 200, height: 0))
+    #expect(manager.drawerSnapshot()?.bounds == Rectangle(x: 30, y: 0, width: 180, height: 0))
 }
 
 @Test func aDrawersToolbarItemsTakeABarFromItsHeight() throws {
@@ -116,6 +118,7 @@ private let besideDrawer = Vector2(x: 350, y: 300)
     var layer = DrawerLayer()
     let drawer = try drawer()
     layer.open(drawer, handler: nil)
+    layer.advance(by: 0, over: 0)
     func escape(_ keys: UIView.KeyUse) -> [WindowFrame.Event] {
         let (events, usedInput) = layer.update(in: area, keys: keys, hasPointer: false, isEscapePressed: true)
         #expect(usedInput == !events.isEmpty)

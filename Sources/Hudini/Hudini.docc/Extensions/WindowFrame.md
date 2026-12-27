@@ -25,6 +25,7 @@ With more than one window, give them to a manager and let it do this.
 - ``draw(in:)``
 - ``drawRegion``
 - ``drawBarBackground``
+- ``drawBackground``
 - ``drawPopup(in:)``
 - ``drawTooltip(in:)``
 

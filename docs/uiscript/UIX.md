@@ -195,7 +195,8 @@ A host that shows drawers:
 - Lays one out as tall as the room between the game's own bars, and lays it out again when that changes.
 - Slides it in and out, or shows it at once for a player who turned motion off.
 - Draws it under any window, and over the game or a [shell](#shell).
-- Keeps every click on it from the game, on its way in and out too, and lets its controls answer only once it has arrived.
+- Keeps every click on it from the game, and lets its controls answer only once it has arrived. On its way in and out it
+  keeps the whole place it has when it's in, so a second click on its handle doesn't land on the game.
 - Gives the player a way to put it away, such as a handle on its outer side.
 - Decides where in the drawer its bar goes, and how many drawers it allows.
 

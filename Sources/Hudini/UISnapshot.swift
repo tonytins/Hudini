@@ -272,8 +272,8 @@ extension UIView {
 }
 
 extension WindowFrame {
-    /// Returns a snapshot of the window drawn at `bounds`: its close and minimize buttons, its
-    /// title or title field, its toolbar items, its sidebar's rows, its menu bar's menus, then its
+    /// Returns a snapshot of the window drawn at `bounds`: its close button, or a drawer's handle, its
+    /// minimize button, its title or title field, its toolbar items, its sidebar's rows, its menu bar's menus, then its
     /// view's controls.
     ///
     /// ``WindowManager/snapshot()`` adds whether the window is in front, minimized, or modal.
@@ -288,8 +288,8 @@ extension WindowFrame {
 
     private func frameSnapshot(in bounds: Rectangle) -> [ControlSnapshot] {
         var parts: [ControlSnapshot] = []
-        if showsCloseButton, !isUnframed {
-            parts.append(ControlSnapshot(name: "closeButton", kind: .closeButton, bounds: buttonBounds(bounds, slot: 0)))
+        if let button = closeButtonBounds(in: bounds) {
+            parts.append(ControlSnapshot(name: "closeButton", kind: .closeButton, bounds: button))
         }
         if showsMinimizeButton, !isUnframed {
             let slot = showsCloseButton ? 1 : 0
