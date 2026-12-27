@@ -133,6 +133,22 @@ A crash in Hudini takes a game down with it.
 - Keep necessary complexity visible rather than hiding it behind indirection or shorter syntax.
 - Refactor when the result is easier to understand, not merely shorter, and keep the behaviour.
 
+### Compose from separate parts
+
+When a design gets complicated, look for two jobs being done as one. Pull them apart into small pieces that each decide
+one thing, and build the whole by putting them together. `KeyboardOwner` says whose the keyboard is and knows nothing of
+windows, and `WindowManager` acts on its answer.
+
+- **Give each decision one owner**, and have everything else ask it. Two places that both decide will disagree.
+- **Split where things change for different reasons**: who gets a key, where something sits, and how it looks.
+- **Pass plain values between pieces.** If one has to know how the other works, the split is in the wrong place.
+- **Keep the rule apart from what carries it out**, so the rule can be tested with no window open.
+- **Add a piece before another case.** When a third kind joins a rule written for two, take the rule out first, and the
+  new kind becomes one more value handed to it.
+- **Reach for a plain value first**, and a protocol, such as `Container`, once several kinds answer the same question.
+- **Don't split to be tidy.** Something only ever changed, read, and tested with its neighbor belongs with it, and a layer
+  that only passes things along separates nothing.
+
 ### Voice
 
 Trust the reader. Lead with the outcome, explain only what matters, and stop. Docs, DocC comments, and error messages

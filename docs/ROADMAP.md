@@ -417,6 +417,21 @@ the window at the very back: it takes the whole screen, and windows open over it
 - [x] Let a game draw the background of a shell's bar, for Distro Tycoon 2's gloss. Checked on Linux in
   PearOS, light and dark.
 
+## Manul — Drawers
+
+A panel that slides in from the side of the screen while the game goes on beside it, for CityLimits'
+milestones first. The [design note](design/2026-12-26-drawer.md) has the plan.
+
+- [x] Take the rule for who has the keyboard out of `WindowManager`, so a drawer is one more layer
+  rather than one more case. Checked by tests, and with a mouse and keys on Linux, where a shell and
+  its windows did the same before and after.
+- [ ] Read `<Drawer>`, with a window's tabs and toolbar items.
+- [ ] Run one in `WindowManager`, over the shell and under the windows.
+- [ ] Slide it in and out, with a handle that closes it and a background the game can draw.
+- [ ] Show drawers in the CityLimits demo, one of them with tabs, and write the guide.
+- [ ] Bring the tutorial's lemonade stand into the demo, with a drawer for its pause menu that brings
+  the stand's window back once it's closed.
+
 ## Later
 
 Pinned, not scheduled. What a game asks for goes first.

@@ -171,9 +171,8 @@ public final class WindowManager {
 
     private var shellHandler: Handler?
 
-    // Whether the shell had the keyboard when the last update ended, so a key that closed a window, or that
-    // brought the shell up, isn't also one of the shell's.
-    private var shellHadKeys = false
+    // Whose the keyboard is, the windows' or the shell's.
+    private var keyboard = KeyboardOwner()
 
     // Whether a press that began on the shell is still held, which keeps the pointer the shell's as it moves.
     private var isShellHeld = false
@@ -254,7 +253,7 @@ public final class WindowManager {
         shell = nil
         shellHandler = nil
         isShellModal = false
-        shellHadKeys = false
+        keyboard.forget(.shell)
         isShellHeld = false
         joined = nil
         shellMenus = []
@@ -338,9 +337,20 @@ public final class WindowManager {
         return isShellModal || shell.menuBar?.openMenu != nil || shell.shellShows(point, in: shellBounds)
     }
 
+    // What the windows and the shell say for themselves when it's settled who has the keyboard, front to back.
+    private var keyboardClaims: [KeyboardOwner.Claim] {
+        let front = frontWindow
+        return [
+            KeyboardOwner.Claim(
+                layer: .windows, isShowing: front != nil, hasFocus: front?.view?.focusedControl != nil, isModal: hasModal
+            ),
+            KeyboardOwner.Claim(layer: .shell, isShowing: shell != nil, hasFocus: shell?.view?.focusedControl != nil)
+        ]
+    }
+
     // Whether the keyboard is the shell's: no window is showing, or the player clicked into one of its controls.
     var shellHasKeys: Bool {
-        shell != nil && !hasModal && (frontWindow == nil || shell?.view?.focusedControl != nil)
+        KeyboardOwner.layer(among: keyboardClaims) == .shell
     }
 
     // Tells every view whether the keys come to it, which decides whether it shows them on its buttons.
@@ -774,7 +784,8 @@ public final class WindowManager {
         // Settled before the windows hear anything, since a press may close the one it's on.
         let isWindowsMenuOpen = frontWindow?.hasOpenMenu == true
         let hasShellPointer = isShellHeld || isShellPointer(at: pointer)
-        let shellKeys = !shellHadKeys || !shellHasKeys ? UIView.KeyUse.none : isShellModal ? .modal : .normal
+        let shellMayUseKeys = keyboard.allows(.shell, among: keyboardClaims)
+        let shellKeys: UIView.KeyUse = !shellMayUseKeys ? .none : isShellModal ? .modal : .normal
         if isPressed, hasShellPointer {
             shellTookPointer = shellCovers(pointer)
             isShellHeld = shellTookPointer
@@ -821,7 +832,7 @@ public final class WindowManager {
             return events
         }
         returnFocusToFront()
-        let isWaiting = front !== lastFront || shellHasKeys
+        let isWaiting = front !== lastFront || !keyboard.allows(.windows, among: keyboardClaims)
         // With a modal shell there's no game to leave Tab to.
         let keys: UIView.KeyUse = isWaiting ? .none : hasModal || isShellModal ? .modal : .normal
         let reported = front.updateWindow(in: bounds, keys: keys)
@@ -986,7 +997,7 @@ public final class WindowManager {
         }
         shareMenus()
         shareKeys()
-        shellHadKeys = shellHasKeys
+        keyboard.settle(among: keyboardClaims)
     }
 
     // A window leaving the front gives up the keyboard, its title edit, and an open menu.
