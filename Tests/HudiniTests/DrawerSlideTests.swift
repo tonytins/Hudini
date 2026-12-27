@@ -183,3 +183,24 @@ func aDrawerStartsOutOfSightWithItsHandle(edge: String) throws {
     layer.finishLeaving()
     #expect(layer.shown == nil && layer.progress == 0 && !drawer.isDrawer)
 }
+
+// MARK: The tabs' bar
+
+@Test func aDrawersTabsShareItsWidthEvenlyWhenTheyFit() {
+    #expect(WindowFrame.sharedWidths(of: [60, 80, 40], in: 300) == [100, 100, 100])
+    #expect(WindowFrame.sharedWidths(of: [150, 50, 100], in: 270) == [135, 45, 90])
+    #expect(WindowFrame.sharedWidths(of: [60, 80], in: -5) == [0, 0])
+    #expect(WindowFrame.sharedWidths(of: [0, 0], in: 100) == [50, 50])
+}
+
+@Test func aDrawersTabsFillItsBarAndAWindowsKeepToTheRight() throws {
+    let items = "<ToolbarItem name='x' title='Here'/><ToolbarItem name='y' title='Looking'/>"
+    let script = try UIScript(data: Data("<UIScript><Drawer width='300' height='500' edge='left'/>\(items)</UIScript>".utf8))
+    let frame = WindowFrame(view: UIView(script: script))
+    let bounds = Rectangle(x: 20, y: 0, width: 300, height: 500)
+    #expect(frame.toolBounds(bounds, 0).x > 100)
+    frame.isDrawer = true
+    let (first, last) = (frame.toolBounds(bounds, 0), frame.toolBounds(bounds, 1))
+    #expect(first.x == 24 && last.x + last.width == 316)
+    #expect(first.width == last.width && last.x == first.x + first.width + 4)
+}

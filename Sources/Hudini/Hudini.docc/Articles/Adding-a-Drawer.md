@@ -80,8 +80,8 @@ isn't dragging, typing, or answering a window.
 
 ### Give it tabs
 
-Tabs and toolbar items work as they do in a window. The items go in a bar across the drawer's top, and switch the tabs
-by themselves:
+Tabs and toolbar items work as they do in a window. The items share a bar across the drawer's top evenly, and switch
+the tabs by themselves:
 
 ![The same orchard with a drawer on its right, whose first tab lists three pickers.](drawer-pickers)
 

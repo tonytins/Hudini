@@ -1150,7 +1150,13 @@ public final class WindowFrame {
             } else {
                 isInFront ? theme.quietTitleText : theme.backTitleText
             }
-            theme.drawText(titles[i], x: Int(clamping: item.x) + WindowFrame.toolbarPadding, y: Int(clamping: item.y + ((item.height - Float(theme.textSizes.body)) / 2)), size: theme.textSizes.body, color: color)
+            var (title, inset) = (titles[i], WindowFrame.toolbarPadding)
+            if isDrawer {
+                // In the middle of its share of the bar, and cut short when that's too narrow for it.
+                title = theme.fitted(title, size: theme.textSizes.body, in: item.width - 4)
+                inset = Int(clamping: (item.width - Float(theme.textWidth(of: title, size: theme.textSizes.body))) / 2)
+            }
+            theme.drawText(title, x: Int(clamping: item.x) + inset, y: Int(clamping: item.y + ((item.height - Float(theme.textSizes.body)) / 2)), size: theme.textSizes.body, color: color)
         }
     }
 
@@ -1230,6 +1236,22 @@ public final class WindowFrame {
         return Rectangle(x: x, y: bounds.y + 3, width: room, height: Float(WindowFrame.titleHeight - 6))
     }
 
+    /// How wide each item of a drawer's bar is: the same for all while that's enough for the widest, and otherwise by
+    /// how much each one needs.
+    ///
+    /// - Parameters:
+    ///   - wanted: What each item needs for its title.
+    ///   - room: What they share.
+    static func sharedWidths(of wanted: [Float], in room: Float) -> [Float] {
+        let room = max(0, room)
+        let total = wanted.reduce(0, +)
+        let share = room / Float(max(1, wanted.count))
+        guard total > 0, let widest = wanted.max(), widest > share else {
+            return wanted.map { _ in share }
+        }
+        return wanted.map { $0 / total * room }
+    }
+
     private func toolAt(_ point: Vector2, _ bounds: Rectangle) -> Int {
         for i in 0..<itemTitles.count {
             if CheckCollisionPointRec(point, toolBounds(bounds, i)) {
@@ -1239,9 +1261,19 @@ public final class WindowFrame {
         return -1
     }
 
-    // The items run leftward from the bar's right end, the last first, as the button row does.
+    // The items run leftward from the bar's right end, the last first, as the button row does. A drawer has no title
+    // beside them, so there they fill the bar.
     func toolBounds(_ bounds: Rectangle, _ index: Int) -> Rectangle {
         let titles = itemTitles
+        if isDrawer, titles.indices.contains(index) {
+            let gaps = Float((titles.count - 1) * Self.toolbarGap)
+            let widths = Self.sharedWidths(
+                of: titles.map { Float(theme.textWidth(of: $0, size: theme.textSizes.body) + (Self.toolbarPadding * 2)) },
+                in: bounds.width - Float(Self.toolbarGap * 2) - gaps
+            )
+            let before = widths[..<index].reduce(0, +) + Float((index + 1) * Self.toolbarGap)
+            return Rectangle(x: bounds.x + before, y: bounds.y + 4, width: widths[index], height: Float(Self.titleHeight - 8))
+        }
         var right = bounds.x + bounds.width - Float(WindowFrame.margin)
         for i in stride(from: titles.count - 1, through: 0, by: -1) {
             let width = theme.textWidth(of: titles[i], size: theme.textSizes.body) + (WindowFrame.toolbarPadding * 2)

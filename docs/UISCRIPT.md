@@ -55,6 +55,7 @@ Any other unknown attribute, such as a misspelled one, is listed in `ignoredAttr
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2026-12-26:** a drawer's toolbar items share the width of its bar evenly.
 - **2026-12-26:** `<Drawer>`, read into `UIScript.drawer`. A view alone doesn't draw a drawer's
   background or toolbar items, as for a window. `UIScriptError` gains `formKeyInDrawer` and
   `notAllowedInDrawer`, so a game that switches over every error adds them.
