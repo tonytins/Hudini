@@ -101,6 +101,8 @@ a row reports ``UIView/Event/selected(control:index:item:)`` with the pane's nam
 ``UIView/selectedPane`` says which shows. Deselecting it with `setSelected` leaves only what's in no pane.
 A view drawn without a frame has no sidebar.
 
+The arrow keys switch both once Tab reaches them. See <doc:Working-Without-a-Mouse>.
+
 Tabs and panes never show something you hid with ``UIView/setHidden(_:named:)``.
 
 ### Edit the title

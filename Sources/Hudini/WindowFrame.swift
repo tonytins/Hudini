@@ -142,6 +142,7 @@ public final class WindowFrame {
         _title = title
         self.theme = theme
         self.view = view
+        view?.showsPageRows = true
         menuBar = view.map { MenuBar(menus: $0.menus, theme: theme) }
         titleField = TextField(
             text: title,
@@ -786,10 +787,7 @@ public final class WindowFrame {
             // The edit stays, so the item can act on what was typed. An item that names a tab
             // selects it, and still reports the press, so the host can follow it.
             let item = view.script.toolbarItems[tool]
-            if item.tab != nil {
-                view.setSelected(true, named: item.name)
-            }
-            return [.view(.pressed(control: item.name))]
+            return [.view(view.choosePage(item.name) ?? .pressed(control: item.name))]
         }
         if let field = editableField, CheckCollisionPointRec(point, titleBounds(bounds)) {
             if !isEditingTitle {
@@ -799,12 +797,7 @@ public final class WindowFrame {
         }
         cancelEdit()
         if let view, let sidebar = view.script.sidebar, let row = paneRow(at: point, in: bounds) {
-            let pane = sidebar.panes[row].name
-            guard !view.isSelected(named: pane) else {
-                return []
-            }
-            view.setSelected(true, named: pane)
-            return [.view(.selected(control: sidebar.name, index: row, item: pane))]
+            return [view.choosePage(sidebar.panes[row].name)].compactMap { $0.map(Event.view) }
         }
         return []
     }
@@ -1083,6 +1076,14 @@ public final class WindowFrame {
             let room = row.width - Float(Self.sidebarInset * 2)
             theme.drawText(theme.fitted(pane.title, size: theme.textSizes.body, in: room), x: Int(clamping: row.x) + Self.sidebarInset, y: Int(clamping: row.y + ((row.height - Float(theme.textSizes.body)) / 2)), size: theme.textSizes.body, color: color)
         }
+        if let index = panes.firstIndex(where: { $0.name == view.ringedControl }), let row = sidebarRowBounds(in: bounds, index) {
+            drawRing(around: row)
+        }
+    }
+
+    // The mark of the tab or sidebar row with the keyboard, as a control's.
+    private func drawRing(around item: Rectangle) {
+        theme.outlineRectangle(UIView.focusRing(around: item), theme.accent, thickness: UIView.focusRingThickness)
     }
 
     /// Draws the tooltip of the view's control the pointer rests on, for a frame around a view.
@@ -1163,6 +1164,9 @@ public final class WindowFrame {
                 inset = Int(clamping: (item.width - Float(theme.textWidth(of: title, size: theme.textSizes.body))) / 2)
             }
             theme.drawText(title, x: Int(clamping: item.x) + inset, y: Int(clamping: item.y + ((item.height - Float(theme.textSizes.body)) / 2)), size: theme.textSizes.body, color: color)
+        }
+        if let view, let index = view.script.toolbarItems.firstIndex(where: { $0.name == view.ringedControl }) {
+            drawRing(around: toolBounds(bounds, index))
         }
     }
 

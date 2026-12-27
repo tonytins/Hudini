@@ -70,7 +70,8 @@ the drawer yourself when nobody else wanted it:
 
 @Snippet(path: "Drawers", slice: "keys")
 
-Tab stays the game's until the player clicks a control on the drawer.
+Tab stays the game's until the player clicks a control on the drawer. From there it reaches the drawer's tabs too, and
+Left and Right switch them.
 
 ### Open one for the player
 

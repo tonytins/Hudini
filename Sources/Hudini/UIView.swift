@@ -228,7 +228,16 @@ public final class UIView {
     // Tab gives one the keyboard: a click leaves the keys to the game.
     private var focusedScroller: String?
 
-    // The document's controls in order, each scrolling page ahead of its first, which is where Tab goes.
+    /// The row of tabs or sidebar rows whose pages the arrow keys, Home, and End switch, if any. Only Tab gives
+    /// one the keyboard: a click on a tab leaves the keys to the game.
+    private(set) var focusedRow: PageRow.Kind?
+
+    /// Whether the view's tabs and sidebar are drawn, so Tab can stop at them. A ``WindowFrame`` sets it, since a
+    /// view alone draws neither.
+    var showsPageRows = false
+
+    // The document's tabs, panes, and controls in order, each scrolling page ahead of its first control, which
+    // is where Tab goes. Of a row's names, only the page that shows is a stop.
     private let tabOrder: [String]
 
     // The last control Tab reached, until a press or ``clearFocus()``, so Tab carries on from there
@@ -248,10 +257,14 @@ public final class UIView {
     /// The control with the keyboard, if any, whichever kind it is, or the scrolling page the arrow keys
     /// scroll.
     ///
+    /// While the arrow keys switch tabs, it's the selected tab's toolbar item, and while they switch a
+    /// sidebar's pages, the selected pane.
+    ///
     /// A host that uses keys itself leaves them alone while this is set, as it was before the update.
     /// Only the front window's view gets keys, so with a ``WindowManager``, ask that one.
     public var focusedControl: String? {
         focusedTextControl ?? focusedSlider ?? focusedCheckbox ?? focusedPopup ?? focusedButton ?? focusedList ?? focusedScroller
+            ?? focusedRow.flatMap(pagePlace)
     }
     // The control with a tooltip the pointer rests on.
     private var hovered: String?
@@ -502,10 +515,12 @@ public final class UIView {
         }
         let scrollsAround = script.scrollsAround
         self.scrollsAround = scrollsAround
-        tabOrder = script.scrolls.reduce(into: script.controls.map(\.name)) { order, scroll in
+        let controlOrder = script.scrolls.reduce(into: script.controls.map(\.name)) { order, scroll in
             let first = order.firstIndex { scrollsAround[$0] == scroll.name }
             order.insert(scroll.name, at: first ?? order.count)
         }
+        let tabItems = script.toolbarItems.filter { $0.tab != nil }.map(\.name)
+        tabOrder = tabItems + (script.sidebar?.panes.map(\.name) ?? []) + controlOrder
         scrollContents = Dictionary(grouping: scrollsAround.keys) { scrollsAround[$0] ?? "" }
         formsByControl = script.forms.reduce(into: [:]) { result, form in
             for name in form.controlNames(in: script) {
@@ -1204,6 +1219,7 @@ public final class UIView {
         focusedButton = nil
         focusedList = nil
         focusedScroller = nil
+        focusedRow = nil
         tabPlace = nil
         asidePlace = nil
         closePopup()
@@ -1225,10 +1241,12 @@ public final class UIView {
     /// Puts focus back where ``setFocusAside()`` left it, or leaves Tab to carry on from there when that
     /// control can't take it now. A control the host gave the keyboard to since keeps it.
     func takeBackFocus() {
-        guard let place = asidePlace else {
+        guard let aside = asidePlace else {
             return
         }
         asidePlace = nil
+        // The game may have switched pages meanwhile, and the keyboard goes to the one that shows.
+        let place = rowKind(of: aside).flatMap(pagePlace) ?? aside
         guard focusedControl == nil else {
             return
         }
@@ -1858,6 +1876,9 @@ public final class UIView {
     /// Once a control has the keyboard, Tab and Shift+Tab move it through the document's controls in
     /// order, and Space and Enter press a button that has it. After a Tab, an Escape that no `cancel`
     /// button takes gives the keyboard back to the host. In a modal shell, Tab works from the start.
+    ///
+    /// In a ``WindowFrame``, Tab stops first at the row of tabs, where Left and Right switch them, and at the
+    /// sidebar, where Up and Down do. Home and End go to the first and last.
     public func update(at origin: Vector2) -> [Event] {
         update(at: origin, keys: ownKeys)
     }
@@ -1911,6 +1932,7 @@ public final class UIView {
             focusedButton = nil
             focusedList = nil
             focusedScroller = nil
+            focusedRow = nil
             tabPlace = nil
             if let event = pressButton(at: pointer, origin: origin) {
                 events.append(event)
@@ -1944,6 +1966,12 @@ public final class UIView {
                 pressScrollKey(key, on: focusedScroller)
                 usedKey = true
                 workedFocus = true
+            }
+        }
+        if keys != .none, let focusedRow, typingIn == nil {
+            for step in Self.pressedPageKeys(on: focusedRow) {
+                events += [pressPageKey(step)].compactMap { $0 }
+                usedKey = true
             }
         }
         if keys != .none, let key = Self.pressedPageKey(), let target = pageKeyTarget(at: pointer, origin: origin) {
@@ -2071,11 +2099,13 @@ public final class UIView {
 
     /// Gives a control the keyboard as Tab would, with the ring around it, so Tab goes on from there.
     ///
+    /// The name of a tab's toolbar item or a pane works too, for the one that shows, in a ``WindowFrame``.
+    ///
     /// Use it when a view without a ``WindowManager`` is first shown and has no field to type in, such as a
     /// game's menu: Tab is the game's until something in the view has the keyboard.
     ///
     /// - Returns: `false`, with nothing changed, for a control that's hidden, disabled, or never takes the
-    ///   keyboard, or a name the document doesn't have.
+    ///   keyboard, a tab or pane that doesn't show, or a name the document doesn't have.
     @discardableResult
     public func focus(named name: String) -> Bool {
         guard takesKeyboard(name) else {
@@ -2089,6 +2119,10 @@ public final class UIView {
     private func focus(_ name: String) {
         clearFocus()
         tabPlace = name
+        if let row = rowKind(of: name) {
+            focusedRow = row
+            return
+        }
         guard let control = script.control(named: name), !isReadOnlyScroller(control) else {
             focusedScroller = name
             return
@@ -2110,9 +2144,12 @@ public final class UIView {
         lists[control.name]?.isSelectable == false || textAreas[control.name]?.isReadOnly == true
     }
 
-    // Whether Tab stops at a control, or at a scrolling page: one that's too long, with nothing on it to
-    // stop at.
+    // Whether Tab stops at a control, at a scrolling page: one that's too long, with nothing on it to
+    // stop at, or at the page that shows on a row of tabs or panes, when there's another to go to.
     private func takesKeyboard(_ name: String) -> Bool {
+        if let kind = rowKind(of: name) {
+            return showsPageRows && name == pagePlace(on: kind) && pageRow(kind).hasOthers
+        }
         guard isShown(name), !disabledNames.contains(name) else {
             return false
         }
@@ -2729,12 +2766,12 @@ public final class UIView {
         return popupScrollBar.geometry(in: outline, position: position).map { ($0, position, outline) }
     }
 
-    private static let focusRingThickness: Float = 2
+    static let focusRingThickness: Float = 2
 
     /// The control with a ring around it: the one Tab gave the keyboard. One that was clicked has only
     /// its own highlight, since the player knows where they clicked.
     var ringedControl: String? {
-        focusedControl.flatMap { $0 == tabPlace ? $0 : nil }
+        focusedControl.flatMap { focusedRow != nil || $0 == tabPlace ? $0 : nil }
     }
 
     /// Where the ring around a control goes: a pixel away from it on every side.

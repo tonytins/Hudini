@@ -55,6 +55,9 @@ Any other unknown attribute, such as a misspelled one, is listed in `ignoredAttr
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2026-12-26:** Tab stops at a frame's tabs and sidebar before its controls, and the arrow keys, Home,
+  and End switch them, reporting what a click does. `UIView.focusedControl` is then the selected tab's
+  toolbar item, or the selected pane, and a snapshot marks it with `isFocused`.
 - **2026-12-26:** `WindowManager.center` moves an open window back to the middle of the work area.
 - **2026-12-26:** a drawer's toolbar items share the width of its bar evenly.
 - **2026-12-26:** `<Drawer>`, read into `UIScript.drawer`. A view alone doesn't draw a drawer's

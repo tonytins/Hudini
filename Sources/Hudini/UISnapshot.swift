@@ -338,7 +338,8 @@ extension WindowFrame {
                 bounds: toolBounds(bounds, index),
                 text: item.title,
                 isDisabled: view.isDisabled(named: item.name),
-                isSelected: view.isSelected(named: item.name)
+                isSelected: view.isSelected(named: item.name),
+                isFocused: view.focusedControl == item.name
             )
         }
     }
@@ -358,7 +359,8 @@ extension WindowFrame {
                 bounds: row,
                 text: pane.title,
                 isShown: row.y + row.height <= strip.y + strip.height,
-                isSelected: view.isSelected(named: pane.name)
+                isSelected: view.isSelected(named: pane.name),
+                isFocused: view.focusedControl == pane.name
             )
         }
     }

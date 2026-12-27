@@ -874,6 +874,10 @@ document says nothing more about it, so list controls in the order someone would
 - Tab also stops at what can only be scrolled, while it has more to show: a list that isn't selectable, a `readOnly`
   text area, and a [scrolling page](#scrolling-pages) with nothing else on it to stop at. Up, Down, Home, and End
   scroll it. A click doesn't give it the keyboard.
+- Before the controls, Tab stops once at the row of [tabs](#tabs) and once at the [sidebar](#sidebar), at the page that
+  shows. On the tabs, Left and Right switch to the one beside it, and in the sidebar Up and Down do. Home and End go to
+  the first and last. They pass over a disabled tab, stop at the ends, and report what a click does. Tab passes by a row
+  with no other page to go to, and a click on one doesn't give it the keyboard. Other toolbar items aren't stops.
 - Space or Enter presses a button with the keyboard.
 - In a selectable list, once clicked or reached, Up, Down, Home, and End move the choice, which reports `selected` as a
   click does. Enter submits the chosen item as a double-click does, in place of the `default` button.
@@ -1267,6 +1271,8 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
+- **2026-12-26:** Tab stops at tabs and the sidebar, and the arrow keys switch them. Nothing in the format changed;
+  `version` stays `1`.
 - **2026-12-26:** `<Drawer>`, a root in place of `<Window>`, for a panel that slides in from the side of the screen. A
   reader from before refuses it as an unknown element; `version` stays `1`.
 - **2026-12-24:** `<Shell>`, a root in place of `<Window>`, for an interface that takes the whole screen. A reader from

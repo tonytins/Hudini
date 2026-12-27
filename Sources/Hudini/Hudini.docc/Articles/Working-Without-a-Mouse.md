@@ -9,7 +9,7 @@ Let every window be used from the keyboard, and keep your game's own keys workin
 ## Overview
 
 Tab moves through a window's controls, Space or Enter presses them, and the arrows move a slider or a
-list. You write no code for any of it.
+list, or switch tabs. You write no code for any of it.
 
 ![A sound window. An amber ring marks the Test button, which shows Enter, and Done shows Esc.](keyboard)
 
@@ -40,6 +40,18 @@ only shares some keys.
 - When a window closes, the one behind it gets back the place Tab had reached.
 - ``UIView/clearFocus()`` takes the keyboard away.
 
+### Switch tabs and panes
+
+Tab stops at a row of tabs before anything in the window, then at a sidebar. Left and Right switch the tabs,
+and Up and Down the sidebar's panes. Home and End go to the first and last. The next Tab goes on to what the
+page holds.
+
+Each switch reports what a click does, for every page the player passes. If filling a page is slow, do it
+once they stop.
+
+This needs a ``WindowFrame``, which draws both rows. While one has the keyboard, ``UIView/focusedControl`` is
+the selected tab's toolbar item, or the selected pane.
+
 ### Open things from a list
 
 The arrows report `selected` for each item they pass. If choosing an item opens something, open it on
@@ -47,5 +59,5 @@ The arrows report `selected` for each item they pass. If choosing an item opens 
 
 ### What can't be reached yet
 
-Toolbar items, tabs, and sidebar rows need a mouse. Put anything important in the window itself as well,
-or give it a key of your own.
+Toolbar items that don't switch a tab need a mouse, as closing a window does. Put anything important in the
+window itself as well, or give it a key of your own.

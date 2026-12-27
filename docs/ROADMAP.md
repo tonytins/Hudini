@@ -438,6 +438,8 @@ milestones first. The [design note](design/2026-12-26-drawer.md) has the plan.
 - [x] Bring the tutorial's lemonade stand into the demo, with a drawer for its pause menu that brings
   the stand's window back once it's closed, through `WindowManager.center`. Checked by tests, and with a
   mouse and keys on Linux, from the demo's menu and back to it.
+- [x] Reach tabs and sidebar rows with Tab, and switch them with the arrow keys, in windows, shells, and
+  drawers. Checked by tests, and with keys on Linux in all three.
 
 ## Later
 
