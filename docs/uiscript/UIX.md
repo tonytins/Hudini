@@ -519,7 +519,7 @@ under a group of figures, or behind what someone says.
 
 | Attribute | Required | Value |
 | --- | --- | --- |
-| `name` | Yes | What a host shows, hides, and places it by. |
+| `name` | Yes | What a host shows, hides, styles, and places it by. |
 | `style` | No | The name of a `<Style>`, whose `backgroundColor` and `borderColor` it's drawn in. Without them, it takes the host's color for editable fields, and its border. |
 | `around` | No | The name of a [stack](#stacks) to go around, in place of a position and size. |
 | `padding` | No | Only with `around`: the room between the stack and the box's edges, 0 or more, which defaults to `0`. |
@@ -869,7 +869,7 @@ A scene says what can be changed from outside with `<Property>`, and whatever pl
 | --- | --- | --- |
 | `text` | A text, formatted text, button, checkbox, text field, or text area | Words |
 | `image` | A button or visual | The name of an `<Image>` |
-| `style` | A control, apart from a grid or region | The name of a `<Style>` |
+| `style` | A box, or a control apart from a grid or region | The name of a `<Style>` |
 | `value` | A slider or progress bar | A number, kept in its range and on its step |
 | `shown` | A control, visual, box, stack, scrolling page, form, or instance | `true` or `false` |
 | `enabled` | A button, checkbox, popup, slider, or instance | `true` or `false` |
@@ -1476,6 +1476,7 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
+- **2027-01-01:** A `<Property>` can set a box's `style`. `version` stays `1`.
 - **2027-01-01:** An `<Instance>` can place a `.uis` file, for a reader that reads them. `version` stays `1`.
 - **2027-01-01:** `repeats` on an `<Instance>`, which places it once for each row a host gives, and `rows`, for a `<Property>`
   that passes them on. `version` stays `1`.

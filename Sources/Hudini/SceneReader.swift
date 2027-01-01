@@ -337,6 +337,7 @@ private struct Parts {
         }
         let firstControl = controls.count
         let firstVisual = visuals.count
+        let firstBox = boxes.count
         controls += scene.controls.map { control in
             var control = control
             control.name = part(control.name)
@@ -393,6 +394,7 @@ private struct Parts {
             let place: UIScript.Place? = switch scene.places[String(property.target.dropFirst(instance.name.count + 1))] {
             case let .control(index)?: .control(firstControl + index)
             case let .visual(index)?: .visual(firstVisual + index)
+            case let .box(index)?: .box(firstBox + index)
             default: nil
             }
             try give(assignment, to: property, at: place)
@@ -484,6 +486,11 @@ private struct Parts {
                 throw invalid
             }
             controls[index].style = value
+        case let (.style, .box(index)?):
+            guard styles[value] != nil else {
+                throw invalid
+            }
+            boxes[index].style = value
         case (.value, _):
             guard let number = Float(value), number.isFinite else {
                 throw invalid

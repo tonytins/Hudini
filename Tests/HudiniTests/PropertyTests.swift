@@ -125,6 +125,28 @@ private let files = ["all": all, "parts/all": all, "card": card, "parts/card": c
     #expect(script.control(named: "i/text").flatMap(script.style)?.textColor?.r == 255)
 }
 
+// A card whose background changes, such as one of a few wallpapers.
+private let wall = scene("""
+<Style name='night' backgroundColor='#000000'/><Property name='colour' sets='wall.style'/>
+<Box name='wall' x='0' y='0' width='9' height='9' style='night'/>
+""")
+
+@Test func aPropertySetsABoxsStyle() throws {
+    let styles = "<Style name='day' backgroundColor='#FFFFFF'/><Style name='dusk' backgroundColor='#FF0000'/>"
+    let script = try load(styles + instance("a", "wall", set("colour", "day")) + instance("b", "wall"), ["wall": wall])
+    #expect(script.box(named: "a/wall")?.style == "day")
+    let view = UIView(script: script)
+    #expect(view.property("colour", of: "a") == "day")
+    #expect(view.property("colour", of: "b") == "wall/night")
+    #expect(view.setProperty("colour", of: "b", to: "dusk"))
+    #expect(view.property("colour", of: "b") == "dusk" && view.property("colour", of: "a") == "day")
+    #expect(!view.setProperty("colour", of: "b", to: "missing"))
+    #expect(view.property("colour", of: "b") == "dusk")
+    // By name, it's the scene's own business.
+    #expect(!view.setStyle("day", named: "b/wall"))
+    #expect(failure(instance("a", "wall", set("colour", "night")), ["wall": wall]) != nil)
+}
+
 // MARK: Refusing
 
 @Test(arguments: [

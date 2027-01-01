@@ -58,26 +58,30 @@ public final class UIView {
     /// Returns a control's style with every role and dark twin resolved against the view's theme,
     /// or `nil` when it has none.
     func resolvedStyle(for control: UIScript.Control) -> UIScript.Style? {
-        styleName(of: control).flatMap { resolvedStyles[$0] }
+        styleName(of: control.name).flatMap { resolvedStyles[$0] }
     }
 
-    // The styles ``setStyle(_:named:)`` gave controls, in place of the document's.
+    // The styles ``setStyle(_:named:)`` gave controls and boxes, in place of the document's.
     private var givenStyles: [String: String] = [:]
 
-    func styleName(of control: UIScript.Control) -> String? {
-        givenStyles[control.name] ?? control.style
+    func styleName(of name: String) -> String? {
+        givenStyles[name] ?? documentStyle(of: name)
     }
 
-    /// Gives a control another style while the game runs, such as a figure that turns from `good` to
+    private func documentStyle(of name: String) -> String? {
+        script.control(named: name)?.style ?? script.box(named: name)?.style
+    }
+
+    /// Gives a control or box another style while the game runs, such as a figure that turns from `good` to
     /// `warning`.
     ///
-    /// The control keeps its text, value, focus, and selection. The style is one the document or its
+    /// A control keeps its text, value, focus, and selection. The style is one the document or its
     /// appearance defines, whether or not anything used it before.
     ///
     /// - Parameters:
     ///   - style: The style's name, or `nil` to go back to the document's.
-    ///   - name: The control's name.
-    /// - Returns: Whether the view has both the control and the style. When it doesn't, nothing changes.
+    ///   - name: The control's or box's name.
+    /// - Returns: Whether the view has both it and the style. When it doesn't, nothing changes.
     @discardableResult
     public func setStyle(_ style: String?, named name: String) -> Bool {
         !isOutOfReach(name) && changeStyle(style, of: name)
@@ -86,14 +90,19 @@ public final class UIView {
     // The calls a game makes by name leave what's inside an instance alone, and its properties reach it
     // through these.
     func changeStyle(_ style: String?, of name: String) -> Bool {
-        guard let control = script.control(named: name), style.map({ script.styles[$0] != nil }) ?? true else {
+        let control = script.control(named: name)
+        guard control != nil || script.box(named: name) != nil, style.map({ script.styles[$0] != nil }) ?? true else {
             return false
         }
         // A game may set this every frame, and measuring text again isn't free.
-        guard style ?? control.style != styleName(of: control) else {
+        guard style ?? documentStyle(of: name) != styleName(of: name) else {
             return true
         }
         givenStyles[name] = style
+        // A box's style is only its colors, which drawing looks up.
+        guard let control else {
+            return true
+        }
         applyStyle(to: control)
         shownTexts[name] = nil
         layouts = nil
@@ -3023,7 +3032,7 @@ public final class UIView {
             guard let bounds = rectangle(of: box.name, at: origin), !Self.isCutOff(bounds) else {
                 continue
             }
-            let style = box.style.flatMap { resolvedStyles[$0] }
+            let style = styleName(of: box.name).flatMap { resolvedStyles[$0] }
             theme.fillRectangle(bounds, style?.backgroundColor ?? theme.page)
             theme.outlineRectangle(bounds, style?.borderColor ?? theme.border)
         }

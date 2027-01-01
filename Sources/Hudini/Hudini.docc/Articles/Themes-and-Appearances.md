@@ -119,8 +119,8 @@ view.setText(amount, named: "balance")
 view.setStyle(balance < 0 ? "warning" : "good", named: "balance")
 ```
 
-`nil` puts back the document's own. ``UIView/setStyle(_:named:)`` returns `false` when it finds no such
-control or style. ``UIScript/Style`` has a style's colors as written, and works them out for a theme.
+`nil` puts back the document's own, and a `<Box>` takes a style the same way. ``UIView/setStyle(_:named:)``
+returns `false` when it finds no such control, box, or style. ``UIScript/Style`` has a style's colors as written, and works them out for a theme.
 
 ### Change it while the game runs
 

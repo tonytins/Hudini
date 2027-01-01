@@ -127,7 +127,7 @@ extension UIView {
         switch property.kind {
         case .text: shownText(of: target).map(PropertyValue.text)
         case .image: picture(named: target).map(PropertyValue.picture)
-        case .style: script.control(named: target).flatMap(styleName).map(PropertyValue.text)
+        case .style: styleName(of: target).map(PropertyValue.text)
         case .value: values[target].map(PropertyValue.number)
         case .shown: .flag(!hiddenNames.contains(target))
         case .enabled: .flag(!disabledNames.contains(target))

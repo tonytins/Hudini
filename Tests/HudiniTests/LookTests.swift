@@ -171,6 +171,18 @@ private func button(_ name: String, _ more: String = "") -> String {
     #expect(view.list(named: "list")?.textColor == view.theme.text)
 }
 
+@Test func aBoxTakesAnotherStyleWhileTheGameRuns() throws {
+    let view = UIView(script: try document(
+        "<Style name='own' backgroundColor='#000080'/><Style name='earned' backgroundColor='#FFFFFF'/>"
+            + "<Box name='card' x='0' y='0' width='80' height='16' style='own'/><Box name='plain' x='0' y='0' width='80' height='16'/>"
+    ))
+    #expect(view.setStyle("earned", named: "card") && view.styleName(of: "card") == "earned")
+    #expect(!view.setStyle("missing", named: "card") && view.styleName(of: "card") == "earned")
+    #expect(view.setStyle(nil, named: "card") && view.styleName(of: "card") == "own")
+    #expect(view.setStyle("own", named: "plain") && view.setStyle(nil, named: "plain"))
+    #expect(view.styleName(of: "plain") == nil)
+}
+
 @Test func aStyleOrControlTheViewDoesntHaveChangesNothing() throws {
     let view = UIView(script: try document("<Style name='own' textColor='#000080'/>" + button("a", "style='own'")))
     let control = try #require(view.script.control(named: "a"))

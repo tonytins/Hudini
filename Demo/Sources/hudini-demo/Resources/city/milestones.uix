@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- What the city has earned, and what it's working toward, a drawer on the left. The host draws the skyline
      behind it and the road sign, and the document puts the words on the sign. Each milestone is a card on a page
-     that scrolls between the sign and the road: a dark box until it's earned and a white one after, around the
-     same stack. The host shows one box or the other, and hides the bar or the button that doesn't apply. -->
+     that scrolls between the sign and the road: dark until it's earned and white after. The host
+     changes the styles, and hides the bar or the button that doesn't apply. -->
 <UIScript version="1">
   <Drawer width="300" height="500" minWidth="260" minHeight="240" edge="left"/>
 
@@ -22,14 +22,10 @@
   <Text name="population" x="32" y="72" width="236" height="16" edgeOffsetLeft="32" edgeOffsetRight="32" style="signFigure" alignment="center"/>
 
   <Scroll name="page" x="0" y="114" width="300" height="334" edgeOffsetLeft="0" edgeOffsetRight="1" edgeOffsetTop="114" edgeOffsetBottom="52">
-    <Box name="clockTowerLocked" around="clockTower" padding="12" style="lockedCard"/>
-    <Box name="clockTowerEarned" around="clockTower" padding="12" style="earnedCard"/>
-    <Box name="gardenLocked" around="garden" padding="12" style="lockedCard"/>
-    <Box name="gardenEarned" around="garden" padding="12" style="earnedCard"/>
-    <Box name="stadiumLocked" around="stadium" padding="12" style="lockedCard"/>
-    <Box name="stadiumEarned" around="stadium" padding="12" style="earnedCard"/>
-    <Box name="seaportLocked" around="seaport" padding="12" style="lockedCard"/>
-    <Box name="seaportEarned" around="seaport" padding="12" style="earnedCard"/>
+    <Box name="clockTowerCard" around="clockTower" padding="12" style="lockedCard"/>
+    <Box name="gardenCard" around="garden" padding="12" style="lockedCard"/>
+    <Box name="stadiumCard" around="stadium" padding="12" style="lockedCard"/>
+    <Box name="seaportCard" around="seaport" padding="12" style="lockedCard"/>
 
     <VStack name="cards" x="32" y="18" width="236" spacing="34" edgeOffsetLeft="32" edgeOffsetRight="31">
       <VStack name="clockTower" spacing="8">

@@ -10,7 +10,7 @@ extension UIScript {
             case text
             /// The picture of a button or visual.
             case image
-            /// A control's style, by name.
+            /// A control's or box's style, by name.
             case style
             /// The value of a slider or progress bar.
             case value
@@ -118,7 +118,7 @@ extension UIScript {
         return switch kind {
         case .text: type.map { [.text, .formattedText, .button, .checkbox, .textField, .textArea].contains($0) } ?? false
         case .image: type == .button || visual(named: name) != nil
-        case .style: type != nil && type != .region && type != .grid
+        case .style: box(named: name) != nil || type != nil && type != .region && type != .grid
         case .value: type == .slider || type == .progressBar
         case .shown: frame(named: name) != nil || forms.contains { $0.name == name }
         case .enabled: type.map { [.button, .checkbox, .popup, .slider].contains($0) } ?? false
