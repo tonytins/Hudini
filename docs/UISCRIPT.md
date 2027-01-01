@@ -55,6 +55,9 @@ Any other unknown attribute, such as a misspelled one, is listed in `ignoredAttr
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2027-01-01:** An `<Instance>` places a `.uis` file, and [everything in it can be set](uiscript/UIS.md#placing-a-uis-file), by
+  property or by name. `ConversionNote.scene` says which file a note is about, and `conversionNotes` has those of every file
+  a document places.
 - **2027-01-01:** `repeats` on an `<Instance>`. `UIView.setRows(_:of:)` gives it `SceneRow`s, and a property that passes rows on
   takes `PropertyValue.rows`. `UIScript.repeaters` and `repeater(named:)` list them, and `Property.rowProperties` what each row can
   set. `Property.Kind` gains `rows`, and `UIScriptError` gains `repeatsOutsideStackOrGrid`.

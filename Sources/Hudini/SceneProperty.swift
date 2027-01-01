@@ -79,6 +79,18 @@ extension UIScript {
         }
     }
 
+    /// A property for everything that can be set in a document, named for what it changes, such as
+    /// `PriceSlider.value`.
+    ///
+    /// A `.uis` file can't declare any. No other property has a `.` in its name.
+    func partsAsProperties() -> [Property] {
+        (controls.map(\.name) + visuals.map(\.name)).flatMap { name in
+            Property.Kind.allCases.filter { has($0, on: name) }.map {
+                Property(name: "\(name).\($0.rawValue)", kind: $0, target: name)
+            }
+        }
+    }
+
     // What `caption.text` is, or `badge.title` for a property of an instance.
     private func property(at path: String) -> Property? {
         // A name with a `/` is inside an instance, where only its own properties reach.
@@ -93,7 +105,10 @@ extension UIScript {
             return repeater.property(named: part)
         }
         guard let kind = Property.Kind(rawValue: part), has(kind, on: owner) else {
-            return nil
+            // A property can have a `.` of its own, as `PriceSlider.value` does in `stand.PriceSlider.value`.
+            return path.indices.lazy.filter { path[$0] == "." }.compactMap { dot in
+                self.instance(named: String(path[..<dot]))?.property(named: String(path[path.index(after: dot)...]))
+            }.first
         }
         return Property(name: part, kind: kind, target: owner)
     }

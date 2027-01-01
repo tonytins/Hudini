@@ -456,11 +456,21 @@ worlds and sprites are the game's.
   Checked by tests, and on Linux with one scene shown with different words, pictures, and styles, then changed as it ran.
 - [x] Repeat an instance for each row the game gives it, in a stack or grid. Checked by tests, and on Linux with a scrolling
   list whose rows moved and went while one was typed in, a grid, and rows within rows. 64 rows take about as long to draw as 9.
-- [ ] Show them in the demo, write their guide, and hand off to Depot and CityLimits.
+- [x] Place a `.uis` file as a scene, and settle whether a scene needs to extend another. Checked by tests, and on Linux with the
+  demo's own `.uis` files placed beside the same ones read alone. Distro Tycoon's desktops, made again from scenes, came out
+  the same to the pixel, so `extends` is left out.
+- [ ] Rework the demos: the Sims demo's panels as scenes in one document, its stand placed from `.uis`, and rows for its scores,
+  the opening menu, and CityLimits' neighbours.
+- [ ] Add a railway departure board to the demo, with rows that come, go, and change order.
+- [ ] Write the guide, and hand off to Depot and CityLimits.
 
 ## Later
 
 Pinned, not scheduled. What a game asks for goes first.
 
+- **A popup's rows, set in a scene.** A `<Property>` can't give a popup or a list its items, so a scene with one shows what
+  its own file says. The CityLimits demo's ordinances need it.
+- **An instance that grows with its words.** A scene keeps the size it's placed at, so one whose text wraps has to leave
+  room. The CityLimits demo's milestones and advisors need it.
 - **Submenus.** The [spec](uiscript/UIX.md#menus) has them, a `<Menu>` inside another, and
   Hudini refuses them until `MenuBar` shows them.

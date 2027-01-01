@@ -23,8 +23,8 @@ struct Layers {
     private var inner: [String: Layer] = [:]
     /// The instance or scrolling page each thing in one is in, the nearest when there are several.
     let around: [String: String]
-    /// The names of everything inside an instance.
-    let inInstances: Set<String>
+    /// The names of what's private: everything inside an instance, unless it's right inside one of Maxis' files.
+    let outOfReach: Set<String>
     /// How many instances each thing inside one is in.
     private let depths: [String: Int]
 
@@ -57,7 +57,10 @@ struct Layers {
         }
         self.around = around
         self.depths = depths
-        inInstances = Set(depths.keys)
+        outOfReach = Set(depths.filter { name, depth in
+            let instance = around[name].flatMap { containers[$0] as? UIScript.Instance }
+            return depth > 1 || instance.map { !SceneReader.isUIS($0.scene) } ?? true
+        }.keys)
 
         for box in script.boxes {
             change(around[box.name]) { $0.boxes.append(box) }

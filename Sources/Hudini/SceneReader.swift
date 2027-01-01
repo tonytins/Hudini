@@ -11,6 +11,7 @@ struct SceneReader {
     // How many scenes are inside each of those read so far, at the deepest.
     private var depths: [String: Int] = [:]
     private var ignoredAttributes: [UIScript.IgnoredAttribute] = []
+    private var conversionNotes: [UIScript.ConversionNote] = []
 
     static func read(_ data: Data, appearance: Appearance?, loadScene: ((String) throws -> Data)?) throws -> UIScript {
         var reader = SceneReader(appearance: appearance, loadScene: loadScene)
@@ -19,7 +20,8 @@ struct SceneReader {
         reader.ignoredAttributes = document.ignoredAttributes
         _ = try reader.readScenes(of: document, from: [])
         return try SceneSource(
-            document: document, scenes: reader.scenes, appearance: appearance, ignoredAttributes: reader.ignoredAttributes
+            document: document, scenes: reader.scenes, appearance: appearance,
+            ignoredAttributes: reader.ignoredAttributes, conversionNotes: reader.conversionNotes
         ).assembled(rows: [:])
     }
 
@@ -46,6 +48,12 @@ struct SceneReader {
             }
         }
         return parts.joined(separator: "/")
+    }
+
+    /// Whether a scene is one of Maxis' files, which says nothing of what can be set from outside, so all of it
+    /// can be.
+    static func isUIS(_ path: String) -> Bool {
+        path.lowercased().hasSuffix(".uis")
     }
 
     // MARK: Reading
@@ -82,18 +90,27 @@ struct SceneReader {
             throw UIScriptError.unreadableScene(path, reason: error.localizedDescription, line: line)
         }
         let depth = try UIScriptError.located(in: path) {
-            var document = try UIScriptParser.parse(data)
-            guard document.role == .scene else {
-                throw UIScriptError.notAScene(path, line: line)
+            var document = try Self.isUIS(path) ? UISReader.read(data) : UIScriptParser.parse(data)
+            // A .uis file has a size and what's in it, as a scene does, and its images' paths are for the game to
+            // make sense of wherever the file is.
+            if !Self.isUIS(path) {
+                guard document.role == .scene else {
+                    throw UIScriptError.notAScene(path, line: line)
+                }
+                // An appearance's images are measured from wherever the game keeps it, so only the scene's own move.
+                document.resources.images = document.resources.images.mapValues { $0.from(path) }
             }
-            // An appearance's images are measured from wherever the game keeps it, so only the scene's own move.
-            document.resources.images = document.resources.images.mapValues { $0.from(path) }
             let scene = document.inheriting(appearance)
             try scene.validate()
             ignoredAttributes += scene.ignoredAttributes.map { attribute in
                 var attribute = attribute
                 attribute.scene = path
                 return attribute
+            }
+            conversionNotes += scene.conversionNotes.map { note in
+                var note = note
+                note.scene = path
+                return note
             }
             scenes[path] = scene
             return try readScenes(of: scene, from: chain + [path])
@@ -137,17 +154,20 @@ final class SceneSource: Sendable {
     fileprivate let scenes: [String: UIScript]
     fileprivate let appearance: Appearance?
     fileprivate let ignoredAttributes: [UIScript.IgnoredAttribute]
+    fileprivate let conversionNotes: [UIScript.ConversionNote]
 
     fileprivate init(
         document: UIScript,
         scenes: [String: UIScript],
         appearance: Appearance?,
-        ignoredAttributes: [UIScript.IgnoredAttribute]
+        ignoredAttributes: [UIScript.IgnoredAttribute],
+        conversionNotes: [UIScript.ConversionNote]
     ) {
         self.document = document
         self.scenes = scenes
         self.appearance = appearance
         self.ignoredAttributes = ignoredAttributes
+        self.conversionNotes = conversionNotes
     }
 
     /// The document with everything its instances place.
@@ -199,8 +219,8 @@ private struct Assembly {
                 try parts.addRow(row, of: instance, with: try scene(at: scenePath, named: "\(name)/\(row)/"), at: scenePath)
             }
         }
-        var whole = parts.document(ignoredAttributes: source.ignoredAttributes)
-        whole.properties = try whole.findProperties()
+        var whole = parts.document(ignoredAttributes: source.ignoredAttributes, conversionNotes: source.conversionNotes)
+        whole.properties = try path.map(SceneReader.isUIS) == true ? whole.partsAsProperties() : whole.findProperties()
         return whole
     }
 
@@ -245,6 +265,7 @@ private struct Parts {
     // What takes the place of each instance that repeats, in the stack or grid it's in.
     private var rows: [String: [String]] = [:]
     private var initialStates: [String: UIScript.InitialState] = [:]
+    private var settings: [String: UIScript.Setting]
     private var scrollBar: Appearance.ScrollBar?
     // How many of the document's own controls have been added, each in its place among the scenes'.
     private var ownControls = 0
@@ -262,6 +283,7 @@ private struct Parts {
         forms = document.forms
         stacks = document.stacks
         scrolls = document.scrolls
+        settings = document.settings
         scrollBar = document.scrollBar
     }
 
@@ -308,6 +330,10 @@ private struct Parts {
         }
         for (name, state) in scene.initialStates {
             initialStates[part(name)] = state
+        }
+        for setting in scene.settings.values {
+            let setting = setting.renamed(part(setting.name), image: setting.image.map(resource))
+            settings[setting.name.lowercased()] = settings[setting.name.lowercased()] ?? setting
         }
         let firstControl = controls.count
         let firstVisual = visuals.count
@@ -495,7 +521,10 @@ private struct Parts {
     }
 
     /// The document with everything added to it.
-    mutating func document(ignoredAttributes: [UIScript.IgnoredAttribute]) -> UIScript {
+    mutating func document(
+        ignoredAttributes: [UIScript.IgnoredAttribute],
+        conversionNotes: [UIScript.ConversionNote]
+    ) -> UIScript {
         addOwnControls(upTo: original.controls.count)
         if !rows.isEmpty {
             func withRows(_ contents: [String]) -> [String] {
@@ -533,10 +562,10 @@ private struct Parts {
             initialStates: initialStates,
             sidebar: original.sidebar,
             menus: original.menus,
-            settings: original.settings,
+            settings: settings,
             scrollBar: scrollBar,
             ignoredAttributes: ignoredAttributes,
-            conversionNotes: original.conversionNotes
+            conversionNotes: conversionNotes
         )
     }
 }

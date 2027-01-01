@@ -130,7 +130,7 @@ public struct UIScript: Sendable {
 
     /// What a `.uis` file held that the model could not represent faithfully.
     ///
-    /// This is always empty for XML documents, which fail instead. Game code
+    /// This is always empty for an XML document that places no `.uis` file, since XML fails instead. Game code
     /// interprets much of a `.uis` file, so a real file normally has notes.
     public let conversionNotes: [ConversionNote]
 
@@ -155,7 +155,7 @@ public struct UIScript: Sendable {
     ///     `nil` for none. The scenes it places use the same one.
     ///   - loadScene: Gives the data of a scene an `<Instance>` places, by its path from this document, with
     ///     `/` between folders. It's called once for each scene, and what it throws is reported. Without it, a
-    ///     document with an instance is refused.
+    ///     document with an instance is refused. A path that ends in `.uis` is read as one of Maxis' files.
     /// - Throws: ``UIScriptError`` when the document is malformed, uses something Hudini doesn't
     ///   read, or breaks one of the format's rules, or when a scene in it does.
     public init(data: Data, appearance: Appearance? = nil, loadScene: ((String) throws -> Data)? = nil) throws {
@@ -432,6 +432,9 @@ public struct UIScript: Sendable {
     }
 
     /// Returns the `.uis` setting with this name, ignoring case, or `nil` when there is none.
+    ///
+    /// One in a file that a document places has a name that begins with the instance's, such as
+    /// `stand/PanelPosition`.
     public func setting(named name: String) -> Setting? {
         settings[name.lowercased()]
     }
@@ -798,6 +801,9 @@ public struct UIScript: Sendable {
 
         /// What happened and why.
         public let message: String
+
+        /// The path of the scene the tag is in, or `nil` for the document that was read.
+        public internal(set) var scene: String?
     }
 
     /// A `SetControlProperties` entry from a `.uis` file, kept for game code to read by name.
@@ -823,6 +829,11 @@ public struct UIScript: Sendable {
             self.line = line
             self.image = image
             self.values = values
+        }
+
+        // The entry as it is in a document that places its file.
+        func renamed(_ name: String, image: String?) -> Setting {
+            Setting(name: name, line: line, image: image, values: values)
         }
 
         /// The entry's `position`, when it has one.

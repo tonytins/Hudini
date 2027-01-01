@@ -79,6 +79,31 @@ A tag that isn't one of these is reported in `conversionNotes` and skipped.
 | `font` | A positive integer text size. |
 | `color` or `textColor`, `colorSelected` or `textColorSelected`, `colorHighlighted` or `textColorHighlighted`, `colorDisabled` or `textColorDisabled`, `backColor` or `backgroundColor`, `frameColor` | An `(r,g,b)` tuple with channels from 0 to 255. These and `font` become a `<Style>` named after the control, such as `<name>Style`. |
 
+## Placing a `.uis` file
+
+A UIScript Extended document can place a `.uis` file with an [`<Instance>`](UIX.md#instances), as it does a scene. The
+ending of its `scene` says which it is:
+
+```xml
+<Instance name="stand" scene="lemonadestand.uis" x="165" y="32">
+  <Set property="PriceSlider.value" value="3"/>
+</Instance>
+```
+
+- **Nothing in it is private.** These files can't say what may be changed, so everything can be. Each part of a control is a
+  property, named as `sets` names it in a [`<Property>`](UIX.md#properties): the control, a `.`, and `text`, `image`, `style`,
+  `value`, `shown`, `enabled`, or `selected`. Names are as the file writes them, capitals included.
+- **A game reaches it by name** too, as `stand/PriceSlider`, which is how it fills a list. `setting(named:)` has its settings,
+  such as `stand/PanelPosition`.
+- **In a scene that's private, it is too.** Whatever places that scene reaches only what the scene declares, such as
+  `sets="stand.PriceSlider.value"`.
+- **Its size** is its `DialogSize`, or what fits its contents, unless the instance has a `width` and `height`. A button that takes
+  its size from its image isn't counted, since the reader doesn't see images.
+- **An image's `path` is left as the file has it,** where one in a scene is measured from the scene.
+- `conversionNotes` and `ignoredAttributes` list what was left out of it, with its path as their `scene`.
+
+Renaming a control in the file can break a document that sets it, which a private scene avoids.
+
 ## Reading `.uis` in Hudini
 
 [Reading .uis Files](https://tonytins.github.io/Hudini/documentation/hudini/reading-uis-files/) shows how a game

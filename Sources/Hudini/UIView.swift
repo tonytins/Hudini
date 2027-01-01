@@ -757,16 +757,16 @@ public final class UIView {
     /// - Parameters:
     ///   - name: The control's, visual's, box's, stack's, instance's, or scrolling page's name.
     ///   - origin: The view's top-left corner.
-    /// - Returns: Its screen bounds, or `nil` when nothing has this name or it's inside an instance.
+    /// - Returns: Its screen bounds, or `nil` when nothing has this name or it's private to a scene.
     public func bounds(named name: String, at origin: Vector2) -> Rectangle? {
         isOutOfReach(name) ? nil : rectangle(of: name, at: origin)
     }
 
-    // Whether something is inside an instance, where the game reaches nothing by name. What the scene has is its
+    // Whether something is private to a scene, where the game reaches nothing by name. What the scene has is its
     // own business, so it can change without the games that place it.
     func isOutOfReach(_ name: String) -> Bool {
         // A repeating instance has no place of its own, so it's as private as the grid or stack it's in.
-        layers.inInstances.contains(repeaters[name]?.container ?? name)
+        layers.outOfReach.contains(repeaters[name]?.container ?? name)
     }
 
     /// Where anything in the view is, inside an instance too.

@@ -822,7 +822,9 @@ things, and neither sees the other's. The `path` of an image in a scene starts f
 
 Rules:
 
-- The document at `scene` has a `<Scene>`. A window, or any other kind of document, can't be placed.
+- The document at `scene` has a `<Scene>`. A window, or any other kind of document, can't be placed. A reader that also reads
+  Maxis' files can place a path that ends in `.uis`, and [nothing in one is private](UIS.md#placing-a-uis-file). One that
+  doesn't refuses it.
 - A path that starts with `/`, or has a `:` or a `\`, refuses the document, so a document works wherever its folder goes.
 - A scene that's inside itself, through others or not, refuses the document. So do scenes more than 16 deep, and a document
   with more than 10,000 parts once its scenes are in it.
@@ -1474,6 +1476,7 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
+- **2027-01-01:** An `<Instance>` can place a `.uis` file, for a reader that reads them. `version` stays `1`.
 - **2027-01-01:** `repeats` on an `<Instance>`, which places it once for each row a host gives, and `rows`, for a `<Property>`
   that passes them on. `version` stays `1`.
 - **2027-01-01:** `<Property>`, for what a scene lets whatever places it change, and `<Set>`, which an `<Instance>` holds to
