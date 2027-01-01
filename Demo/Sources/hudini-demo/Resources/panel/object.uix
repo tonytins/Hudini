@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The frame around an object's interface, after TSO's: what it says, how long it's been, and buttons to close it, get
+     help, or move it to a window. The demo generates placeholder art for each image, and a button without a size takes
+     it from its image. -->
+<UIScript version="1">
+  <Scene width="424" height="160"/>
+
+  <Property name="message" sets="eodMessage.text"/>
+  <Property name="time" sets="eodTimer.text"/>
+
+  <Image name="eodHelp" path="demo/eodHelp" stateCount="4"/>
+  <Image name="eodClose" path="demo/eodClose" stateCount="4"/>
+  <Image name="eodExpand" path="demo/eodExpand" stateCount="4"/>
+
+  <String name="eodHelpTooltip" table="DemoText:1" index="4"/>
+  <String name="eodCloseTooltip" table="DemoText:1" index="5"/>
+  <String name="eodTimerTip" table="DemoText:1" index="6"/>
+  <String name="eodExpandTooltip" table="DemoText:1" index="8"/>
+
+  <Style name="markedButton" textColor="#FFFFFF" fontSize="14"/>
+
+  <Box name="eodBox" x="0" y="30" width="424" height="122" style="box"/>
+  <Button name="eodExpand" legacyID="17" x="0" y="4" image="eodExpand" tooltip="eodExpandTooltip" text="^" style="markedButton"/>
+  <Text name="eodMessage" legacyID="102" x="34" y="8" width="300" height="16" style="value" overflow="shorten"/>
+  <Text name="eodTimer" legacyID="100" x="340" y="8" width="54" height="16" style="dim" alignment="right" tooltip="eodTimerTip"/>
+  <Button name="eodClose" legacyID="15" x="401" y="4" image="eodClose" tooltip="eodCloseTooltip" text="X" style="markedButton"/>
+  <Button name="eodHelp" legacyID="14" x="393" y="121" image="eodHelp" tooltip="eodHelpTooltip" text="?" style="markedButton"/>
+</UIScript>

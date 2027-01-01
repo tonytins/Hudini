@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What the person being played needs, and who's around. The host draws the needs and the people into their
+     regions. -->
+<UIScript version="1">
+  <Scene width="864" height="160"/>
+
+  <Property name="count" sets="peopleCount.text"/>
+  <Property name="status" sets="status.text"/>
+  <Property name="hasPrevious" sets="previousPage.enabled"/>
+  <Property name="hasNext" sets="nextPage.enabled"/>
+
+  <String name="previousPageTooltip" table="DemoText:1" index="1"/>
+  <String name="nextPageTooltip" table="DemoText:1" index="2"/>
+
+  <!-- Needs -->
+  <Box name="needsBox" x="0" y="12" width="262" height="136" style="box"/>
+  <Region name="motives" x="12" y="19" width="238" height="124"/>
+
+  <!-- People -->
+  <Text name="peopleCount" x="282" y="14" width="200" height="16" style="value"/>
+  <Text name="status" x="490" y="14" width="354" height="16" style="dim" alignment="right"/>
+  <Box name="peopleBox" x="278" y="40" width="566" height="76" style="box"/>
+  <Button name="previousPage" legacyID="12" x="286" y="56" width="28" height="28" style="button" text="&lt;" tooltip="previousPageTooltip"/>
+  <Button name="nextPage" legacyID="13" x="808" y="56" width="28" height="28" style="button" text="&gt;" tooltip="nextPageTooltip"/>
+  <Region name="peopleList" x="324" y="56" width="476" height="54"/>
+</UIScript>

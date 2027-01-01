@@ -461,8 +461,9 @@ worlds and sprites are the game's.
   the same to the pixel, so `extends` is left out.
 - [x] Let a box's style change, by name or with a `<Property>`. Checked by tests, and on Linux with the CityLimits demo's
   milestones, which now have one box for each card.
-- [ ] Rework the demos: the Sims demo's panels as scenes in one document, its stand placed from `.uis`, and rows for its scores,
-  the opening menu, and CityLimits' neighbours.
+- [x] Rework the demos: the Sims demo's panels as scenes in one document, its stand placed from `.uis`, and rows for its scores,
+  the opening menu, and CityLimits' neighbours. Checked on Linux, where every scene of them came out the same to the pixel,
+  and with clicks, typing, and Tab.
 - [ ] Add a railway departure board to the demo, with rows that come, go, and change order.
 - [ ] Write the guide, and hand off to Depot and CityLimits.
 

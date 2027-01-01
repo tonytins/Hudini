@@ -21,6 +21,28 @@ enum DemoChoice: String, CaseIterable {
     /// The lemonade stand in `LemonadeStand.swift`: the tutorial's finished game, with a pause menu
     /// that slides in from the side.
     case lemonade
+
+    /// Its name on the menu.
+    var title: String {
+        switch self {
+        case .sims: "The Sims style"
+        case .city: "CityLimits style"
+        case .pearos: "PearOS"
+        case .opal: "Opal 3.1"
+        case .lemonade: "Lemonade Stand"
+        }
+    }
+
+    /// What the menu says about it.
+    var note: String {
+        switch self {
+        case .sims: "A chat over a control panel, and windows read from Maxis' files."
+        case .city: "A city map with panels, windows, and a budget that pauses it."
+        case .pearos: "A desktop with one menu bar, which follows the window in front."
+        case .opal: "A desktop where each window has its own menu bar."
+        case .lemonade: "The tutorial's game, with a pause menu that slides in."
+        }
+    }
 }
 
 /// Whether the menu shows the light twin of Hudini's default look. It's kept while the demo runs, so
@@ -36,11 +58,13 @@ func showMenu(screenshot: String?) -> DemoChoice? {
     let script = loadUIScript(named: "menu")
     let view = UIView(script: script)
     let size = Vector2(x: script.window.size.width, y: script.window.size.height)
-    let rows = ["simsDemo", "cityDemo", "pearosDemo", "opalDemo", "lemonadeDemo"]
-    // A row's title and note are on top of its button, so the menu draws only what's under them: a fill,
-    // which is brighter for the row with the keyboard or the pointer.
+    view.setRows(DemoChoice.allCases.map { demo in
+        SceneRow(name: demo.rawValue, values: ["title": .text(demo.title), "note": .text(demo.note)])
+    }, of: "demos")
+    // An entry's title and note are on top of its button, so the menu draws only what's under them: a fill,
+    // which is brighter for the entry with the keyboard or the pointer.
     view.drawButton = { [unowned view] name, bounds, state in
-        guard rows.contains(name) else {
+        guard name.hasPrefix("demos/") else {
             return false
         }
         let theme = view.theme
@@ -55,22 +79,12 @@ func showMenu(screenshot: String?) -> DemoChoice? {
             x: ((Float(GetScreenWidth()) - size.x) / 2).rounded(),
             y: ((Float(GetScreenHeight()) - size.y) / 2).rounded()
         )
-        // The first row has the keyboard until Tab moves it, and again after a click takes it away.
+        // The first entry has the keyboard until Tab moves it, and again after a click takes it away.
         if view.focusedControl == nil {
-            view.focus(named: rows[0])
+            view.focus(named: "demos")
         }
         for event in view.update(at: origin) {
             switch event {
-            case .pressed(control: "simsDemo"):
-                return .sims
-            case .pressed(control: "cityDemo"):
-                return .city
-            case .pressed(control: "pearosDemo"):
-                return .pearos
-            case .pressed(control: "opalDemo"):
-                return .opal
-            case .pressed(control: "lemonadeDemo"):
-                return .lemonade
             case .pressed(control: "dark"):
                 isMenuLight = false
                 showMenuLook(in: view)
@@ -79,6 +93,10 @@ func showMenu(screenshot: String?) -> DemoChoice? {
                 showMenuLook(in: view)
             case .pressed(control: "quit"):
                 return nil
+            case let .pressed(control: name):
+                if let demo = DemoChoice.allCases.first(where: { name == "demos/\($0.rawValue)/open" }) {
+                    return demo
+                }
             default:
                 break
             }

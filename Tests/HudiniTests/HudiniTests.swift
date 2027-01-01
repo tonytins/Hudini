@@ -727,9 +727,9 @@ func controlsWithoutAnImageNeedASize(element: String) {
 }
 
 // Both roadmap examples must work through the same model and view, with different compositions.
-@Test func chatAndLivePanelShareOneModelWithoutSharingALayout() throws {
+@Test func chatAndControlPanelShareOneModelWithoutSharingALayout() throws {
     let chat = try simsDocument("chatdialog.uix")
-    let panel = try simsDocument("livepanel1024.uix")
+    let panel = try simsDocument("controlpanel.uix")
     let chatView = UIView(script: chat)
     let panelView = UIView(script: panel)
 
@@ -740,25 +740,30 @@ func controlsWithoutAnImageNeedASize(element: String) {
     #expect(chatView.missingImages.count == chat.resources.images.count)
     #expect(panelView.missingImages.count == panel.resources.images.count)
     #expect(chatView.textField(named: "chatEntry") != nil)
-    #expect(panel.control(named: "status")?.type == .text)
+    #expect(panel.control(named: "household/status")?.type == .text)
 }
 
 @Test func demoDocumentsUseNoAttributesTheReaderIgnores() throws {
-    for name in ["chatdialog.uix", "livepanel1024.uix", "modes.uix"] {
+    for name in ["chatdialog.uix", "modes.uix", "movelot.uix"] {
         #expect(try simsDocument(name).ignoredAttributes.isEmpty, "\(name)")
     }
 }
 
-@Test func livePanelReadsWithTheCurrentModel() throws {
-    let panel = try simsDocument("livepanel1024.uix")
+@Test func theDemosControlPanelIsMadeOfScenes() throws {
+    let panel = try simsDocument("controlpanel.uix")
 
-    #expect(panel.window.size.width == 1024)
-    #expect(panel.boxes.map(\.name) == ["needsBox", "peopleBox", "eodBox"])
-    #expect(panel.control(named: "face")?.type == .region)
-    #expect(panel.control(named: "peopleList")?.type == .region)
-    #expect(panel.resources.images["eodHelp"]?.stateCount == 4)
-    #expect(panel.resources.images.values.allSatisfy { $0.assetID == nil && $0.path?.hasPrefix("demo/") == true })
-    #expect(panel.control(named: "eodHelp")?.frame.width == nil)
+    #expect(panel.window.size.width == 1024 && panel.window.size.height == 160)
+    #expect(panel.instances.map(\.name) == ["person", "household", "object", "stand", "stats", "options"])
+    // The stand is in Maxis' format, whose sliders run along their longer side whatever the file says.
+    #expect(panel.ignoredAttributes.map(\.scene) == ["lemonadestand.uis"])
+    #expect(panel.conversionNotes.isEmpty)
+    #expect(panel.control(named: "person/face")?.type == .region)
+    #expect(panel.control(named: "household/peopleList")?.type == .region)
+    #expect(panel.control(named: "object/eodHelp")?.frame.width == nil)
+
+    let object = try simsDocument("panel/object.uix")
+    #expect(object.resources.images["eodHelp"]?.stateCount == 4)
+    #expect(object.resources.images.values.allSatisfy { $0.assetID == nil && $0.path?.hasPrefix("demo/") == true })
 }
 
 // MARK: Text list
@@ -2068,32 +2073,36 @@ private func tooltipView() throws -> UIView {
     #expect(!field.isFocused)
 }
 
-@Test func theDemoStandWorksFromItsSettingsInEitherPlace() throws {
+@Test func theDemoStandWorksInEitherPlace() throws {
     let stand = try UIScript(uisContentsOf: demoResource("lemonadestand.uis"))
     let view = UIView(script: stand)
 
     #expect(stand.conversionNotes.isEmpty)
     // A slider runs along its longer side, so the file's orientation is the one thing left out.
     #expect(stand.ignoredAttributes.map(\.attribute) == ["orientation"])
-    #expect(stand.setting(named: "PanelPosition")?.position == Vector2(x: 165, y: 32))
     #expect(view.isHidden(named: "StandOpenArt"))
     #expect(view.isHidden(named: "StandClosedArt"))
     #expect(stand.control(named: "PriceSlider")?.valueRange == 1...10)
     #expect(stand.control(named: "StockBar")?.type == .progressBar)
 
-    // The document fixes nothing about where it goes, so its parts follow the origin.
-    let inPanel = try #require(view.bounds(named: "ServeButton", at: Vector2(x: 165, y: 640)))
-    let inWindow = try #require(view.bounds(named: "ServeButton", at: Vector2(x: 500, y: 90)))
-    #expect(inPanel.width == inWindow.width)
-    #expect(inWindow.x - inPanel.x == 335)
+    // The file fixes nothing about where it goes, so the document that places it does.
+    let alone = try #require(view.bounds(named: "ServeButton", at: .zero))
+    for (name, x, y) in [("controlpanel.uix", 165, 32), ("standwindow.uix", 4, 4)] as [(String, Float, Float)] {
+        let placed = UIView(script: try simsDocument(name))
+        let button = try #require(placed.bounds(named: "stand/ServeButton", at: .zero))
+        #expect(button.x == alone.x + x && button.y == alone.y + y && button.width == alone.width, "\(name)")
+        // All of it is inside.
+        let frame = try #require(placed.bounds(named: "stand", at: .zero))
+        #expect(frame.y + frame.height <= placed.windowSize.y, "\(name)")
+    }
 }
 
-@Test func theDemoModePanelsLoadCleanly() throws {
-    for name in ["statspanel.uix", "optionspanel.uix"] {
-        let panel = try simsDocument(name)
-        #expect(panel.ignoredAttributes.isEmpty)
-        #expect(panel.window.size.height == 160)
-    }
+@Test(arguments: ["person", "household", "object", "stats", "score", "options"])
+func theDemosPanelPartsLoadCleanly(name: String) throws {
+    let part = try simsDocument("panel/\(name).uix")
+    #expect(part.role == .scene)
+    #expect(part.ignoredAttributes.isEmpty)
+    #expect(!part.properties.isEmpty)
 }
 
 // MARK: Text areas, monospace styles, and double-clicks

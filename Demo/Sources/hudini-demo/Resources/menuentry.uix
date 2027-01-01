@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- One of the demos on the opening menu: a button as big as the entry, which the host fills, under its title and a
+     note. -->
+<UIScript version="1">
+  <Scene width="480" height="62"/>
+
+  <Property name="title" sets="title.text"/>
+  <Property name="note" sets="note.text"/>
+
+  <Button name="open" x="0" y="0" width="480" height="62"/>
+  <Text name="title" x="16" y="12" width="448" height="18" style="heading"/>
+  <Text name="note" x="16" y="35" width="448" height="16" style="dim"/>
+</UIScript>

@@ -1,11 +1,12 @@
 // Hudini's demos. The demo opens on a menu (Menu.swift, Resources/menu.uix) offering five:
 //
 // - The Sims style, the rest of this file: a property chat window over a control panel that
-//   swaps between modes, with a lemonade stand panel that sits inside the live panel or in its own
-//   window, and an auto-hiding debug bar. The options panel opens a window for moving to another
-//   lot. The chat, mode panels, and move window are UIScript XML, and each mode panel is a <Panel>
-//   along the screen's bottom. The stand and the bar are Maxis' .uis format, which has no panels,
-//   and the text comes from CST tables.
+//   swaps between modes, with a lemonade stand that sits inside the control panel or in its own
+//   window, and an auto-hiding debug bar. The options open a window for moving to another lot.
+//   The chat, control panel, and windows are UIScript XML. The control panel is one <Panel>, and
+//   its parts are scenes in Resources/panel. The stand and the bar are Maxis' .uis format, and the
+//   stand is a scene that the control panel and its window each place. The text comes from CST
+//   tables.
 // - CityLimits style, in CityDemo.swift with its documents in Resources/city: a city map under HUD
 //   panels, with windows run by a WindowManager, each with its own handler. It's the shape a Swift
 //   port of CityLimits, the game Hudini grew out of, could take.
@@ -57,10 +58,10 @@ func log(_ message: String) {
 
 func logProblems(in script: UIScript, file: String) {
     for ignored in script.ignoredAttributes {
-        log("\(file) line \(ignored.line): \(ignored.element) ignores '\(ignored.attribute)'")
+        log("\(ignored.scene ?? file) line \(ignored.line): \(ignored.element) ignores '\(ignored.attribute)'")
     }
     for note in script.conversionNotes {
-        log("\(file) line \(note.line): \(note.message)")
+        log("\(note.scene ?? file) line \(note.line): \(note.message)")
     }
 }
 
@@ -457,8 +458,13 @@ func demoString(_ resource: UIScript.StringResource) -> String? {
     guard let id = resource.table.split(separator: ":").last.flatMap({ Int($0) }) else {
         return nil
     }
+    return demoString(resource.index, inTable: id)
+}
+
+/// Returns a line of one of the demo's text tables, or `nil` when it isn't there.
+func demoString(_ index: Int, inTable id: Int) -> String? {
     do {
-        return try demoText.textIfPresent(for: id, key: resource.index)
+        return try demoText.textIfPresent(for: id, key: index)
     } catch {
         log("Unable to read text table \(id): \(error.localizedDescription)")
         return nil
@@ -468,13 +474,11 @@ func demoString(_ resource: UIScript.StringResource) -> String? {
 // Every Sims window shares this appearance's scroll bar art.
 let appearance = loadAppearance()
 let chatScript = loadUIScript(named: "chatdialog", appearance: appearance)
-let panelScript = loadUIScript(named: "livepanel1024", appearance: appearance)
+let panelScript = loadUIScript(named: "controlpanel", appearance: appearance)
 let modesScript = loadUIScript(named: "modes", appearance: appearance)
-let statsScript = loadUIScript(named: "statspanel", appearance: appearance)
-let optionsScript = loadUIScript(named: "optionspanel", appearance: appearance)
 let moveLotScript = loadUIScript(named: "movelot", appearance: appearance)
 let barScript = loadUIS(named: "debugbar")
-let standScript = loadUIS(named: "lemonadestand")
+let standScript = loadUIScript(named: "standwindow", appearance: appearance)
 
 SetTraceLogLevel(.warning)
 // Rounded corners are jagged without the last flag.
@@ -604,21 +608,19 @@ func makeView(_ script: UIScript) -> UIView {
 let chat = makeView(chatScript)
 let panel = makeView(panelScript)
 let modes = makeView(modesScript)
-let stats = makeView(statsScript)
-let options = makeView(optionsScript)
 let moveLot = makeView(moveLotScript)
 let bar = makeView(barScript)
-let stand = makeView(standScript)
+let standView = makeView(standScript)
 let notice = NoticePanel(theme: theme)
 
 guard let history = chat.list(named: "chatHistory"),
       chat.textField(named: "chatEntry") != nil else {
     fail("chatdialog.uix is missing a required property-chat control")
 }
-let requiredPanelControls = ["face", "motives", "peopleList", "previousPage", "nextPage", "status", "eodMessage", "eodTimer"]
-guard requiredPanelControls.allSatisfy({ panelScript.control(named: $0) != nil }),
+let requiredPanelParts = ["person", "household", "object", "stand", "stats", "options"]
+guard requiredPanelParts.allSatisfy({ panelScript.instance(named: $0) != nil }),
       Mode.allCases.allSatisfy({ modesScript.control(named: $0.rawValue) != nil }) else {
-    fail("livepanel1024.uix or modes.uix is missing a required control")
+    fail("controlpanel.uix is missing a part, or modes.uix a button")
 }
 let barSpeedButtons = ["SpeedSlow", "SpeedMedium", "SpeedFast"]
 let requiredBarControls = barSpeedButtons + ["LotName", "GameClock", "FloorName", "ObjectCount", "ErrorCount", "HelpButton"]
@@ -629,19 +631,25 @@ guard requiredBarControls.allSatisfy({ barScript.control(named: $0) != nil }),
 bar.setHidden(false, named: "BarBackground")
 
 let requiredStandControls = ["PriceSlider", "PriceValue", "StockBar", "Earnings", "ServeButton", "RestockButton", "SignEntry"]
-guard requiredStandControls.allSatisfy({ standScript.control(named: $0) != nil }),
-      let standPanelPosition = standScript.setting(named: "PanelPosition")?.position,
-      standScript.visual(named: "StandOpenArt") != nil,
-      standScript.visual(named: "StandClosedArt") != nil else {
-    fail("lemonadestand.uis is missing a required control or setting")
+guard requiredStandControls.allSatisfy({ standScript.control(named: "stand/\($0)") != nil }),
+      standScript.visual(named: "stand/StandOpenArt") != nil,
+      standScript.visual(named: "stand/StandClosedArt") != nil else {
+    fail("lemonadestand.uis is missing a required control")
 }
 
-panel.setText(residents[0], named: "personName")
-panel.setText("Happy", named: "moodValue")
-panel.setText("Here now, \(residents.count)", named: "peopleCount")
+/// Gives a part of the control panel a value, and stops the demo if the part doesn't take it.
+func setPanel(_ property: String, of part: String, to value: PropertyValue) {
+    guard panel.setProperty(property, of: part, to: value) else {
+        fail("controlpanel.uix has no '\(property)' in '\(part)' that takes \(value)")
+    }
+}
 
-// The control panel shows one mode's panel at a time, chosen from the strip over the lot. A mode's raw
-// value is its button's name in modes.uix.
+setPanel("person", of: "person", to: .text(residents[0]))
+setPanel("mood", of: "person", to: "Happy")
+setPanel("count", of: "household", to: .text("Here now, \(residents.count)"))
+
+// The control panel shows one mode at a time, chosen from the strip over the lot. A mode's raw value is its
+// button's name in modes.uix.
 enum Mode: String, CaseIterable {
     case live, stats, options
 }
@@ -654,80 +662,113 @@ func showMode(_ newMode: Mode) {
         return
     }
     panel.clearFocus()
-    stats.clearFocus()
-    options.clearFocus()
-    stand.clearFocus()
     modes.setSelected(false, named: mode.rawValue)
     modes.setSelected(true, named: newMode.rawValue)
     mode = newMode
+    showPanelParts()
 }
 
-// The stand is one document in either place, and the live panel changes around it.
+// The stand is placed by two documents, the control panel's and its window's, and shown in one at a time.
 enum StandPlacement {
     case closed, inPanel, inWindow
 }
 
 var standPlacement = StandPlacement.closed
-let panelControlsBesideStand = ["eodBox", "eodHelp", "eodClose", "eodExpand", "eodTimer", "eodMessage"]
-let panelControlsWithoutStand = [
-    "needsBox", "motives", "peopleCount", "status", "peopleBox", "previousPage", "nextPage", "peopleList"
-]
 
-func placeStand(_ placement: StandPlacement) {
-    standPlacement = placement
-    let isInPanel = placement == .inPanel
-    for name in panelControlsBesideStand {
-        panel.setHidden(!isInPanel, named: name)
-    }
-    for name in panelControlsWithoutStand {
-        panel.setHidden(isInPanel, named: name)
-    }
-    if placement == .closed {
-        stand.clearFocus()
+/// Shows the parts of the control panel that the mode and the stand call for.
+func showPanelParts() {
+    let isStandHere = standPlacement == .inPanel
+    let parts = [
+        "person": mode == .live,
+        "household": mode == .live && !isStandHere,
+        "object": mode == .live && isStandHere,
+        "stand": mode == .live && isStandHere,
+        "stats": mode == .stats,
+        "options": mode == .options,
+    ]
+    for (part, isShown) in parts {
+        panel.setHidden(!isShown, named: part)
     }
 }
 
-panel.setHidden(true, named: "eodContract")
-placeStand(.closed)
+func placeStand(_ placement: StandPlacement) {
+    // A sign that's half typed goes along. The rest of what the stand shows is the game's.
+    let draft = (standPlacement == .inWindow ? standView : panel).text(named: "stand/SignEntry") ?? ""
+    for view in [panel, standView] {
+        view.setText(draft, named: "stand/SignEntry")
+        view.clearFocus()
+    }
+    standPlacement = placement
+    showPanelParts()
+}
+
+showPanelParts()
 
 let standCapacity: Float = 10
 var standCups = standCapacity
+var standPrice: Float = 3
 var standEarnings: Float = 0
 
 func showStand() {
-    let price = stand.value(named: "PriceSlider") ?? 1
-    stand.setText(String(format: "$%.2f", price), named: "PriceValue")
-    stand.setText(String(format: "$%.2f", standEarnings), named: "Earnings")
-    stand.setValue(standCups, named: "StockBar")
-    stand.setDisabled(standCups == 0, named: "ServeButton")
-    stand.setHidden(standCups == 0, named: "StandOpenArt")
-    stand.setHidden(standCups > 0, named: "StandClosedArt")
-    panel.setText(standCups > 0 ? "Thirsty customers are waiting." : "The jug is empty.", named: "eodMessage")
+    for view in [panel, standView] {
+        view.setValue(standPrice, named: "stand/PriceSlider")
+        view.setText(String(format: "$%.2f", standPrice), named: "stand/PriceValue")
+        view.setText(String(format: "$%.2f", standEarnings), named: "stand/Earnings")
+        view.setValue(standCups, named: "stand/StockBar")
+        view.setDisabled(standCups == 0, named: "stand/ServeButton")
+        view.setHidden(standCups == 0, named: "stand/StandOpenArt")
+        view.setHidden(standCups > 0, named: "stand/StandClosedArt")
+    }
+    setPanel("message", of: "object", to: .text(standCups > 0 ? "Thirsty customers are waiting." : "The jug is empty."))
 }
-
-stand.setValue(3, named: "PriceSlider")
 showStand()
 
-for (name, score) in [("garden", 72), ("kitchen", 45), ("livingRoom", 88), ("bedroom", 30)] as [(String, Float)] {
-    stats.setValue(score, named: name)
-    stats.setText("\(Int(score))", named: "\(name)Value")
-    stats.setStyle(score < 40 ? "lowScore" : "score", named: name)
-    stats.setStyle(score < 40 ? "warning" : "value", named: "\(name)Value")
+/// Runs the stand, wherever it's shown.
+func handleStand(_ event: UIView.Event) {
+    switch event {
+    case .pressed(control: "stand/ServeButton") where standCups > 0:
+        standCups -= 1
+        standEarnings += standPrice
+        showStand()
+    case .pressed(control: "stand/RestockButton"):
+        standCups = standCapacity
+        showStand()
+    case let .changed(control: "stand/PriceSlider", value: price):
+        standPrice = price
+        showStand()
+    case let .submitted(control: "stand/SignEntry", text: sign):
+        setPanel("message", of: "object", to: .text("The sign now reads: \(sign)"))
+    default:
+        break
+    }
 }
 
+// The rooms are named in the demo's text, as the rest of the panel's words are.
+let scores: [(room: Int, score: Float)] = [(2, 72), (3, 45), (4, 88), (5, 30)]
+setPanel("scores", of: "stats", to: .rows(scores.map { room, score in
+    let isLow = score < 40
+    return SceneRow(name: "\(room)", values: [
+        "room": .text(demoString(room, inTable: 2) ?? ""),
+        "score": .number(score),
+        "barStyle": .text(isLow ? "lowScore" : "score"),
+        "figure": .text("\(Int(score))"),
+        "figureStyle": .text(isLow ? "warning" : "value"),
+    ])
+}))
+
 func showVolume(_ value: Float, of slider: String) {
-    options.setText("\(Int(value + 0.5))%", named: "\(slider)Value")
+    setPanel("\(slider)Figure", of: "options", to: .text("\(Int(value + 0.5))%"))
 }
 
 for (name, volume) in [("music", 60), ("sound", 80)] as [(String, Float)] {
-    options.setValue(volume, named: name)
+    setPanel(name, of: "options", to: .number(volume))
     showVolume(volume, of: name)
 }
 
 func showPeoplePage(_ page: Int) {
     peoplePage = min(max(page, 0), lastPeoplePage)
-    panel.setDisabled(peoplePage == 0, named: "previousPage")
-    panel.setDisabled(peoplePage == lastPeoplePage, named: "nextPage")
+    setPanel("hasPrevious", of: "household", to: .flag(peoplePage > 0))
+    setPanel("hasNext", of: "household", to: .flag(peoplePage < lastPeoplePage))
 }
 showPeoplePage(0)
 
@@ -821,8 +862,8 @@ func findLots(_ search: String) {
 
 func openMoveLot() {
     chat.clearFocus()
-    stand.clearFocus()
-    options.clearFocus()
+    standView.clearFocus()
+    panel.clearFocus()
     moveLotWindow.cancelEdit()
     moveLot.setText("", named: "lotSearch")
     findLots("")
@@ -845,15 +886,14 @@ func confirmMoveLot() {
     closeMoveLot()
 }
 
-let standWindow = WindowFrame(title: "Lemonade Stand", theme: theme)
-standWindow.toolbarItems = ["Dock"]
+let standWindow = WindowFrame(view: standView, title: "Lemonade Stand")
 
 /// Gives every window, panel, and view the next accent. Nothing is rebuilt, so text, focus, and
 /// where the player moved each window all stay.
 func showNextAccent() {
     accentIndex = (accentIndex + 1) % accents.count
     theme = makeSimsTheme(accent: accents[accentIndex])
-    for view in [chat, panel, modes, stats, options, moveLot, bar, stand] {
+    for view in [chat, panel, modes, moveLot, bar, standView] {
         view.theme = theme
     }
     for frame in [window, moveLotWindow, standWindow] {
@@ -884,6 +924,15 @@ default:
     break
 }
 
+/// Whether a view gets this frame's input: when nothing is between it and the pointer, or when it has the
+/// keyboard, which a click somewhere else takes away.
+func takesInput(_ view: UIView, isUnderPointer: Bool) -> Bool {
+    if !isUnderPointer, IsMouseButtonPressed(MouseButton.left) {
+        view.clearFocus()
+    }
+    return isUnderPointer || view.focusedControl != nil
+}
+
 var frameCount = 0
 var running = true
 var screenshotSaved = true
@@ -896,9 +945,8 @@ while running && !WindowShouldClose() {
     let screenSize = Vector2(x: Float(GetScreenWidth()), y: Float(GetScreenHeight()))
     let pointer = GetMousePosition()
 
-    // The control panel's modes are panels along the bottom of the screen, all the same height.
     guard let panelOrigin = panel.panelOrigin(onScreen: screenSize) else {
-        fail("livepanel1024.uix must describe a panel.")
+        fail("controlpanel.uix must describe a panel.")
     }
     let panelTop = panelOrigin.y
     let panelHeight = screenSize.y - panelTop
@@ -914,26 +962,13 @@ while running && !WindowShouldClose() {
     let modesOrigin = Vector2(x: modesBounds.x, y: modesBounds.y)
     let isOverModes = CheckCollisionPointRec(pointer, modesBounds)
 
-    let standPadding: Float = 8
-    let standSize = Vector2(
-        x: standScript.window.size.width + standPadding,
-        y: standScript.window.size.height + standPadding + Float(WindowFrame.titleHeight)
+    let standWindowBounds = standWindow.place(
+        at: Vector2(x: screenSize.x - standScript.window.size.width - 24, y: 60)
     )
-    let standWindowBounds = standWindow.place(size: standSize, at: Vector2(x: screenSize.x - standSize.x - 24, y: 60))
-    let standWindowContent = WindowFrame.content(in: standWindowBounds)
-    let isStandShown = standPlacement == .inWindow || (standPlacement == .inPanel && mode == .live)
-    let standOrigin = standPlacement == .inWindow
-        ? Vector2(x: standWindowContent.x + (standPadding / 2), y: standWindowContent.y + (standPadding / 2))
-        : Vector2(x: panelOrigin.x + standPanelPosition.x, y: panelOrigin.y + standPanelPosition.y)
     let isOverStandWindow = standPlacement == .inWindow && CheckCollisionPointRec(pointer, standWindowBounds)
     let moveLotBounds = moveLotWindow.place(
         at: Vector2(x: screenSize.x - moveLotScript.window.size.width - 24, y: 60)
     )
-    let modePanel = switch mode {
-    case .live: panel
-    case .stats: stats
-    case .options: options
-    }
 
     // The bar slides in from above while the pointer is at the top of the screen or over it.
     let isPointerNearBar = pointer.y < (barReveal > 0 ? barHeight : barHotStripHeight)
@@ -968,20 +1003,20 @@ while running && !WindowShouldClose() {
     } else {
         // The bar draws over everything but the notice, and the stand's window over the chat
         // window, which draws over the panel. Each gets the pointer before what is beneath it.
-        if standPlacement == .inWindow, !isOverBar || standWindow.isDragging {
-            _ = standWindow.followPointer(in: standWindowBounds)
-            switch standWindow.update(in: standWindowBounds) {
-            case .close:
-                placeStand(.closed)
-            case .toolbarItemSelected:
-                placeStand(.inPanel)
-                showMode(.live)
-            default:
-                break
+        if standPlacement == .inWindow, takesInput(standView, isUnderPointer: !isOverBar || standWindow.isDragging) {
+            for event in standWindow.updateWindow(in: standWindowBounds) {
+                switch event {
+                case .closeRequested:
+                    placeStand(.closed)
+                case .view(.pressed(control: "dock")):
+                    placeStand(.inPanel)
+                    showMode(.live)
+                case let .view(event):
+                    handleStand(event)
+                default:
+                    break
+                }
             }
-        }
-        if isOverStandWindow, IsMouseButtonPressed(MouseButton.left) {
-            chat.clearFocus()
         }
         if (!isOverBar && !isOverStandWindow) || window.isDragging {
             _ = window.followPointer(in: bounds)
@@ -989,7 +1024,7 @@ while running && !WindowShouldClose() {
                 running = false
             }
         }
-        if !isOverStandWindow {
+        if takesInput(chat, isUnderPointer: !isOverStandWindow) {
             for case let .submittedForm(form: "chatForm", texts: texts) in chat.update(at: chatOrigin) {
                 guard let message = texts["chatEntry"], message.contains(where: { !$0.isWhitespace }) else {
                     continue
@@ -1009,47 +1044,30 @@ while running && !WindowShouldClose() {
             }
         }
 
-        if isStandShown {
-            for event in stand.update(at: standOrigin) {
+        let isOverPanel = !CheckCollisionPointRec(pointer, bounds) && !isOverBar && !isOverStandWindow && !isOverModes
+        if takesInput(panel, isUnderPointer: isOverPanel) {
+            for event in panel.update(at: panelOrigin) {
                 switch event {
-                case .pressed(control: "ServeButton") where standCups > 0:
-                    standCups -= 1
-                    standEarnings += stand.value(named: "PriceSlider") ?? 1
-                    showStand()
-                case .pressed(control: "RestockButton"):
-                    standCups = standCapacity
-                    showStand()
-                case .changed(control: "PriceSlider", value: _):
-                    showStand()
-                case let .submitted(control: "SignEntry", text: sign):
-                    panel.setText("The sign now reads: \(sign)", named: "eodMessage")
-                default:
-                    break
-                }
-            }
-        }
-
-        if !CheckCollisionPointRec(pointer, bounds), !isOverBar, !isOverStandWindow, !isOverModes {
-            for event in modePanel.update(at: panelOrigin) {
-                switch event {
-                case .pressed(control: "moveLot"):
+                case .pressed(control: "options/moveLot"):
                     openMoveLot()
-                case .pressed(control: "accent"):
+                case .pressed(control: "options/accent"):
                     showNextAccent()
-                case .pressed(control: "previousPage"):
+                case let .changed(control: "options/music", value: value):
+                    showVolume(value, of: "music")
+                case let .changed(control: "options/sound", value: value):
+                    showVolume(value, of: "sound")
+                case .pressed(control: "household/previousPage"):
                     showPeoplePage(peoplePage - 1)
-                case .pressed(control: "nextPage"):
+                case .pressed(control: "household/nextPage"):
                     showPeoplePage(peoplePage + 1)
-                case .pressed(control: "eodClose"):
+                case .pressed(control: "object/eodClose"):
                     placeStand(.closed)
-                case .pressed(control: "eodExpand"):
+                case .pressed(control: "object/eodExpand"):
                     placeStand(.inWindow)
-                case .pressed(control: "eodHelp"):
+                case .pressed(control: "object/eodHelp"):
                     notice.show(title: "Lemonade Stand", message: "Set a price, then serve customers until the jug runs out.")
-                case let .changed(control: name, value: value):
-                    showVolume(value, of: name)
                 default:
-                    break
+                    handleStand(event)
                 }
             }
         }
@@ -1078,7 +1096,6 @@ while running && !WindowShouldClose() {
         || isOverStandWindow
         || isOverModes
         || CheckCollisionPointRec(pointer, bounds)
-        || modePanel.containsPoint(pointer, origin: panelOrigin)
         || pointer.y >= panelTop
 
     if !notice.isOpen, !isMoveLotOpen, !isOverInterface, IsMouseButtonPressed(MouseButton.left),
@@ -1090,8 +1107,8 @@ while running && !WindowShouldClose() {
     gameMinutes += Double(frameTime) * speedRates[speedIndex]
     let totalMinutes = Int(gameMinutes)
     let clock = String(format: "%02d:%02d", (totalMinutes / 60) % 24, totalMinutes % 60)
-    panel.setText("\(residents[0]) is visiting, \(clock)", named: "status")
-    panel.setText(clock, named: "eodTimer")
+    setPanel("status", of: "household", to: .text("\(residents[0]) is visiting, \(clock)"))
+    setPanel("time", of: "object", to: .text(clock))
     bar.setText(clock, named: "GameClock")
 
     if GetTime() > nextSimulatedError {
@@ -1111,20 +1128,17 @@ while running && !WindowShouldClose() {
     // As tall as the screen has left, and fading as the windows do, under a line that ends the lot.
     DrawRectangleGradientV(0, Int(panelTop), Int(screenSize.x), Int(panelHeight), theme.panel, theme.panelBottom ?? theme.panel)
     DrawRectangle(0, Int(panelTop), Int(screenSize.x), 2, theme.titleBarBottom ?? theme.titleBar)
-    modePanel.draw(at: panelOrigin) { name, regionBounds in
+    panel.draw(at: panelOrigin) { name, regionBounds in
         switch name {
-        case "face":
+        case "person/face":
             drawFace(in: regionBounds)
-        case "motives":
+        case "household/motives":
             drawNeeds(in: regionBounds)
-        case "peopleList":
+        case "household/peopleList":
             drawPeople(in: regionBounds)
         default:
             break
         }
-    }
-    if standPlacement == .inPanel, mode == .live {
-        stand.draw(at: standOrigin)
     }
     theme.fillRectangle(modesBounds, theme.panel)
     theme.outlineRectangle(modesBounds, theme.border)
@@ -1136,7 +1150,6 @@ while running && !WindowShouldClose() {
     chat.draw(at: chatOrigin)
     if standPlacement == .inWindow {
         standWindow.draw(in: standWindowBounds)
-        stand.draw(at: standOrigin)
     }
     if barReveal > 0 {
         bar.draw(at: barOrigin)
@@ -1145,9 +1158,11 @@ while running && !WindowShouldClose() {
         moveLotWindow.draw(in: moveLotBounds)
         moveLotWindow.drawTooltip(in: moveLotBounds)
     }
-    modePanel.drawTooltip(at: panelOrigin)
+    panel.drawTooltip(at: panelOrigin)
     chat.drawTooltip(at: chatOrigin)
-    stand.drawTooltip(at: standOrigin)
+    if standPlacement == .inWindow {
+        standWindow.drawTooltip(in: standWindowBounds)
+    }
     bar.drawTooltip(at: barOrigin)
     notice.draw()
     EndDrawing()

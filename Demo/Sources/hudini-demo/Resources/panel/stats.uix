@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- An original property statistics panel. The host gives it a row for each room. -->
+<UIScript version="1">
+  <Scene width="1024" height="160"/>
+
+  <Property name="scores" sets="scores.rows"/>
+
+  <String name="title" table="DemoText:2" index="1"/>
+
+  <Text name="titleLabel" x="180" y="12" width="300" height="22" style="lead" string="title"/>
+  <Box name="scoresBox" x="180" y="42" width="444" height="106" style="box"/>
+  <VStack name="rooms" x="196" y="52" width="412" spacing="8">
+    <Instance name="scores" scene="score.uix" repeats="true"/>
+  </VStack>
+</UIScript>

@@ -84,7 +84,7 @@ let isOnLeft = covered.x <= 0
 | [`mainmenu.uix`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/city/mainmenu.uix) | A menu centered down the screen |
 | [`credits.uix`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/city/credits.uix) | A shell with tabs |
 | [`budget.uix`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/city/budget.uix) | A window that leads with one number |
-| [`citypanel.uix`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/city/citypanel.uix) | Tabs, and a title the player can edit |
+| [`citypanel.uix`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/city/citypanel.uix) | Tabs, a title the player can edit, and rows of neighbours |
 | [`petition.uix`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/city/petition.uix) | Stacks that fit words of any length |
 | [`milestones.uix`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/city/milestones.uix) | A drawer whose cards change as they're earned |
 | [`meet.uix`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/city/meet.uix) | A drawer with tabs |

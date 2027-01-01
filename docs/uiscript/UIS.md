@@ -94,7 +94,7 @@ ending of its `scene` says which it is:
   property, named as `sets` names it in a [`<Property>`](UIX.md#properties): the control, a `.`, and `text`, `image`, `style`,
   `value`, `shown`, `enabled`, or `selected`. Names are as the file writes them, capitals included.
 - **A game reaches it by name** too, as `stand/PriceSlider`, which is how it fills a list. `setting(named:)` has its settings,
-  such as `stand/PanelPosition`.
+  such as `stand/StandOpenArt`.
 - **In a scene that's private, it is too.** Whatever places that scene reaches only what the scene declares, such as
   `sets="stand.PriceSlider.value"`.
 - **Its size** is its `DialogSize`, or what fits its contents, unless the instance has a `width` and `height`. A button that takes

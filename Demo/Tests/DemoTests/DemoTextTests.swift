@@ -20,9 +20,8 @@ private func demoResource(_ name: String) -> URL {
         .compactMap { name in name.split(separator: "_").first.flatMap { Int($0) } }
     let appearance = try Appearance(contentsOf: demoResource("appearance.xml"))
     let documents = [
-        try UIScript(contentsOf: demoResource("livepanel1024.uix"), appearance: appearance),
-        try UIScript(contentsOf: demoResource("statspanel.uix"), appearance: appearance),
-        try UIScript(contentsOf: demoResource("optionspanel.uix"), appearance: appearance),
+        try UIScript(contentsOf: demoResource("controlpanel.uix"), appearance: appearance),
+        try UIScript(contentsOf: demoResource("panel/score.uix"), appearance: appearance),
         try UIScript(contentsOf: demoResource("movelot.uix"), appearance: appearance),
         try UIScript(uisContentsOf: demoResource("lemonadestand.uis")),
         try UIScript(uisContentsOf: demoResource("debugbar.uis")),

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Who's being played. The host draws the face into its region. -->
+<UIScript version="1">
+  <Scene width="160" height="160"/>
+
+  <Property name="person" sets="personName.text"/>
+  <Property name="mood" sets="moodValue.text"/>
+
+  <String name="mood" table="DemoText:1" index="3"/>
+
+  <Text name="personName" x="20" y="14" width="124" height="22" style="lead" overflow="shorten"/>
+  <Region name="face" x="20" y="46" width="64" height="64"/>
+  <Text name="moodValue" x="92" y="62" width="60" height="16" style="good"/>
+  <Text name="moodLabel" x="92" y="82" width="60" height="14" style="small" string="mood"/>
+</UIScript>

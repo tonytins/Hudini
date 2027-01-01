@@ -1,7 +1,7 @@
 # A lemonade stand panel for the Hudini demo, in the role of an object's interface.
 # This is an original file in Maxis' .uis format. It is not taken from The Sims Online.
 # Like Maxis' own object panels, it declares no window size, so the same file works inside
-# the live panel and in a window of its own. The demo decides where it goes.
+# the control panel and in a window of its own. The document that places it says where it goes.
 
 <Begin>
 
@@ -23,9 +23,8 @@
 
 	<End>
 
-	# Settings the demo reads by name. The two images are alternatives, and the demo shows one.
+	# The two images are alternatives, and the demo shows one.
 	# They state their size because a window sized to fit its contents cannot see into images.
-	<SetControlProperties "PanelPosition"   position=(165,32)>
 	<SetControlProperties "StandOpenArt"    image="StandOpenImg"   position=(296,6) size=(90,104)>
 	<SetControlProperties "StandClosedArt"  image="StandClosedImg" position=(296,6) size=(90,104)>
 

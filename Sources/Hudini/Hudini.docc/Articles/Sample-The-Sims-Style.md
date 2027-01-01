@@ -24,23 +24,28 @@ swift run --package-path Demo hudini-demo --demo sims
 
 ### What it shows
 
-- **One panel at a time.** Each mode is a document of the same height, and the game picks which to update and draw:
+- **A panel made of parts.** Each part is a `<Scene>` in a file of its own, and the panel places them with
+  `<Instance>`. A mode shows some and hides the rest, each by one name:
 
 ```swift
-let modePanel = switch mode {
-case .live: panel
-case .stats: stats
-case .options: options
+for (part, isShown) in parts {
+    panel.setHidden(!isShown, named: part)
 }
 ```
 
-- **One view in two places.** The stand is drawn at a corner of the panel, or in a window, from the same ``UIView``.
+- **One file in two places.** The panel and a window each place the lemonade stand:
+
+```xml
+<Instance name="stand" scene="lemonadestand.uis" x="165" y="32"/>
+```
+
+- **A row for each score.** The file has one score in it, and the game gives it four.
 - **Maxis' format.** The stand and the bar at the top of the screen are `.uis` files. See <doc:Reading-UIS-Files>.
 - **Parts the game draws.** The face, the needs, and the people are regions the demo draws into.
 - **A new accent at any time.** Text, focus, and the windows' places all stay:
 
 ```swift
-for view in [chat, panel, modes, stats, options, moveLot, bar, stand] {
+for view in [chat, panel, modes, moveLot, bar, standView] {
     view.theme = theme
 }
 for frame in [window, moveLotWindow, standWindow] {
@@ -56,7 +61,9 @@ This demo keeps track of its windows itself, so it has to work out which one the
 | File | What to look for |
 | --- | --- |
 | [`main.swift`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/main.swift) | The modes, the stand, and the loop |
-| [`livepanel1024.uix`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/livepanel1024.uix) | A `<Panel>` with regions the game draws into |
+| [`controlpanel.uix`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/controlpanel.uix) | A `<Panel>` made of scenes |
+| [`household.uix`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/panel/household.uix) | A scene with properties, and regions the game draws into |
+| [`stats.uix`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/panel/stats.uix) | A scene that repeats another |
 | [`movelot.uix`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/movelot.uix) | A window with a search field in its title bar |
 | [`lemonadestand.uis`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/lemonadestand.uis) | A panel in Maxis' format |
 | [`appearance.xml`](https://github.com/tonytins/Hudini/blob/main/Demo/Sources/hudini-demo/Resources/appearance.xml) | Colors, fonts, and scroll bars made of images |

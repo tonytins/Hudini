@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The lemonade stand in a window of its own: the same file the control panel places. Dock puts it back there. -->
+<UIScript version="1">
+  <Window width="394" height="118"/>
+
+  <ToolbarItem name="dock" title="Dock"/>
+  <Instance name="stand" scene="lemonadestand.uis" x="4" y="4"/>
+</UIScript>

@@ -1220,6 +1220,12 @@ final class CityPanelWindow {
         ]),
     ]
 
+    // The cities next door, and how many live in each. There's nobody to the west yet.
+    private static let neighbours = [
+        (side: "North", city: "Millbrook, 2,300"), (side: "East", city: "Port Ash, 11,800"),
+        (side: "South", city: "Cedar Falls, 640"), (side: "West", city: nil),
+    ]
+
     let frame: WindowFrame
     private let view: UIView
     private let city: City
@@ -1233,6 +1239,11 @@ final class CityPanelWindow {
         for ordinance in Self.ordinances {
             view.setPicked(ordinance.levels[0].name, named: ordinance.popup)
         }
+        view.setRows(Self.neighbours.map { side, city in
+            SceneRow(name: side, values: [
+                "side": .text(side), "city": .text(city ?? "No neighbour yet"), "cityStyle": .text(city == nil ? "dim" : "value"),
+            ])
+        }, of: "next")
         showOrdinances()
     }
 

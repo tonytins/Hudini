@@ -2,7 +2,8 @@
 <!-- The city panel. Its title is the city's name, edited in place, and its toolbar items switch
      its tabs, as CityLimits' does: the city's figures, its ordinances, and its neighbours. The
      tabs switch themselves, and the ordinances are checkboxes, some with a level to pick from a
-     pop-up list; the game fills the lists, adds up what's passed, and fills in the figures. The boxes are only the pale ground behind them. -->
+     pop-up list; the game fills the lists, adds up what's passed, and fills in the figures. Each
+     neighbour is a row of the game's. The boxes are only the pale ground behind them. -->
 <UIScript version="1">
   <Window width="420" height="180"/>
 
@@ -40,13 +41,8 @@
 
   <Tab name="neighbours">
     <Box name="neighbourList" x="12" y="12" width="396" height="106" style="list"/>
-    <Text name="northLabel" x="24" y="22" width="120" height="14" style="dim" text="North"/>
-    <Text name="north" x="152" y="22" width="244" height="14" style="value" text="Millbrook, 2,300"/>
-    <Text name="eastLabel" x="24" y="46" width="120" height="14" style="dim" text="East"/>
-    <Text name="east" x="152" y="46" width="244" height="14" style="value" text="Port Ash, 11,800"/>
-    <Text name="southLabel" x="24" y="70" width="120" height="14" style="dim" text="South"/>
-    <Text name="south" x="152" y="70" width="244" height="14" style="value" text="Cedar Falls, 640"/>
-    <Text name="westLabel" x="24" y="94" width="120" height="14" style="dim" text="West"/>
-    <Text name="west" x="152" y="94" width="244" height="14" style="dim" text="No neighbour yet"/>
+    <VStack name="neighbourRows" x="24" y="22" width="372" spacing="10">
+      <Instance name="next" scene="neighbour.uix" repeats="true"/>
+    </VStack>
   </Tab>
 </UIScript>

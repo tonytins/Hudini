@@ -34,7 +34,8 @@ This file holds the rules every change follows. Read the guide for the work at h
 The demo (`Demo/Sources/hudini-demo`) opens on a menu (`Menu.swift`), in Hudini's default look, with five demos:
 
 - **The Sims**-style one, the rest of `main.swift`, with its documents in `Resources` and its look in
-  `appearance.xml`.
+  `appearance.xml`. Its control panel is made of scenes, in `Resources/panel`, and its lemonade stand is a `.uis` file that
+  the control panel and a window both place.
 - **CityLimits**-style, `CityDemo.swift`, with its documents in `Resources/city`, and CityLimits' look in
   its `appearance.xml`: HUD panels outside a `WindowManager`, a tool palette that's a `<Grid>`, windows as small classes
   with their own handlers, a city panel whose tabs switch with no code of the demo's, settings on a page that

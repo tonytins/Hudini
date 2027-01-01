@@ -17,6 +17,15 @@ nonisolated private func xmlExamples(in text: String) -> [String] {
     text.components(separatedBy: "```xml\n").dropFirst().compactMap { $0.components(separatedBy: "\n```").first }
 }
 
+// A scene that an example places: one of the snippets' documents, or the Sims demo's.
+nonisolated private func sceneInTheRepository(path: String) throws -> Data {
+    let places = ["Snippets/Documents", "Demo/Sources/hudini-demo/Resources"].map {
+        repository.appendingPathComponent($0).appendingPathComponent(path)
+    }
+    let found = places.first { FileManager.default.fileExists(atPath: $0.path) }
+    return try Data(contentsOf: found ?? places[0])
+}
+
 @Test func theGuidesHaveXMLExamples() throws {
     let count = try guides.map { xmlExamples(in: try String(contentsOf: $0, encoding: .utf8)).count }.reduce(0, +)
     #expect(count > 0)
@@ -34,8 +43,9 @@ func hudiniReadsEveryXMLExample(in guide: URL) throws {
         let document = example.hasPrefix("<UIScript")
             ? example
             : "<UIScript version=\"1\"><Window width=\"640\" height=\"480\"/>\(example)</UIScript>"
-        let script = try UIScript(data: Data(document.utf8))
-        #expect(script.ignoredAttributes.isEmpty, "\(example)")
+        let script = try UIScript(data: Data(document.utf8), loadScene: sceneInTheRepository)
+        // What a scene ignores is for that scene's own checks.
+        #expect(script.ignoredAttributes.allSatisfy { $0.scene != nil }, "\(example)")
     }
 }
 

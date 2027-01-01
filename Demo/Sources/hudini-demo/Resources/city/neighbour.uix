@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A city next door, and how many live there. -->
+<UIScript version="1">
+  <Scene width="372" height="14"/>
+
+  <Property name="side" sets="side.text"/>
+  <Property name="city" sets="city.text"/>
+  <Property name="cityStyle" sets="city.style"/>
+
+  <Text name="side" x="0" y="0" width="120" height="14" style="dim"/>
+  <Text name="city" x="128" y="0" width="244" height="14" style="value"/>
+</UIScript>

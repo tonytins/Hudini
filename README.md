@@ -186,9 +186,9 @@ root, run it with `swift run --package-path Demo hudini-demo`, or skip the menu 
 default look, and its Look buttons switch between the dark one and its light twin.
 
 - **The Sims style:** a property chat window over a control panel with live,
-  statistics, and options modes, all loaded from UIScript XML. Click the lemonade
-  stand on the lot to open its panel, read from an original `.uis` file, which can sit
-  in the live panel or in its own window. An auto-hiding debug bar, also from a `.uis`
+  statistics, and options modes, made of `<Scene>` documents. Click the lemonade
+  stand on the lot to open its panel, an original `.uis` file that the control panel
+  and a window of its own each place. An auto-hiding debug bar, also from a `.uis`
   file, waits at the top of the screen.
 - **CityLimits style:** a city map under a tool palette, an overview, and a status
   bar, with windows run by a `WindowManager`. The budget is a modal window that pauses

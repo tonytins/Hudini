@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- The demo's opening menu, in Hudini's default look: it has no appearance, and its colors are all
-     roles, so the Look buttons switch the whole of it. Each row is one big button, which the host
-     fills, with its title and its note on top. The host gives the first the keyboard, and Escape
-     quits. -->
+     roles, so the Look buttons switch the whole of it. The host gives it a row for each demo, and
+     the first has the keyboard. Escape quits. -->
 <UIScript version="1">
   <Window width="520" height="506"/>
 
@@ -13,30 +12,9 @@
         text="Five interfaces, built from the same library."/>
 
   <Form name="menu" cancel="quit">
-    <Button name="simsDemo" x="20" y="82" width="480" height="62"/>
-    <Text name="simsTitle" x="36" y="94" width="448" height="18" style="heading" text="The Sims style"/>
-    <Text name="simsNote" x="36" y="117" width="448" height="16" style="dim"
-          text="A chat over a control panel, and windows read from Maxis' files."/>
-
-    <Button name="cityDemo" x="20" y="154" width="480" height="62"/>
-    <Text name="cityTitle" x="36" y="166" width="448" height="18" style="heading" text="CityLimits style"/>
-    <Text name="cityNote" x="36" y="189" width="448" height="16" style="dim"
-          text="A city map with panels, windows, and a budget that pauses it."/>
-
-    <Button name="pearosDemo" x="20" y="226" width="480" height="62"/>
-    <Text name="pearosTitle" x="36" y="238" width="448" height="18" style="heading" text="PearOS"/>
-    <Text name="pearosNote" x="36" y="261" width="448" height="16" style="dim"
-          text="A desktop with one menu bar, which follows the window in front."/>
-
-    <Button name="opalDemo" x="20" y="298" width="480" height="62"/>
-    <Text name="opalTitle" x="36" y="310" width="448" height="18" style="heading" text="Opal 3.1"/>
-    <Text name="opalNote" x="36" y="333" width="448" height="16" style="dim"
-          text="A desktop where each window has its own menu bar."/>
-
-    <Button name="lemonadeDemo" x="20" y="370" width="480" height="62"/>
-    <Text name="lemonadeTitle" x="36" y="382" width="448" height="18" style="heading" text="Lemonade Stand"/>
-    <Text name="lemonadeNote" x="36" y="405" width="448" height="16" style="dim"
-          text="The tutorial's game, with a pause menu that slides in."/>
+    <VStack name="entries" x="20" y="82" width="480" spacing="10">
+      <Instance name="demos" scene="menuentry.uix" repeats="true"/>
+    </VStack>
 
     <Text name="lookLabel" x="24" y="464" width="44" height="16" style="dim" text="Look"/>
     <Button name="dark" x="72" y="456" width="70" height="30" text="Dark"/>

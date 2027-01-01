@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The control panel along the bottom. It shows one mode at a time, and each part of one is a scene, which the host
+     shows and hides whole. The live panel has the face, then the household, which gives way to the frame around an
+     object's interface. The object here is the lemonade stand, in Maxis' format. -->
+<UIScript version="1">
+  <Panel width="1024" height="160" edge="bottom"/>
+
+  <!-- What a score's row is given, by name. -->
+  <Style name="score" backgroundColor="#8792D2" borderColor="#8792D2" fillColor="#2E9A50"/>
+  <Style name="lowScore" backgroundColor="#8792D2" borderColor="#8792D2" fillColor="warning"/>
+
+  <Instance name="person" scene="panel/person.uix" x="0" y="0"/>
+  <Instance name="household" scene="panel/household.uix" x="160" y="0"/>
+  <Instance name="object" scene="panel/object.uix" x="160" y="0"/>
+  <Instance name="stand" scene="lemonadestand.uis" x="165" y="32"/>
+
+  <Instance name="stats" scene="panel/stats.uix" x="0" y="0"/>
+  <Instance name="options" scene="panel/options.uix" x="0" y="0"/>
+</UIScript>
