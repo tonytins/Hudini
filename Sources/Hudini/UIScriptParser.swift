@@ -201,10 +201,7 @@ enum UIScriptParser {
         var window: UIScript.Window?
         // The element that gave the window, or what takes its place, so a second one reports both names.
         var windowElement: Element?
-        var panelEdge: UIScript.PanelEdge?
-        var panelStyle: String?
-        var drawer: UIScript.Drawer?
-        var shell: UIScript.Shell?
+        var role = UIScript.Role.window
         var titleFieldLine = 0
         // The first title bar, tab, sidebar, or pane element, which a panel refuses wherever it
         // appears.
@@ -232,7 +229,6 @@ enum UIScriptParser {
         // that join a menu by naming it with `menu`.
         var menus: [(menu: UIScript.Menu, holdsEntries: Bool)] = []
         var flatMenuEntries: [(entry: UIScript.Menu.Entry, menu: String, owner: String)] = []
-        var statusItem: UIScript.StatusItem?
         // The first menu, control, or visual, which a status item refuses.
         var firstContentElement: Element?
         var ignoredAttributes = rootReader.unusedAttributes()
@@ -398,7 +394,7 @@ enum UIScriptParser {
         for element in elements {
             let reader = AttributeReader(element)
             switch element.name {
-            case "Window", "Panel", "Drawer", "Shell", "StatusItem":
+            case "Window", "Scene", "Panel", "Drawer", "Shell", "StatusItem":
                 if let windowElement {
                     guard windowElement.name == element.name else {
                         throw UIScriptError.conflictingElements(
@@ -408,27 +404,31 @@ enum UIScriptParser {
                     throw UIScriptError.duplicateElement(element.name, line: element.line)
                 }
                 windowElement = element
-                if element.name == "Panel" {
+                switch element.name {
+                case "Scene":
                     window = try makeFixedWindow(reader)
-                    panelEdge = try makeEdge(reader)
-                    panelStyle = reader.string("style")
-                } else if element.name == "Drawer" {
+                    role = .scene
+                case "Panel":
                     window = try makeFixedWindow(reader)
-                    drawer = UIScript.Drawer(edge: try makeEdge(reader), style: reader.string("style"))
-                } else if element.name == "Shell" {
+                    role = .panel(UIScript.Panel(edge: try makeEdge(reader), style: reader.string("style")))
+                case "Drawer":
                     window = try makeFixedWindow(reader)
-                    shell = UIScript.Shell(isModal: try reader.boolean("modal") ?? false, style: reader.string("style"))
-                } else if element.name == "StatusItem" {
+                    role = .drawer(UIScript.Drawer(edge: try makeEdge(reader), style: reader.string("style")))
+                case "Shell":
+                    window = try makeFixedWindow(reader)
+                    role = .shell(UIScript.Shell(isModal: try reader.boolean("modal") ?? false, style: reader.string("style")))
+                case "StatusItem":
                     // A status item that's a button has no size. `width` and `height` size a
                     // panel, which Hudini doesn't open, so they're left unread and listed.
                     window = UIScript.Window(size: UIScript.Size(width: 0, height: 0), minSize: nil, isResizable: false)
-                    statusItem = UIScript.StatusItem(
+                    role = .statusItem(UIScript.StatusItem(
                         name: try reader.requiredString("name"),
                         title: reader.string("title"),
                         image: reader.string("image")
-                    )
-                } else {
+                    ))
+                default:
                     window = try makeWindow(reader)
+                    role = .window
                 }
             case "Image":
                 let name = try reader.requiredString("name")
@@ -526,16 +526,26 @@ enum UIScriptParser {
         guard let window else {
             throw UIScriptError.missingElement("Window")
         }
-        if panelEdge != nil, let firstWindowOnlyElement {
-            throw UIScriptError.notAllowedInPanel(firstWindowOnlyElement.name, line: firstWindowOnlyElement.line)
-        }
-        if drawer != nil, let element = elements.first(where: { Self.notInDrawers.contains($0.name) }) {
-            throw UIScriptError.notAllowedInDrawer(element.name, line: element.line)
-        }
-        if shell != nil, titleField != nil {
-            throw UIScriptError.notAllowedInShell("TitleField", line: titleFieldLine)
-        }
-        if let statusItem {
+        switch role {
+        case .window:
+            break
+        case .scene:
+            if let element = elements.first(where: { Self.notInScenes.contains($0.name) }) {
+                throw UIScriptError.notAllowedInScene(element.name, line: element.line)
+            }
+        case .panel:
+            if let firstWindowOnlyElement {
+                throw UIScriptError.notAllowedInPanel(firstWindowOnlyElement.name, line: firstWindowOnlyElement.line)
+            }
+        case .drawer:
+            if let element = elements.first(where: { Self.notInDrawers.contains($0.name) }) {
+                throw UIScriptError.notAllowedInDrawer(element.name, line: element.line)
+            }
+        case .shell:
+            if titleField != nil {
+                throw UIScriptError.notAllowedInShell("TitleField", line: titleFieldLine)
+            }
+        case let .statusItem(statusItem):
             if let firstWindowOnlyElement {
                 throw UIScriptError.notAllowedInStatusItem(firstWindowOnlyElement.name, line: firstWindowOnlyElement.line)
             }
@@ -560,10 +570,7 @@ enum UIScriptParser {
             version: version,
             requiredFeatures: requiredFeatures,
             window: window,
-            panelEdge: panelEdge,
-            panelStyle: panelStyle,
-            drawer: drawer,
-            shell: shell,
+            role: role,
             resources: UIScript.Resources(images: images, strings: strings),
             styles: styles,
             visuals: visuals,
@@ -577,7 +584,6 @@ enum UIScriptParser {
             scrolls: scrolls,
             sidebar: sidebar,
             menus: withStringTitles(menus.map(\.menu), from: strings),
-            statusItem: statusItem,
             ignoredAttributes: ignoredAttributes
         )
     }
@@ -588,6 +594,9 @@ enum UIScriptParser {
 
     /// What a drawer has nowhere to show. Its toolbar items and tabs go in a bar across its top.
     private static let notInDrawers: Set<String> = ["TitleField", "Sidebar", "Pane", "Menu", "MenuItem", "MenuSeparator"]
+
+    /// What a scene has no bar or frame to show, nor a window to switch the whole of.
+    private static let notInScenes: Set<String> = notInDrawers.union(["ToolbarItem", "Tab"])
 
     /// Reads a menu in the bar and the items and separators it holds. A `role` this reader doesn't
     /// know is ignored and listed, so the menu shows as the document's own.
@@ -756,7 +765,7 @@ enum UIScriptParser {
         try makeWindow(reader, isResizable: reader.boolean("resizable") ?? false)
     }
 
-    /// Reads a panel's or a shell's size. It takes `minWidth` and `minHeight`, which floor its layout when
+    /// Reads the size of anything but a window. It takes `minWidth` and `minHeight`, which floor its layout when
     /// the host stretches it to the screen, but not `resizable`, which stays unread and is listed.
     private static func makeFixedWindow(_ reader: AttributeReader) throws -> UIScript.Window {
         try makeWindow(reader, isResizable: false)

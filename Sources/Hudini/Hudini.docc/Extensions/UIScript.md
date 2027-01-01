@@ -23,6 +23,7 @@ A view brings the document to life. See ``UIView``.
 - ``version``
 - ``requiredFeatures``
 - ``window``
+- ``role``
 - ``panelEdge``
 - ``panelStyle``
 - ``drawer``
@@ -62,9 +63,11 @@ A view brings the document to life. See ``UIView``.
 - ``conversionNotes``
 - ``ConversionNote``
 
-### Windows, Panels, Drawers, and Shells
+### Kinds of Document
 
+- ``Role``
 - ``Window``
+- ``Panel``
 - ``PanelEdge``
 - ``Drawer``
 - ``Shell``

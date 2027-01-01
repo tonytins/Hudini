@@ -75,7 +75,7 @@ Hudini's demo documents, in `Demo/Sources/hudini-demo/Resources`, are complete e
 ## Window
 
 Exactly one `<Window>` is required, unless the document describes a [panel](#panel), a [drawer](#drawer),
-a [shell](#shell), or a [status item](#status-items) instead. It gives the interface's size in pixels, not counting its title bar or its
+a [shell](#shell), a [scene](#scene), or a [status item](#status-items) instead. It gives the interface's size in pixels, not counting its title bar or its
 [sidebar](#sidebar).
 
 | Attribute | Required | Value |
@@ -257,6 +257,43 @@ A host that shows shells:
 - Shows one at a time. A menu that opens the credits puts one in place of the other.
 - Leaves clicks and keys to an open window first.
 - Decides whether its menus share a bar with the front window's, as for any [menu](#menus).
+
+## Scene
+
+A document can describe a scene in place of a window: a size and what's in it, with no place on the screen. Every other
+kind of document is that and a place: a window has a frame, a panel an edge, and a shell the whole screen.
+
+```xml
+<UIScript version="1">
+  <Scene width="92" height="60"/>
+  <Image name="mail" path="art/mail.png"/>
+
+  <Button name="icon" x="26" y="0" width="40" height="40" image="mail"/>
+  <Text name="caption" x="0" y="45" width="92" height="14" alignment="center" text="Mail"/>
+</UIScript>
+```
+
+`<Scene>` takes the place of `<Window>`: a document has exactly one of the two.
+
+| Attribute | Required | Value |
+| --- | --- | --- |
+| `width`, `height` | Yes | The scene's size, as a window's. Both must be positive. |
+| `minWidth`, `minHeight` | No | The smallest size it lays out at, as a window's. Give both or neither. |
+
+Rules:
+
+- A scene has no bar, frame, or sidebar, so toolbar items, tabs, a title field, a sidebar, panes, and anything of a menu's
+  refuse the document.
+- A form in one takes no `default` or `cancel`: a scene can't know whether Enter and Escape are free where it's shown.
+- It has no grip, so `resizable` is ignored and listed. It takes no `style` either: a [`<Box>`](#boxes) behind everything
+  fills it.
+- A document with a `<Scene>` and any other root, or with two scenes, refuses the document.
+- `<Scene>` holds nothing. Its controls sit in `<UIScript>`, as a window's do.
+
+A reader from before refuses `<Scene>` as an unknown element. That's the right failure: a part of an interface in a window of
+its own isn't a working fallback.
+
+A host that shows a scene draws it where the host says, with nothing behind it or around it.
 
 ## Status items
 
@@ -807,7 +844,7 @@ Rules:
   pane, or a scrolling page. A form in a form, a grid, or a stack, or one that holds anything else, refuses the document.
 - `submit`, `default`, and `cancel` each name a button in the form, or in one of its grids, stacks, or scrolling pages.
   Anything else refuses the document. They can name the same one.
-- A form in a `<Panel>`, a [`<Drawer>`](#drawer), or a [`<Shell>`](#shell) that isn't modal takes no `default` or
+- A form in a [`<Scene>`](#scene), a `<Panel>`, a [`<Drawer>`](#drawer), or a [`<Shell>`](#shell) that isn't modal takes no `default` or
   `cancel`, which refuse the document: the game goes on around it, so it would take the keys from the game.
 - Forms only nest. A form takes no `tab` or `pane`, and a control in one takes no `pane`: any of them refuses the
   document.
@@ -1271,6 +1308,8 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
+- **2027-01-01:** `<Scene>`, a root in place of `<Window>`, for a size and what's in it with no place on the screen. A
+  reader from before refuses it as an unknown element; `version` stays `1`.
 - **2026-12-26:** Tab stops at tabs and the sidebar, and the arrow keys switch them. Nothing in the format changed;
   `version` stays `1`.
 - **2026-12-26:** `<Drawer>`, a root in place of `<Window>`, for a panel that slides in from the side of the screen. A

@@ -34,28 +34,15 @@ public struct UIScript: Sendable {
     /// The features the document says a reader must understand.
     public let requiredFeatures: [String]
 
-    /// Window-level size settings. For a panel, a drawer, or a shell, these are its size and smallest size. A
-    /// status item's document has no window, so its size is zero.
+    /// Window-level size settings. For a scene, a panel, a drawer, or a shell, these are its size and smallest
+    /// size. A status item's document has no window, so its size is zero.
     public let window: Window
 
-    /// The screen edge the document's interface is pinned to, when it describes a `<Panel>`
-    /// rather than a `<Window>`. The host places the view along that edge. A panel has no title
-    /// bar and doesn't resize by a grip, so don't wrap its view in a ``WindowFrame``.
-    public let panelEdge: PanelEdge?
-
-    /// The style a `<Panel>` draws its background with, or `nil` when it leaves that to the host, as
-    /// a window does to its ``WindowFrame``.
-    public let panelStyle: String?
-
-    /// What the document says of its drawer, when it describes a `<Drawer>` rather than a `<Window>`, or `nil`. A
-    /// drawer slides in from the side of the screen, over the game. A view alone doesn't draw its background or its
-    /// toolbar items, as for a window.
-    public let drawer: Drawer?
-
-    /// What the document says of its shell, when it describes a `<Shell>` rather than a `<Window>`, or
-    /// `nil`. A shell takes the whole screen, and windows open over it, so give its view the screen's
-    /// size with ``UIView/setWindowSize(_:)`` and draw it first.
-    public let shell: Shell?
+    /// What the document is on the screen, which its root element says: a window, a panel, and so on, or a
+    /// ``Role/scene``, which has no place of its own there.
+    ///
+    /// ``panelEdge``, ``drawer``, ``shell``, and ``statusItem`` give one kind's part of it.
+    public let role: Role
 
     /// Named image and localized-string references.
     public let resources: Resources
@@ -101,11 +88,6 @@ public struct UIScript: Sendable {
     /// The menus the document puts in a global menu bar, in document order. A view doesn't draw
     /// them: a host shows them in a ``MenuBar`` while the document's window is in focus.
     public let menus: [Menu]
-
-    /// The status item the document describes in place of a window, when its root holds a
-    /// `<StatusItem>` rather than a `<Window>`, `<Panel>`, or `<Shell>`. A host shows it in a ``MenuBar``'s
-    /// ``MenuBar/statusItems``, with ``MenuBar/StatusItem/init(_:image:)``.
-    public let statusItem: StatusItem?
 
     /// Every `SetControlProperties` entry in a `.uis` file, keyed by lowercased name.
     ///
@@ -187,10 +169,7 @@ public struct UIScript: Sendable {
         version: Int,
         requiredFeatures: [String],
         window: Window,
-        panelEdge: PanelEdge? = nil,
-        panelStyle: String? = nil,
-        drawer: Drawer? = nil,
-        shell: Shell? = nil,
+        role: Role = .window,
         resources: Resources,
         styles: [String: Style],
         visuals: [Visual],
@@ -204,7 +183,6 @@ public struct UIScript: Sendable {
         scrolls: [Scroll] = [],
         sidebar: Sidebar? = nil,
         menus: [Menu] = [],
-        statusItem: StatusItem? = nil,
         settings: [String: Setting] = [:],
         scrollBar: Appearance.ScrollBar? = nil,
         ignoredAttributes: [IgnoredAttribute],
@@ -213,10 +191,7 @@ public struct UIScript: Sendable {
         self.version = version
         self.requiredFeatures = requiredFeatures
         self.window = window
-        self.panelEdge = panelEdge
-        self.panelStyle = panelStyle
-        self.drawer = drawer
-        self.shell = shell
+        self.role = role
         self.resources = resources
         self.styles = styles
         self.visuals = visuals
@@ -230,7 +205,6 @@ public struct UIScript: Sendable {
         self.scrolls = scrolls
         self.sidebar = sidebar
         self.menus = menus
-        self.statusItem = statusItem
         self.settings = settings
         self.scrollBar = scrollBar
         self.ignoredAttributes = ignoredAttributes
@@ -310,10 +284,7 @@ public struct UIScript: Sendable {
             version: version,
             requiredFeatures: requiredFeatures,
             window: window,
-            panelEdge: panelEdge,
-            panelStyle: panelStyle,
-            drawer: drawer,
-            shell: shell,
+            role: role,
             resources: Resources(images: images, strings: resources.strings, fonts: fonts),
             styles: styles,
             visuals: visuals,
@@ -327,7 +298,6 @@ public struct UIScript: Sendable {
             scrolls: self.scrolls,
             sidebar: sidebar,
             menus: menus,
-            statusItem: statusItem,
             settings: settings,
             scrollBar: scrollBar,
             ignoredAttributes: ignoredAttributes,
@@ -672,14 +642,17 @@ public struct UIScript: Sendable {
                 guard let button else {
                     continue
                 }
-                guard panelEdge == nil else {
+                switch role {
+                case .scene:
+                    throw UIScriptError.formKeyInScene(form: form.name, attribute: attribute)
+                case .panel:
                     throw UIScriptError.formKeyInPanel(form: form.name, attribute: attribute)
-                }
-                guard drawer == nil else {
+                case .drawer:
                     throw UIScriptError.formKeyInDrawer(form: form.name, attribute: attribute)
-                }
-                guard shell?.isModal != false else {
+                case let .shell(shell) where !shell.isModal:
                     throw UIScriptError.formKeyInShell(form: form.name, attribute: attribute)
+                case .window, .shell, .statusItem:
+                    break
                 }
                 guard isOwnButton(button) else {
                     throw UIScriptError.invalidFormButton(form: form.name, attribute: attribute, button: button)
@@ -857,6 +830,88 @@ public struct UIScript: Sendable {
         /// Whether the window has a grip that resizes it. It never goes below `minSize`, or
         /// below `size` without one.
         public let isResizable: Bool
+    }
+
+    /// What a document is on the screen.
+    ///
+    /// Every document has a size and what's in it. A scene is only that, and the others are that and a place on
+    /// the screen, with what their kind needs to know of it. A later version may add kinds, so a game that
+    /// switches over this should expect its `switch` to need another case.
+    public enum Role: Sendable, Equatable {
+        /// A `<Scene>`, with no frame, edge, or place on the screen. A view shows it at the origin it's given.
+        case scene
+
+        /// A `<Window>`, which a ``WindowFrame`` goes around.
+        case window
+
+        /// A `<Panel>`, pinned to the top or bottom of the screen.
+        case panel(Panel)
+
+        /// A `<Drawer>`, which slides in from the side of the screen.
+        case drawer(Drawer)
+
+        /// A `<Shell>`, which takes the whole screen, under any windows.
+        case shell(Shell)
+
+        /// A `<StatusItem>`, a button in a desktop's menu bar.
+        case statusItem(StatusItem)
+    }
+
+    /// The screen edge the document's interface is pinned to, when it describes a `<Panel>`, or `nil`. The host
+    /// places the view along that edge. A panel has no title bar and doesn't resize by a grip, so don't wrap its
+    /// view in a ``WindowFrame``.
+    public var panelEdge: PanelEdge? {
+        guard case let .panel(panel) = role else {
+            return nil
+        }
+        return panel.edge
+    }
+
+    /// The style a `<Panel>` draws its background with, or `nil` when it leaves that to the host, as
+    /// a window does to its ``WindowFrame``.
+    public var panelStyle: String? {
+        guard case let .panel(panel) = role else {
+            return nil
+        }
+        return panel.style
+    }
+
+    /// What the document says of its drawer, when it describes a `<Drawer>`, or `nil`. A view alone doesn't draw
+    /// its background or its toolbar items, as for a window.
+    public var drawer: Drawer? {
+        guard case let .drawer(drawer) = role else {
+            return nil
+        }
+        return drawer
+    }
+
+    /// What the document says of its shell, when it describes a `<Shell>`, or `nil`. A shell takes the whole
+    /// screen, and windows open over it, so give its view the screen's size with ``UIView/setWindowSize(_:)``
+    /// and draw it first.
+    public var shell: Shell? {
+        guard case let .shell(shell) = role else {
+            return nil
+        }
+        return shell
+    }
+
+    /// The status item the document describes, when its root is a `<StatusItem>`, or `nil`. A host shows it in a
+    /// ``MenuBar``'s ``MenuBar/statusItems``, with ``MenuBar/StatusItem/init(_:image:)``.
+    public var statusItem: StatusItem? {
+        guard case let .statusItem(item) = role else {
+            return nil
+        }
+        return item
+    }
+
+    /// A document that's a strip pinned to the top or bottom of the screen, such as a status bar.
+    public struct Panel: Sendable, Equatable {
+        /// The edge it's pinned to.
+        public let edge: PanelEdge
+
+        /// The style of its background, and of the line along the side that faces the game, or `nil` when it
+        /// leaves what's behind it to the host.
+        public let style: String?
     }
 
     /// The edge of the screen a panel is pinned to.
@@ -1945,6 +2000,10 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
     /// A form's `default` or `cancel` doesn't name a button in the form.
     case invalidFormButton(form: String, attribute: String, button: String)
 
+    /// A form in a scene has a `default` or `cancel`. A scene can't know whether what it's placed in may take
+    /// Enter or Escape.
+    case formKeyInScene(form: String, attribute: String)
+
     /// A form in a panel has a `default` or `cancel`. A panel is always there, so it would take Enter or
     /// Escape from the game.
     case formKeyInPanel(form: String, attribute: String)
@@ -1974,6 +2033,9 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
 
     /// Two elements appear that a document may only have one of, such as `Window` and `Panel`.
     case conflictingElements(first: String, second: String, line: Int)
+
+    /// An element appears in a document that describes a scene, which can't have it.
+    case notAllowedInScene(String, line: Int)
 
     /// An element appears in a document that describes a panel, which can't have it.
     case notAllowedInPanel(String, line: Int)
@@ -2173,6 +2235,8 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
             "Form '\(form)' submits with '\(submit)', which isn't a button in the form."
         case let .invalidFormButton(form, attribute, button):
             "Form '\(form)' has '\(button)' as its \(attribute), which isn't a button in the form."
+        case let .formKeyInScene(form, attribute):
+            "Form '\(form)' has a \(attribute), which only a window's form takes. A scene can't know what else wants the key."
         case let .formKeyInPanel(form, attribute):
             "Form '\(form)' has a \(attribute), which only a window's form takes. In a panel it would take the key from the game."
         case let .formKeyInDrawer(form, attribute):
@@ -2188,11 +2252,13 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
         case let .unexpectedText(line):
             "Line \(line): text must be written in an attribute."
         case .missingElement("Window"):
-            "UIScript document needs a 'Window', a 'Panel', a 'Drawer', a 'Shell', or a 'StatusItem' element."
+            "UIScript document needs a 'Window', a 'Panel', a 'Drawer', a 'Shell', a 'Scene', or a 'StatusItem' element."
         case let .missingElement(name):
             "UIScript document needs a '\(name)' element."
         case let .conflictingElements(first, second, line):
             "UIScript line \(line): a document can't have both '\(first)' and '\(second)'."
+        case let .notAllowedInScene(name, line):
+            "UIScript line \(line): a scene has no title bar, tabs, sidebar, or menus, so it can't have '\(name)'."
         case let .notAllowedInPanel(name, line):
             "UIScript line \(line): a panel has no title bar or sidebar, so it can't have '\(name)'."
         case let .notAllowedInDrawer(name, line):

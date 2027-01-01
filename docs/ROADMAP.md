@@ -441,6 +441,20 @@ milestones first. The [design note](design/2026-12-26-drawer.md) has the plan.
 - [x] Reach tabs and sidebar rows with Tab, and switch them with the arrow keys, in windows, shells, and
   drawers. Checked by tests, and with keys on Linux in all three.
 
+## Jaguarundi — Scenes inside documents
+
+An interface repeats itself: a row of icons, a card for each advisor, a desktop shown twice. Each copy is written out, and
+changed by hand. A `<Scene>` is a part written once, which other documents place. The
+[design note](design/2027-01-01-scenes.md) has the plan. Hudini stays an interface library: a scene holds controls, and
+worlds and sprites are the game's.
+
+- [x] Read `<Scene>`, a size and what's in it, and say what every document is with one value. Checked by tests, and drawn on
+  Linux.
+- [ ] Place scenes in documents with `<Instance>`, with names and insides of their own.
+- [ ] Let a scene say what can be set from outside with `<Property>`, and set it in the document or while the game runs.
+- [ ] Repeat an instance for each row the game gives it.
+- [ ] Show them in the demo, write their guide, and hand off to Depot and CityLimits.
+
 ## Later
 
 Pinned, not scheduled. What a game asks for goes first.
