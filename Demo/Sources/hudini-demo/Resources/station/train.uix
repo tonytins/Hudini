@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A train on the board. The whole row is a button, which the host draws, with another to hold the train on top of it.
+     A train with one stop says so, and one with more has a row of them. -->
+<UIScript version="1">
+  <Scene width="1024" height="56"/>
+
+  <Property name="ground" sets="ground.style"/>
+  <Property name="time" sets="time.text"/>
+  <Property name="timeStyle" sets="time.style"/>
+  <Property name="timeGround" sets="timeGround.style"/>
+  <Property name="was" sets="was.text"/>
+  <Property name="wasStyle" sets="was.style"/>
+  <Property name="line" sets="line.text"/>
+  <Property name="lineStyle" sets="lineGround.style"/>
+  <Property name="to" sets="to.text"/>
+  <Property name="direct" sets="direct.text"/>
+  <Property name="calls" sets="calls.rows"/>
+  <Property name="train" sets="train.text"/>
+  <Property name="platform" sets="platform.text"/>
+  <Property name="isBoarding" sets="pill.shown"/>
+  <Property name="status" sets="status.text"/>
+  <Property name="statusStyle" sets="status.style"/>
+  <Property name="hold" sets="hold.text"/>
+  <Property name="canHold" sets="hold.enabled"/>
+
+  <Box name="ground" x="0" y="0" width="1024" height="56" style="blue" edgeOffsetLeft="0" edgeOffsetRight="0"/>
+  <Box name="timeGround" x="0" y="0" width="110" height="56" style="clear"/>
+  <Box name="lineGround" x="110" y="0" width="92" height="56" style="north"/>
+  <Box name="lineLeft" x="110" y="0" width="2" height="56" style="deep"/>
+  <Box name="lineRight" x="200" y="0" width="2" height="56" style="deep"/>
+  <Box name="pill" x="760" y="14" width="88" height="28" style="pill"/>
+
+  <Button name="open" x="0" y="0" width="1024" height="56" edgeOffsetLeft="0" edgeOffsetRight="0"/>
+  <Text name="time" x="24" y="8" width="80" height="22" style="time"/>
+  <Text name="was" x="24" y="33" width="80" height="13" style="small"/>
+  <Text name="line" x="112" y="10" width="88" height="18" style="line" alignment="center"/>
+  <Text name="lineWord" x="112" y="31" width="88" height="13" style="small" alignment="center" text="Line"/>
+  <Text name="to" x="216" y="8" width="312" height="20" style="town"/>
+  <Text name="direct" x="216" y="33" width="312" height="13" style="small"/>
+  <HStack name="callsRow" x="216" y="33" width="312" spacing="0">
+    <Instance name="calls" scene="call.uix" width="104" repeats="true"/>
+  </HStack>
+  <Text name="train" x="540" y="11" width="144" height="15" style="plain"/>
+  <Text name="platform" x="684" y="17" width="68" height="22" style="time" alignment="center"/>
+  <Text name="status" x="770" y="20" width="110" height="15" style="plain"/>
+  <Button name="hold" x="902" y="12" width="106" height="32" style="button" edgeOffsetRight="16"/>
+</UIScript>

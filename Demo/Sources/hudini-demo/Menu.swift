@@ -22,6 +22,10 @@ enum DemoChoice: String, CaseIterable {
     /// that slides in from the side.
     case lemonade
 
+    /// The departure board in `DepartureBoard.swift`: a railway station's screen, whose trains are scenes that
+    /// come, go, and change places.
+    case station
+
     /// Its name on the menu.
     var title: String {
         switch self {
@@ -30,6 +34,7 @@ enum DemoChoice: String, CaseIterable {
         case .pearos: "PearOS"
         case .opal: "Opal 3.1"
         case .lemonade: "Lemonade Stand"
+        case .station: "Departure Board"
         }
     }
 
@@ -41,6 +46,7 @@ enum DemoChoice: String, CaseIterable {
         case .pearos: "A desktop with one menu bar, which follows the window in front."
         case .opal: "A desktop where each window has its own menu bar."
         case .lemonade: "The tutorial's game, with a pause menu that slides in."
+        case .station: "A station's trains, which come, go, and run late when you hold them."
         }
     }
 }

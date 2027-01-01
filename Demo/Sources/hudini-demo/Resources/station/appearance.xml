@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The departure board's look: navy, as modern station screens are, with a color for each line. Yellow is only for a
+     train that's boarding. The fonts are Figtree, under the SIL Open Font License in fonts/Figtree-OFL.txt. -->
+<Appearance version="1">
+  <Theme accent="#FFFFFF" panel="#0A1E4A" page="#0C49A8" border="#8FA6D6" inputBackground="#0A1E4A"
+         text="#FFFFFF" secondaryText="#D5DFF5" bodySize="15" labelSize="15" buttonSize="15" cornerRadius="0"
+         fontSpacing="0"/>
+
+  <Font name="medium" path="fonts/Figtree-Medium.ttf" size="28"/>
+  <Font name="bold" path="fonts/Figtree-Bold.ttf" size="28"/>
+  <Font name="poster" path="fonts/Figtree-Bold.ttf" size="60"/>
+  <Fonts default="medium" title="bold"/>
+
+  <!-- Grounds. The rows take turns with blue and sky, and a time that just changed is lit. -->
+  <Style name="deep" backgroundColor="#0A1E4A" borderColor="#0A1E4A"/>
+  <Style name="blue" backgroundColor="#0C49A8" borderColor="#0C49A8"/>
+  <Style name="sky" backgroundColor="#1E62CE" borderColor="#1E62CE"/>
+  <Style name="lit" backgroundColor="#FFFFFF" borderColor="#FFFFFF"/>
+  <Style name="pill" backgroundColor="#E6EF1F" borderColor="#E6EF1F"/>
+  <Style name="messages" backgroundColor="#4A5F8C" borderColor="#4A5F8C"/>
+  <Style name="clear" backgroundColor="#00000000" borderColor="#00000000"/>
+
+  <!-- The lines. Each is always named beside its color. -->
+  <Style name="north" backgroundColor="#8420A6" borderColor="#8420A6"/>
+  <Style name="east" backgroundColor="#B04F00" borderColor="#B04F00"/>
+  <Style name="south" backgroundColor="#0A7338" borderColor="#0A7338"/>
+  <Style name="west" backgroundColor="#C2161E" borderColor="#C2161E"/>
+
+  <!-- Words. The ones ending in Lit are for what's on white or yellow. -->
+  <Style name="plain" textColor="text" fontSize="body"/>
+  <Style name="strong" textColor="text" font="bold" fontSize="body"/>
+  <Style name="strongLit" textColor="#0A1E4A" font="bold" fontSize="body"/>
+  <Style name="small" textColor="text" fontSize="13"/>
+  <Style name="smallLit" textColor="#0A1E4A" fontSize="13"/>
+  <Style name="time" textColor="text" font="bold" fontSize="22"/>
+  <Style name="timeLit" textColor="#0A1E4A" font="bold" fontSize="22"/>
+  <Style name="town" textColor="text" font="bold" fontSize="20"/>
+  <Style name="line" textColor="text" font="bold" fontSize="18"/>
+  <Style name="message" textColor="text" fontSize="18"/>
+  <Style name="bigStatus" textColor="text" fontSize="20"/>
+  <Style name="bigStatusLit" textColor="#0A1E4A" font="bold" fontSize="20"/>
+  <Style name="heading" textColor="text" font="poster" fontSize="32"/>
+  <Style name="bigTown" textColor="text" font="poster" fontSize="40"/>
+  <Style name="bigTime" textColor="text" font="poster" fontSize="60"/>
+
+  <Style name="button" textColor="text" highlightedTextColor="#E6EF1F" selectedTextColor="#0A1E4A"
+         selectedBackgroundColor="#FFFFFF" disabledTextColor="#B9C7E6" backgroundColor="#0A1E4A" borderColor="#8FA6D6"
+         fontSize="body"/>
+</Appearance>

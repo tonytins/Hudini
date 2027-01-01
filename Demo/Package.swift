@@ -40,14 +40,17 @@ let package = Package(
                 .copy("Resources/pearos"),
                 .copy("Resources/stand"),
                 .copy("Resources/standwindow.uix"),
+                .copy("Resources/station"),
                 .copy("Resources/uitext")
             ],
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
-        // Checks of the demo's own content, such as its text, which don't need a window.
+        // Checks of the demo's own content and rules, such as its text and the station's timetable, which don't need a
+        // window.
         .testTarget(
             name: "DemoTests",
             dependencies: [
+                "hudini-demo",
                 .product(name: "Hudini", package: "Hudini"),
                 .product(name: "SwiftCST", package: "swift-cst"),
             ],

@@ -179,11 +179,11 @@ The [documentation](https://tonytins.github.io/Hudini/documentation/hudini/) has
 
 ## The demo
 
-The demo in [`Demo`](Demo) opens on a menu with five runnable demos. It's a package
+The demo in [`Demo`](Demo) opens on a menu with six runnable demos. It's a package
 of its own, so games that depend on Hudini don't build it. From the repository's
 root, run it with `swift run --package-path Demo hudini-demo`, or skip the menu with
-`--demo sims`, `--demo city`, `--demo pearos`, `--demo opal`, or `--demo lemonade`. The menu is in Hudini's
-default look, and its Look buttons switch between the dark one and its light twin.
+`--demo sims`, `--demo city`, `--demo pearos`, `--demo opal`, `--demo lemonade`, or
+`--demo station`. The menu is in Hudini's default look, and its Look buttons switch between the dark one and its light twin.
 
 - **The Sims style:** a property chat window over a control panel with live,
   statistics, and options modes, made of `<Scene>` documents. Click the lemonade
@@ -216,6 +216,8 @@ default look, and its Look buttons switch between the dark one and its light twi
 - **Lemonade Stand:** the tutorial's finished game, with a pause menu that slides in
   from the side. Closing the stand's window puts it away while customers keep coming,
   and the pause menu brings it back to the middle.
+- **Departure Board:** a railway station's screen, and you're the stationmaster. Each train is
+  a `<Scene>` in a row of its own, which comes, goes, and moves down the board when you hold it.
 
 The demo hosts own all the game state and images, and they generate placeholder art
 because Hudini ships no game assets.

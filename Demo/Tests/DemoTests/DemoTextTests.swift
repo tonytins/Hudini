@@ -42,7 +42,7 @@ private func demoResource(_ name: String) -> URL {
 }
 
 // A document that's wrong ends the demo, and only once someone opens the screen that uses it.
-@Test(arguments: ["city", "pearos", "stand"]) func everyDocumentReads(folder: String) throws {
+@Test(arguments: ["city", "pearos", "stand", "station"]) func everyDocumentReads(folder: String) throws {
     let directory = demoResource(folder)
     let appearance = try Appearance(contentsOf: directory.appendingPathComponent("appearance.xml"))
     let documents = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)

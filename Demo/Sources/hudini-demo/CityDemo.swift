@@ -1220,10 +1220,10 @@ final class CityPanelWindow {
         ]),
     ]
 
-    // The cities next door, and how many live in each. There's nobody to the west yet.
+    // The cities next door, and how many live in each, as in the game. Millbury hasn't agreed to trade yet.
     private static let neighbours = [
-        (side: "North", city: "Millbrook, 2,300"), (side: "East", city: "Port Ash, 11,800"),
-        (side: "South", city: "Cedar Falls, 640"), (side: "West", city: nil),
+        (side: "North", city: "Clearwater, 70,828", trades: true), (side: "East", city: "Millbury, no deal yet", trades: false),
+        (side: "South", city: "Fairhaven, 40,801", trades: true), (side: "West", city: "Brookfield, 38,986", trades: true),
     ]
 
     let frame: WindowFrame
@@ -1239,9 +1239,9 @@ final class CityPanelWindow {
         for ordinance in Self.ordinances {
             view.setPicked(ordinance.levels[0].name, named: ordinance.popup)
         }
-        view.setRows(Self.neighbours.map { side, city in
+        view.setRows(Self.neighbours.map { side, city, trades in
             SceneRow(name: side, values: [
-                "side": .text(side), "city": .text(city ?? "No neighbour yet"), "cityStyle": .text(city == nil ? "dim" : "value"),
+                "side": .text(side), "city": .text(city), "cityStyle": .text(trades ? "value" : "dim"),
             ])
         }, of: "next")
         showOrdinances()

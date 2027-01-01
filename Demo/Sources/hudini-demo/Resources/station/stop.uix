@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A stop on the route at the top of the board. The host draws the mark: a dot, and the line on to the next stop. -->
+<UIScript version="1">
+  <Scene width="244" height="60"/>
+
+  <Property name="town" sets="town.text"/>
+  <Property name="time" sets="time.text"/>
+
+  <Region name="mark" x="0" y="0" width="244" height="20"/>
+  <Text name="town" x="0" y="25" width="232" height="15" style="strong"/>
+  <Text name="time" x="0" y="43" width="232" height="15" style="plain"/>
+</UIScript>

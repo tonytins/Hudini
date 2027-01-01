@@ -3,22 +3,22 @@
      roles, so the Look buttons switch the whole of it. The host gives it a row for each demo, and
      the first has the keyboard. Escape quits. -->
 <UIScript version="1">
-  <Window width="520" height="506"/>
+  <Window width="520" height="578"/>
 
   <Style name="lead" textColor="text" font="title" fontSize="largeTitle"/>
 
   <Text name="title" x="24" y="20" width="472" height="24" style="lead" text="Hudini demos"/>
   <Text name="intro" x="24" y="50" width="472" height="16" style="dim"
-        text="Five interfaces, built from the same library."/>
+        text="Six interfaces, built from the same library."/>
 
   <Form name="menu" cancel="quit">
     <VStack name="entries" x="20" y="82" width="480" spacing="10">
       <Instance name="demos" scene="menuentry.uix" repeats="true"/>
     </VStack>
 
-    <Text name="lookLabel" x="24" y="464" width="44" height="16" style="dim" text="Look"/>
-    <Button name="dark" x="72" y="456" width="70" height="30" text="Dark"/>
-    <Button name="light" x="146" y="456" width="70" height="30" text="Light"/>
-    <Button name="quit" x="400" y="456" width="100" height="30" text="Quit"/>
+    <Text name="lookLabel" x="24" y="536" width="44" height="16" style="dim" text="Look"/>
+    <Button name="dark" x="72" y="528" width="70" height="30" text="Dark"/>
+    <Button name="light" x="146" y="528" width="70" height="30" text="Light"/>
+    <Button name="quit" x="400" y="528" width="100" height="30" text="Quit"/>
   </Form>
 </UIScript>

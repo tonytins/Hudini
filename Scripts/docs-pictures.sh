@@ -51,13 +51,14 @@ pictures=(
     "stand-dusk.png|step|look-08-main|move 112 159; click 1; move 240 204; click 1; move 57 266; click 1; move 200 340; wait 4.2"
     "map-tools.png|snippet|MapTools|"
     "map-confirm.png|snippet|MapTools|move 129 321; click 1; move 480 60"
-    "demo-menu.png|scene|menu||640x560+192+104"
+    "demo-menu.png|scene|menu||640x632+192+68"
     "demo-sims.png|scene|live|"
     "demo-city.png|scene|citybudget|"
     "demo-city-drawer.png|scene|citymilestones|"
     "demo-city-menu.png|scene|citymenusettings|"
     "stand-pause.png|scene|lemonadeevening|"
     "demo-pearos.png|scene|pearosmenu||760x570+0+0"
+    "demo-station.png|scene|stationboarding|"
     "demo-opal.png|scene|opalstep||752x500+0+0"
 )
 

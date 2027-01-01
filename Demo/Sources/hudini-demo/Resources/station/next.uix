@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The train at the top of the board: the next to leave, or one the player chose. Its stops are rows of its own, which
+     the host gives it through a property. -->
+<UIScript version="1">
+  <Scene width="1024" height="200"/>
+
+  <Property name="lineStyle" sets="lineGround.style"/>
+  <Property name="line" sets="line.text"/>
+  <Property name="kind" sets="kind.text"/>
+  <Property name="time" sets="time.text"/>
+  <Property name="to" sets="to.text"/>
+  <Property name="train" sets="train.text"/>
+  <Property name="platform" sets="platform.text"/>
+  <Property name="isBoarding" sets="pill.shown"/>
+  <Property name="status" sets="status.text"/>
+  <Property name="statusStyle" sets="status.style"/>
+  <Property name="wait" sets="wait.text"/>
+  <Property name="hold" sets="hold.text"/>
+  <Property name="canHold" sets="hold.enabled"/>
+  <Property name="isChosen" sets="back.shown"/>
+  <Property name="stops" sets="stops.rows"/>
+
+  <Box name="lineGround" x="24" y="14" width="96" height="24" style="north"/>
+  <Box name="pill" x="680" y="48" width="112" height="32" style="pill"/>
+
+  <Text name="line" x="24" y="19" width="96" height="15" style="strong" alignment="center"/>
+  <Text name="kind" x="132" y="19" width="200" height="15" style="plain"/>
+  <Text name="time" x="24" y="52" width="180" height="60" style="bigTime"/>
+  <Text name="to" x="216" y="48" width="356" height="40" style="bigTown"/>
+  <Text name="train" x="216" y="94" width="356" height="15" style="plain"/>
+  <Text name="platformLabel" x="588" y="19" width="80" height="15" style="plain" text="Platform"/>
+  <Text name="platform" x="588" y="48" width="80" height="40" style="bigTown"/>
+  <Text name="statusLabel" x="690" y="19" width="80" height="15" style="plain" text="Status"/>
+  <Text name="status" x="690" y="54" width="180" height="20" style="bigStatus"/>
+  <Text name="wait" x="690" y="94" width="180" height="15" style="plain"/>
+  <Button name="hold" x="902" y="48" width="106" height="32" style="button" edgeOffsetRight="16"/>
+  <Button name="back" x="902" y="86" width="106" height="32" style="button" text="Next Train" edgeOffsetRight="16"/>
+
+  <HStack name="route" x="24" y="132" width="976" spacing="0">
+    <Instance name="stops" scene="stop.uix" width="244" repeats="true"/>
+  </HStack>
+</UIScript>

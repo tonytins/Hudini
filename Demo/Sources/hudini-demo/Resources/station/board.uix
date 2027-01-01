@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The departure board, over the whole screen: the next train, then a row for each one after it, which the host gives
+     it. The rows come, go, and change places, and the document says nothing about that. Escape goes back. -->
+<UIScript version="1">
+  <Shell width="1024" height="768" minWidth="1024" minHeight="560" modal="true" style="deep"/>
+
+  <Box name="header" x="0" y="0" width="1024" height="60" style="blue" edgeOffsetLeft="0" edgeOffsetRight="0"/>
+  <Text name="station" x="24" y="14" width="400" height="32" style="heading" text="Bridgeport"/>
+  <Button name="pause" x="672" y="14" width="70" height="32" style="button" text="Pause" edgeOffsetRight="282"/>
+  <Button name="run" x="750" y="14" width="62" height="32" style="button" text="Run" edgeOffsetRight="212"/>
+  <Button name="faster" x="820" y="14" width="76" height="32" style="button" text="Faster" edgeOffsetRight="128"/>
+  <Text name="clock" x="912" y="14" width="88" height="32" style="heading" alignment="right" edgeOffsetRight="24"/>
+
+  <Instance name="next" scene="next.uix" x="0" y="60" edgeOffsetLeft="0" edgeOffsetRight="0"/>
+  <!-- In the next train's place once the day's are gone. -->
+  <Text name="noTrains" x="24" y="110" width="976" height="40" style="bigTown" alignment="center"
+        text="No more trains tonight" edgeOffsetLeft="24" edgeOffsetRight="24"/>
+  <Text name="firstTrain" x="24" y="164" width="976" height="18" style="message" alignment="center"
+        edgeOffsetLeft="24" edgeOffsetRight="24"/>
+
+  <!-- Over the columns in train.uix. -->
+  <Box name="headings" x="0" y="260" width="1024" height="28" style="lit" edgeOffsetLeft="0" edgeOffsetRight="0"/>
+  <Text name="leavesHeading" x="24" y="267" width="80" height="15" style="strongLit" text="Leaves"/>
+  <Text name="lineHeading" x="112" y="267" width="88" height="15" style="strongLit" alignment="center" text="Line"/>
+  <Text name="toHeading" x="216" y="267" width="200" height="15" style="strongLit" text="To"/>
+  <Text name="trainHeading" x="540" y="267" width="140" height="15" style="strongLit" text="Train"/>
+  <Text name="platformHeading" x="684" y="267" width="68" height="15" style="strongLit" alignment="center" text="Platform"/>
+  <Text name="statusHeading" x="770" y="267" width="100" height="15" style="strongLit" text="Status"/>
+
+  <Scroll name="board" x="0" y="290" width="1024" height="404" edgeOffsetLeft="0" edgeOffsetRight="0" edgeOffsetTop="290" edgeOffsetBottom="74">
+    <VStack name="rows" x="0" y="0" width="1024" spacing="2" edgeOffsetLeft="0" edgeOffsetRight="0">
+      <Instance name="trains" scene="train.uix" repeats="true"/>
+    </VStack>
+  </Scroll>
+
+  <Box name="messages" x="0" y="694" width="1024" height="74" style="messages" edgeOffsetLeft="0" edgeOffsetRight="0" edgeOffsetBottom="0"/>
+  <Text name="message" x="24" y="707" width="800" height="48" style="message" overflow="wrap"
+        edgeOffsetLeft="24" edgeOffsetRight="200" edgeOffsetBottom="13"/>
+  <Form name="leaving" cancel="leave">
+    <Button name="leave" x="848" y="715" width="152" height="32" style="button" text="Back to Demos" edgeOffsetRight="24" edgeOffsetBottom="21"/>
+  </Form>
+</UIScript>

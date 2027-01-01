@@ -1,4 +1,4 @@
-// Hudini's demos. The demo opens on a menu (Menu.swift, Resources/menu.uix) offering five:
+// Hudini's demos. The demo opens on a menu (Menu.swift, Resources/menu.uix) offering six:
 //
 // - The Sims style, the rest of this file: a property chat window over a control panel that
 //   swaps between modes, with a lemonade stand that sits inside the control panel or in its own
@@ -16,11 +16,13 @@
 //   inside each window instead.
 // - Lemonade Stand, in LemonadeStand.swift with its documents in Resources/stand: the tutorial's finished
 //   game, with a pause menu that slides in from the side.
+// - Departure Board, in DepartureBoard.swift with its documents in Resources/station: a railway station's
+//   screen, whose trains are scenes that come, go, and change places. Its rules are in Timetable.swift.
 //
 // All but the Sims demo can go back to the menu. The Sims demo runs to the end of this file, so
 // it can't.
 //
-// Usage: hudini-demo [--demo sims|city|pearos|opal|lemonade] [--screenshot <file.png>] [--scene <name>] [--pointer <x> <y>]
+// Usage: hudini-demo [--demo sims|city|pearos|opal|lemonade|station] [--screenshot <file.png>] [--scene <name>] [--pointer <x> <y>]
 //                    [--font <file>] [--monospace-font <file>]
 //
 // --demo skips the menu. A scene also picks its demo, and a screenshot with neither shows the Sims
@@ -35,6 +37,7 @@
 // - PearOS: pearos, pearosmenu, pearoshelp, pearoswindow, and pearosdark. See PearOS.swift.
 // - Opal 3.1: opal, opalmenu, and opalstep. See Opal.swift.
 // - Lemonade Stand: lemonade, lemonadepause, and lemonadeevening. See LemonadeStand.swift.
+// - Departure Board: station, stationboarding, and stationnight. See DepartureBoard.swift.
 // --pointer holds the pointer in place, and a screenshot then waits long enough to show a tooltip.
 // --font draws the interface in a font file, such as a .ttf. The menu shows Hudini's own font, and the
 // city, the Sims demo, and PearOS take theirs from their appearances, which win over --font, so it shows on Opal.
@@ -386,7 +389,7 @@ while let argument = arguments.popFirst() {
         screenshot = path
     case "--demo":
         guard let name = arguments.popFirst(), let demo = DemoChoice(rawValue: name) else {
-            fail("--demo needs sims, city, pearos, opal, or lemonade")
+            fail("--demo needs sims, city, pearos, opal, lemonade, or station")
         }
         requestedDemo = demo
     case "--scene":
@@ -410,7 +413,7 @@ while let argument = arguments.popFirst() {
         }
         monospaceFontPath = path
     default:
-        fail("usage: hudini-demo [--demo sims|city|pearos|opal|lemonade] [--screenshot <file.png>] [--scene <name>] [--pointer <x> <y>] [--font <file>] [--monospace-font <file>]")
+        fail("usage: hudini-demo [--demo sims|city|pearos|opal|lemonade|station] [--screenshot <file.png>] [--scene <name>] [--pointer <x> <y>] [--font <file>] [--monospace-font <file>]")
     }
 }
 let menuScenes = ["menu", "menulight"]
@@ -432,6 +435,8 @@ if let sceneArgument {
         sceneDemo = .opal
     } else if LemonadeStand.scenes.contains(sceneArgument) {
         sceneDemo = .lemonade
+    } else if DepartureBoard.scenes.contains(sceneArgument) {
+        sceneDemo = .station
     } else {
         fail("Unknown scene '\(sceneArgument)'.")
     }
@@ -561,6 +566,8 @@ while let current = demo, current != .sims {
             .run(scene: demoScene, screenshot: screenshot) == .menu
     case .lemonade:
         LemonadeStand().run(scene: demoScene, screenshot: screenshot)
+    case .station:
+        DepartureBoard().run(scene: demoScene, screenshot: screenshot)
     case .opal, .sims:
         // Opal is as old as raylib's pixel font looks.
         Opal(theme: makeOpalTheme(baseTheme: InterfaceTheme(font: font ?? GetFontDefault(), monospaceFont: monospaceFont)))

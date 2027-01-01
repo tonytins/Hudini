@@ -18,7 +18,7 @@ short document, hand it to Hudini, and get back what the player did.
   lemonade stand with customers, a book, and a look of its own.
 - **Building something?** The guides below go through controls, windows, looks, and more. Two are
   worth reading early: <doc:How-a-Frame-Works> and <doc:Designing-a-Good-Interface>.
-- **Like to read code?** <doc:Sample-CityLimits-Style> is a full set of windows, and there are four
+- **Like to read code?** <doc:Sample-CityLimits-Style> is a full set of windows, and there are five
   more samples to run and take apart.
 - **Looking for a type?** They're grouped at the end by what they're for.
 
@@ -42,7 +42,7 @@ rest is up to the game. These are all from Hudini's demo.
 
 @Row {
     @Column {
-        ![A menu of five demos in dark slate, with the first row outlined in amber.](demo-menu)
+        ![A menu of six demos in dark slate, with the first row outlined in amber.](demo-menu)
 
         Hudini's own look
     }
@@ -77,6 +77,7 @@ of its own, with every element, attribute, and rule.
 - <doc:Sample-The-Sims-Style>
 - <doc:Sample-PearOS>
 - <doc:Sample-Opal>
+- <doc:Sample-Departure-Board>
 
 ### Writing Documents
 

@@ -464,7 +464,8 @@ worlds and sprites are the game's.
 - [x] Rework the demos: the Sims demo's panels as scenes in one document, its stand placed from `.uis`, and rows for its scores,
   the opening menu, and CityLimits' neighbours. Checked on Linux, where every scene of them came out the same to the pixel,
   and with clicks, typing, and Tab.
-- [ ] Add a railway departure board to the demo, with rows that come, go, and change order.
+- [x] Add a railway departure board to the demo, with rows that come, go, and change order. Its rules are checked by tests, and
+  the board on Linux, with trains held, chosen, and leaving, by mouse and by keyboard.
 - [ ] Write the guide, and hand off to Depot and CityLimits.
 
 ## Later

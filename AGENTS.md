@@ -31,7 +31,7 @@ This file holds the rules every change follows. Read the guide for the work at h
 - `Demo` is a package of its own, which depends on this checkout by path. Keep it out of the root `Package.swift`, so
   games that depend on Hudini never see or build it.
 
-The demo (`Demo/Sources/hudini-demo`) opens on a menu (`Menu.swift`), in Hudini's default look, with five demos:
+The demo (`Demo/Sources/hudini-demo`) opens on a menu (`Menu.swift`), in Hudini's default look, with six demos:
 
 - **The Sims**-style one, the rest of `main.swift`, with its documents in `Resources` and its look in
   `appearance.xml`. Its control panel is made of scenes, in `Resources/panel`, and its lemonade stand is a `.uis` file that
@@ -48,6 +48,9 @@ The demo (`Demo/Sources/hudini-demo`) opens on a menu (`Menu.swift`), in Hudini'
   show their menus in a bar of their own.
 - **Lemonade Stand**, `LemonadeStand.swift`, with its documents in `Resources/stand`: the tutorial's finished game with a
   drawer for its pause menu. Its rules, look, and windows are copies, so a change to the tutorial's may belong there too.
+- **Departure Board**, `DepartureBoard.swift`, with its documents in `Resources/station`: a railway station's screen, a
+  `<Shell>` whose trains are `<Scene>`s repeated for each row the demo gives it. Its rules are in `Timetable.swift`, which
+  `DemoTests` covers.
 
 ## Build and test
 
