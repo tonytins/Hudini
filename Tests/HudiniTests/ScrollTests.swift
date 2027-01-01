@@ -491,3 +491,15 @@ private extension UIView {
         return focusedControl == "page"
     }
 }
+
+@Test func aHostReadsAndSetsHowFarAPageIsScrolled() throws {
+    let view = try view(scroll(button("a", y: 8) + button("b", y: 172)))
+    #expect(view.scrollOffset(named: "page") == 0)
+    view.setScrollOffset(30, named: "page")
+    #expect(view.scrollOffset(named: "page") == 30)
+    view.setScrollOffset(1000, named: "page")
+    #expect(view.scrollOffset(named: "page") == 100)
+    // Only a page has one.
+    view.setScrollOffset(10, named: "a")
+    #expect(view.scrollOffset(named: "a") == nil && view.scrollOffset(named: "nothing") == nil)
+}

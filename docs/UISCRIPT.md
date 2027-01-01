@@ -55,6 +55,9 @@ Any other unknown attribute, such as a misspelled one, is listed in `ignoredAttr
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2026-12-31:** A picture given with `UIView.setImage` to a button whose document has an `image` no longer has the
+  button's background and border behind it. `UIView.scrollOffset(named:)` and `setScrollOffset(_:named:)` read and set how
+  far a page is scrolled. `WindowManager.keepsWindowsInWorkArea` keeps all of every window in the work area.
 - **2026-12-26:** Tab stops at a frame's tabs and sidebar before its controls, and the arrow keys, Home,
   and End switch them, reporting what a click does. `UIView.focusedControl` is then the selected tab's
   toolbar item, or the selected pane, and a snapshot marks it with `isFocused`.

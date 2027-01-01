@@ -80,6 +80,7 @@ and <doc:Taking-the-Whole-Screen> what goes under them.
 ### Sharing the Screen With the Game
 
 - ``workArea``
+- ``keepsWindowsInWorkArea``
 - ``bounds(of:)``
 - ``contains(_:)``
 - ``hasModal``

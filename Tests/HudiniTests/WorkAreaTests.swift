@@ -119,3 +119,39 @@ private func corner(_ bounds: Rectangle) -> Vector2 {
     manager.workArea = nil
     #expect(frame.workArea == nil)
 }
+
+// MARK: Staying wholly inside
+
+@Test func aWindowCanBeKeptWhollyInsideTheWorkArea() throws {
+    let frame = try window()
+    frame.workArea = belowMenuBar
+    frame.staysInWorkArea = true
+
+    #expect(corner(frame.place(at: Vector2(x: -500, y: 0))) == Vector2(x: 0, y: 30))
+    #expect(corner(frame.place(at: Vector2(x: 2000, y: 900))) == Vector2(x: 800 - 100, y: 600 - 110))
+}
+
+@Test func aWindowTooLargeToStayInsideShowsItsTopLeft() throws {
+    let frame = try window()
+    frame.workArea = Rectangle(x: 10, y: 20, width: 50, height: 60)
+    frame.staysInWorkArea = true
+
+    #expect(corner(frame.place(at: Vector2(x: 500, y: 500))) == Vector2(x: 10, y: 20))
+}
+
+@Test func aManagerKeepsItsWindowsInside() throws {
+    let manager = WindowManager()
+    manager.workArea = belowMenuBar
+    let open = try window()
+    manager.open(open, at: Vector2(x: 780, y: 100))
+    #expect(manager.bounds(of: open)?.x == 760)
+
+    manager.keepsWindowsInWorkArea = true
+    #expect(manager.bounds(of: open)?.x == 700)
+    let later = try window()
+    manager.open(later, at: Vector2(x: 780, y: 100))
+    #expect(manager.bounds(of: later)?.x == 700)
+
+    manager.keepsWindowsInWorkArea = false
+    #expect(!open.staysInWorkArea && !later.staysInWorkArea)
+}

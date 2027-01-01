@@ -815,8 +815,9 @@ public final class UIView {
     /// names, or with `nil`, goes back to the document's.
     ///
     /// Use it for a picture that comes from the game's data, such as a portrait. It's scaled to fit
-    /// and centered, keeping its shape. A button draws it over its style's background and border,
-    /// with the border in the theme's accent while it's selected, and fades it while it's disabled.
+    /// and centered, keeping its shape. A button draws it over its style's background and border, or
+    /// alone when its document gives it an image, as that image is. Either way, a selected button has a
+    /// border in the theme's accent, and a disabled one is faded.
     /// It takes the place of the button's text, which ``text(named:)`` and a snapshot still give, so
     /// a tool reading the screen knows whose picture it is.
     ///
@@ -1430,6 +1431,28 @@ public final class UIView {
             return 0
         }
         return max(0, (page.height - room.height).rounded(.up))
+    }
+
+    /// How far down a scrolling page is, in pixels, or `nil` when no page has this name.
+    ///
+    /// It's never past the page's end, so it's 0 for a page that fits its room.
+    ///
+    /// - Parameter name: The scrolling page's name.
+    public func scrollOffset(named name: String) -> Float? {
+        script.scroll(named: name) == nil ? nil : scrollOffset(of: name)
+    }
+
+    /// Scrolls a page to `offset` pixels down it, or as near as it goes.
+    ///
+    /// Use it to put a page back where the player left it, or to scroll one from input of the game's own.
+    /// ``scrollIntoView(_:)`` is simpler for showing one thing. Other names, and an offset that isn't a
+    /// number, are left alone.
+    ///
+    /// - Parameters:
+    ///   - offset: How far down the page to go, where 0 is its top.
+    ///   - name: The scrolling page's name.
+    public func setScrollOffset(_ offset: Float, named name: String) {
+        scroll(name, to: offset)
     }
 
     /// How far down a scrolling page is, in pixels, never past its end.
@@ -3162,9 +3185,11 @@ public final class UIView {
         }
         let style = resolvedStyle(for: control)
         if let picture = pictures[control.name] {
-            let isSelected = selectedNames.contains(control.name)
-            let border = Float(isSelected ? Self.selectedPictureBorder : 1)
-            theme.fillRectangle(bounds, style?.backgroundColor ?? theme.panel)
+            let look = pictureLook(of: control, style: style)
+            let border = look.border
+            if let fill = look.fill {
+                theme.fillRectangle(bounds, fill)
+            }
             let inner = Rectangle(
                 x: bounds.x + border,
                 y: bounds.y + border,
@@ -3172,7 +3197,9 @@ public final class UIView {
                 height: max(0, bounds.height - (border * 2))
             )
             drawPicture(picture, in: inner, tint: state == .disabled ? Fade(.white, 0.5) : .white)
-            theme.outlineRectangle(bounds, isSelected ? theme.accent : (style?.borderColor ?? theme.border), thickness: border)
+            if let outline = look.outline {
+                theme.outlineRectangle(bounds, outline, thickness: border)
+            }
             return
         }
         let color: Color
@@ -3275,6 +3302,23 @@ public final class UIView {
             keys[enter] = "Enter"
         }
         return keys
+    }
+
+    /// What a button draws behind and around a picture from the host, and how much room its border takes.
+    ///
+    /// A button whose document gives it an image shows only that, so a picture in its place has nothing
+    /// behind it either. It still shows that it's selected.
+    func pictureLook(
+        of control: UIScript.Control,
+        style: UIScript.Style?
+    ) -> (fill: Color?, outline: Color?, border: Float) {
+        let isSelected = selectedNames.contains(control.name)
+        let isBare = control.image != nil
+        return (
+            fill: isBare ? nil : style?.backgroundColor ?? theme.panel,
+            outline: isSelected ? theme.accent : isBare ? nil : style?.borderColor ?? theme.border,
+            border: isSelected ? Float(Self.selectedPictureBorder) : isBare ? 0 : 1
+        )
     }
 
     /// The colors of a button with no image, in the theme's unless its style says otherwise.

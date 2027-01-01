@@ -68,3 +68,24 @@ func aPictureFitsItsPlaceAndKeepsItsShape(size: Vector2, expected: Rectangle) {
     #expect(UIView.pictureBounds(size: .zero, in: place).width == 0)
     #expect(UIView.pictureBounds(size: Vector2(x: 5, y: 5), in: Rectangle(x: 1, y: 1, width: 0, height: 9)).height == 0)
 }
+
+@Test func aPictureOnAButtonWithAnImageHasNothingBehindIt() throws {
+    let script = try UIScript(data: Data("""
+        <UIScript><Window width='100' height='100'/><Image name='art' path='art.png'/>
+        <Button name='bare' x='0' y='0' width='40' height='40' image='art'/>
+        <Button name='framed' x='0' y='50' width='40' height='40'/></UIScript>
+        """.utf8))
+    let view = UIView(script: script)
+    let bare = try #require(script.control(named: "bare"))
+    let framed = try #require(script.control(named: "framed"))
+
+    let look = view.pictureLook(of: bare, style: nil)
+    #expect(look.fill == nil && look.outline == nil && look.border == 0)
+    let other = view.pictureLook(of: framed, style: nil)
+    #expect(other.fill == view.theme.panel && other.outline == view.theme.border && other.border == 1)
+
+    // Chosen, both say so.
+    view.setSelected(true, named: "bare")
+    #expect(view.pictureLook(of: bare, style: nil).outline == view.theme.accent)
+    #expect(view.pictureLook(of: bare, style: nil).fill == nil)
+}

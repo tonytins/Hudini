@@ -280,6 +280,17 @@ public final class WindowFrame {
         }
     }
 
+    /// Whether all of the window stays in the ``workArea``, or only enough of its title bar to grab it by, the
+    /// default.
+    ///
+    /// Turn it on when what's beside the area has to stay in sight, such as a desktop's launcher. A window larger
+    /// than the area goes to its top left corner, and hangs past the other sides. A ``WindowManager`` sets it on every
+    /// window it opens from ``WindowManager/keepsWindowsInWorkArea``.
+    public var staysInWorkArea: Bool {
+        get { placement.staysInside }
+        set { placement.staysInside = newValue }
+    }
+
     /// Moves the window along with a new ``InterfaceScale``, from its saved position or `start`.
     func followScale(from start: Vector2) {
         let bounds = place(at: start)

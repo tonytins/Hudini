@@ -140,4 +140,5 @@ on what ``UIView/list(named:)`` or ``UIView/textArea(named:)`` returns. An appea
 ### Pictures
 
 ``UIView/setImage(_:named:)`` puts a picture from the game, such as a portrait, in a `<Button>` or
-`<Visual>`. It keeps its shape. The game owns the texture, so pass `nil` before you unload it.
+`<Visual>`. It keeps its shape. A button draws its background and border behind it, unless its document
+gives it an `image`. The game owns the texture, so pass `nil` before you unload it.

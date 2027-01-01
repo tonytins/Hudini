@@ -13,6 +13,9 @@ final class WindowPlacement {
     /// Where the window may go, or `nil` for the whole screen.
     var area: Rectangle?
 
+    /// Whether all of the window stays in the area, rather than only its title bar.
+    var staysInside = false
+
     private var position: Vector2? = nil
 
     private var grab: Vector2 = Vector2()
@@ -123,8 +126,15 @@ final class WindowPlacement {
 
     // The title bar stays inside the area, top to bottom, with at least `reachableWidth` of it
     // showing across, so the rest of the window may hang past the sides and the bottom. An area
-    // too small for that pins the window to its top-left corner.
+    // too small for that pins the window to its top-left corner, as does one too small for all of a
+    // window that stays inside.
     private func keep(_ position: Vector2, _ size: Vector2, in area: Rectangle) -> Vector2 {
+        if staysInside {
+            return Vector2(
+                x: max(area.x, min(position.x, area.x + area.width - size.x)),
+                y: max(area.y, min(position.y, area.y + area.height - size.y))
+            )
+        }
         let reach = min(Self.reachableWidth, size.x)
         let left = area.x + reach - size.x
         let right = max(area.x, area.x + area.width - reach)

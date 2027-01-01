@@ -57,6 +57,7 @@ With more than one window, give them to a manager and let it do this.
 ### Moving and Resizing
 
 - ``workArea``
+- ``staysInWorkArea``
 - ``followPointer(in:)``
 - ``beginDragging(at:within:)``
 - ``drag(to:isHeld:windowSize:)``

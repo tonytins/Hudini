@@ -83,6 +83,8 @@ Most views go in a window, and answer by name. This is the whole of a small one:
 
 ### Scrolling
 
+- ``scrollOffset(named:)``
+- ``setScrollOffset(_:named:)``
 - ``scrollToTop(named:)``
 - ``scrollIntoView(_:)``
 

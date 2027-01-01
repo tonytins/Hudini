@@ -102,6 +102,19 @@ public final class WindowManager {
         }
     }
 
+    /// Whether all of a window stays in the ``workArea``, rather than only its title bar. It's off by default, so a
+    /// window can hang past the area's sides and bottom, over what's there.
+    ///
+    /// Turn it on for a desktop whose launcher or taskbar windows shouldn't cover. Setting it passes it to every open
+    /// window's ``WindowFrame/staysInWorkArea``, and every window opened later takes it.
+    public var keepsWindowsInWorkArea = false {
+        didSet {
+            for entry in entries {
+                entry.frame.staysInWorkArea = keepsWindowsInWorkArea
+            }
+        }
+    }
+
     /// The work area less the room the shell's bar and sidebar take, or `nil` for the whole screen.
     var windowArea: Rectangle? {
         guard let shell else {
@@ -626,6 +639,7 @@ public final class WindowManager {
         }
         window.workArea = windowArea
         window.showsMenuBar = showsMenusInWindows
+        window.staysInWorkArea = keepsWindowsInWorkArea
         let oldFront = frontWindow
         let entry = Entry(
             frame: window,
@@ -692,6 +706,7 @@ public final class WindowManager {
         }
         window.workArea = windowArea
         window.showsMenuBar = showsMenusInWindows
+        window.staysInWorkArea = keepsWindowsInWorkArea
         window.isSheet = true
         let oldFront = frontWindow
         entries.insert(
