@@ -2406,7 +2406,9 @@ public final class UIView {
 
     /// Gives a control the keyboard as Tab would, with the ring around it, so Tab goes on from there.
     ///
-    /// The name of a tab's toolbar item or a pane works too, for the one that shows, in a ``WindowFrame``.
+    /// The name of a tab's toolbar item or a pane works too, for the one that shows, in a ``WindowFrame``. With
+    /// an instance's name, or a row's, such as `saves/tuesday`, the first control in it that takes the keyboard
+    /// has it.
     ///
     /// Use it when a view without a ``WindowManager`` is first shown and has no field to type in, such as a
     /// game's menu: Tab is the game's until something in the view has the keyboard.
@@ -2415,11 +2417,13 @@ public final class UIView {
     ///   keyboard, a tab or pane that doesn't show, or a name the document doesn't have.
     @discardableResult
     public func focus(named name: String) -> Bool {
-        guard !isOutOfReach(name), takesKeyboard(name) else {
+        // What's inside an instance is its scene's business, so the instance's own name is enough.
+        let stop = takesKeyboard(name) ? name : tabOrder.first { $0.hasPrefix(name + "/") && takesKeyboard($0) }
+        guard !isOutOfReach(name), let stop else {
             return false
         }
-        focus(name)
-        bringIntoView(name)
+        focus(stop)
+        bringIntoView(stop)
         return true
     }
 

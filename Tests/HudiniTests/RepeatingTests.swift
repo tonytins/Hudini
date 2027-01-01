@@ -372,3 +372,17 @@ private func top(_ view: UIView, _ name: String) -> Float? {
     #expect(view.setRows(long, of: "apps") && view.setRows(long.reversed(), of: "apps"))
     #expect(top(view, "apps/511") == 10 && view.shownText(of: "apps/0/text") == "Row 0")
 }
+
+// MARK: The keyboard
+
+@Test func aRowTakesTheKeyboardByItsName() throws {
+    let view = UIView(script: try load(column("<Text name='lead' height='10'/>" + apps())))
+    #expect(!view.focus(named: "apps"))
+    view.setRows([SceneRow(name: "a", values: ["usable": false]), SceneRow(name: "b")], of: "apps")
+    // The first control that can have it: a's button is off.
+    #expect(view.focus(named: "apps") && view.focusedControl == "apps/a/field")
+    #expect(view.focus(named: "apps/b") && view.focusedControl == "apps/b/button")
+    view.setHidden(true, named: "apps/a")
+    #expect(!view.focus(named: "apps/a") && view.focusedControl == "apps/b/button")
+    #expect(!view.focus(named: "lead") && !view.focus(named: "apps/b/field"))
+}
