@@ -171,7 +171,7 @@ so Escape can cancel title edits and dismiss panels instead of quitting the game
 The [documentation](https://tonytins.github.io/Hudini/documentation/hudini/) has guides to everything above and below, such as:
 
 - [How a frame works](https://tonytins.github.io/Hudini/documentation/hudini/how-a-frame-works/), and how to keep a click on a window out of the game's world
-- [Controls](https://tonytins.github.io/Hudini/documentation/hudini/using-controls/), [forms](https://tonytins.github.io/Hudini/documentation/hudini/asking-with-forms/), and [laying things out](https://tonytins.github.io/Hudini/documentation/hudini/laying-things-out/)
+- [Controls](https://tonytins.github.io/Hudini/documentation/hudini/using-controls/), [forms](https://tonytins.github.io/Hudini/documentation/hudini/asking-with-forms/), [laying things out](https://tonytins.github.io/Hudini/documentation/hudini/laying-things-out/), and [parts you write once and place many times](https://tonytins.github.io/Hudini/documentation/hudini/reusing-parts-with-scenes/)
 - [Several windows](https://tonytins.github.io/Hudini/documentation/hudini/managing-windows/), [main menus and desktops](https://tonytins.github.io/Hudini/documentation/hudini/taking-the-whole-screen/), and [menus](https://tonytins.github.io/Hudini/documentation/hudini/menus-and-status-items/)
 - [Designing a good interface](https://tonytins.github.io/Hudini/documentation/hudini/designing-a-good-interface/), and [colors and appearances](https://tonytins.github.io/Hudini/documentation/hudini/themes-and-appearances/)
 - [Sample code](https://tonytins.github.io/Hudini/documentation/hudini/sample-citylimits-style/), a page for each demo with what it teaches

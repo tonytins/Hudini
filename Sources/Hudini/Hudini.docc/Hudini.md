@@ -84,6 +84,7 @@ of its own, with every element, attribute, and rule.
 - <doc:Using-Controls>
 - <doc:Asking-With-Forms>
 - <doc:Laying-Things-Out>
+- <doc:Reusing-Parts-With-Scenes>
 - <doc:Panels-Tabs-and-Panes>
 
 ### Working With Windows

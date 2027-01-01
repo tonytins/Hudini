@@ -61,4 +61,5 @@ view.setRows(rows, of: "trains")
 
 ### Go further
 
-<doc:Taking-the-Whole-Screen> has more about shells.
+<doc:Reusing-Parts-With-Scenes> builds a smaller one from the start, and <doc:Taking-the-Whole-Screen> has more about
+shells.

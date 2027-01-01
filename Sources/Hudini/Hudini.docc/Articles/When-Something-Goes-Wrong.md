@@ -35,6 +35,8 @@ newer Hudini. It just does nothing, which is hard to spot.
 | An error about the main actor | Set your target's default isolation, as <doc:Getting-Started> does. |
 | `UIView` is ambiguous | The file also imports UIKit. Write `Hudini.UIView`. |
 | On Linux, the game stops with a message about `libxml2.so.2` | Install that library, or ship it with the game. |
+| A document with an `<Instance>` is refused when it's read from data | Say where its scenes are with `loadScene`. See <doc:Reusing-Parts-With-Scenes>. |
+| A placed scene or its rows don't change | `setProperty` and `setRows` return `false` when a name or value doesn't fit. |
 | A window opens under a bar | Set ``WindowManager/workArea``. |
 
 ### Know what isn't there yet
@@ -42,6 +44,7 @@ newer Hudini. It just does nothing, which is hard to spot.
 - The caret stays at the end of a field. Clicking to place it, moving it with the arrows, and choosing part of
   the text don't work yet.
 - Menus have no submenus. A document with one is refused.
+- A list's items and a pop-up's rows can't be set in a placed scene.
 - A sidebar doesn't scroll, so a pane whose row doesn't fit can only be chosen by your code.
 - Toolbar items, tabs, and sidebar rows can't be reached with Tab.
 

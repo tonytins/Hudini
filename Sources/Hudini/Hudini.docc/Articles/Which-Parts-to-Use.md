@@ -14,6 +14,7 @@ in one file, and your code only deals with what the button means.
 | A main menu, a desktop, or panels all around the screen | A document with a `<Shell>`, in a ``WindowManager``. See <doc:Taking-the-Whole-Screen>. |
 | A panel that slides in from the side, and goes away again | A document with a `<Drawer>`, in a ``WindowManager``. See <doc:Adding-a-Drawer>. |
 | A bar along the screen's edge | A document with a `<Panel>`, in a ``UIView``. See <doc:Panels-Tabs-and-Panes>. |
+| The same part in several places, or once for each thing in a list | A document with a `<Scene>`, placed by another. See <doc:Reusing-Parts-With-Scenes>. |
 | A menu bar | ``MenuBar``. See <doc:Menus-and-Status-Items>. |
 | To ask yes or no | A document with a ``WindowManager`` sheet, or ``ConfirmPanel`` when you have neither |
 | To say something once | ``NoticePanel`` |

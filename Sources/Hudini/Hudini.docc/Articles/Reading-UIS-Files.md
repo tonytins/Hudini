@@ -59,6 +59,17 @@ let view = UIView(script: script, resolveString: { resource in
 Text it can't find is listed in ``UIView/missingStrings``. Use `try` rather than `try?` to hear about a table
 that can't be read. `UIText(directory:)` reads a folder of your own, with files named `_<id>_<name>.cst`.
 
+### Place one in a document of yours
+
+An `<Instance>` can place a `.uis` file, as it does a scene:
+
+```xml
+<Instance name="stand" scene="lemonadestand.uis" x="165" y="32"/>
+```
+
+It has no `<Property>`, so nothing in it is private. Anything can be set by its own name, such as `ServeButton.enabled`. See
+<doc:Reusing-Parts-With-Scenes>.
+
 ### Know what looks different
 
 - Lists and text areas have their own scroll bars, so a slider or arrows placed beside one scroll nothing.

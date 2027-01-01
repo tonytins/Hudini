@@ -25,6 +25,8 @@ pictures=(
     "controls-popup.png|snippet|Controls|move 300 170; click 1; move 300 240"
     "forms.png|snippet|Forms|key Tab; type secret"
     "layout.png|snippet|Layout|"
+    "scenes.png|snippet|Scenes|"
+    "scenes-recruit.png|snippet|Scenes|move 350 91; click 1; move 350 153; click 1; move 364 345; click 1; move 480 385"
     "panels-live.png|snippet|Panels|"
     "panels-build.png|snippet|Panels|move 50 228; click 1; move 500 60"
     "windows.png|snippet|Windows|move 280 260; click 1"

@@ -1,0 +1,19 @@
+<UIScript version="1">
+  <Scene width="316" height="52"/>
+
+  <Property name="name" sets="name.text"/>
+  <Property name="job" sets="job.text"/>
+  <Property name="health" sets="health.value"/>
+  <Property name="look" sets="card.style"/>
+  <Property name="canHeal" sets="heal.enabled"/>
+
+  <Box name="card" x="0" y="0" width="316" height="52"
+       edgeOffsetLeft="0" edgeOffsetRight="0"/>
+  <Text name="name" x="12" y="9" width="112" height="16" style="value"/>
+  <Text name="job" x="12" y="28" width="112" height="14" style="dim"/>
+  <ProgressBar name="health" x="128" y="21" width="96" height="10"
+               maxValue="100" style="good"
+               edgeOffsetLeft="128" edgeOffsetRight="92"/>
+  <Button name="heal" x="236" y="12" width="68" height="28" text="Heal"
+          edgeOffsetRight="12"/>
+</UIScript>

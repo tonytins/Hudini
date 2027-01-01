@@ -466,7 +466,9 @@ worlds and sprites are the game's.
   and with clicks, typing, and Tab.
 - [x] Add a railway departure board to the demo, with rows that come, go, and change order. Its rules are checked by tests, and
   the board on Linux, with trains held, chosen, and leaving, by mouse and by keyboard.
-- [ ] Write the guide, and hand off to Depot and CityLimits.
+- [x] Write the guide, [Reusing Parts With Scenes](https://tonytins.github.io/Hudini/documentation/hudini/reusing-parts-with-scenes/),
+  and hand off to Depot, CityLimits, and Amtrak Status. Its code is compiled and its documents read by tests. CityLimits' and
+  Amtrak Status' own tests pass with this Hudini, with no changes.
 
 ## Later
 

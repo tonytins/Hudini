@@ -111,6 +111,9 @@ The grid only places things. To choose one of its buttons, call ``UIView/setSele
 it's pressed. A grid doesn't scroll, and a document with more controls than cells is refused. If a grid
 shrinks while the game runs, the cells that no longer fit are hidden.
 
+When each cell has the same few things in it, or your game decides how many there are, write the cell once.
+<doc:Reusing-Parts-With-Scenes> shows how.
+
 ### Scroll what's too long
 
 A `<Scroll>` is a page of controls longer than its room. The wheel, its bar, and the keyboard work with no
