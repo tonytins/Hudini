@@ -87,6 +87,15 @@ public struct UIScript: Sendable {
     /// instance's, such as `mail/icon`.
     public let instances: [Instance]
 
+    /// What a scene lets whoever places it change, in document order. Only a scene has any.
+    public internal(set) var properties: [Property] = []
+
+    // The properties as they're written, which are found once the instances they may name have been read.
+    let propertyDeclarations: [PropertyDeclaration]
+
+    // How things in the instances start, by name.
+    let initialStates: [String: InitialState]
+
     /// The sidebar the document gives its window, or `nil` when it has none. A view alone doesn't
     /// draw it.
     public let sidebar: Sidebar?
@@ -120,10 +129,10 @@ public struct UIScript: Sendable {
 
     // Where each thing the document places is, by name, so finding one doesn't search the document. No two
     // share a name: validation refuses that.
-    private enum Place {
+    enum Place {
         case control(Int), visual(Int), box(Int), stack(Int), scroll(Int), instance(Int)
     }
-    private let places: [String: Place]
+    let places: [String: Place]
 
     /// Parses and validates a UIScript XML document.
     ///
@@ -193,6 +202,8 @@ public struct UIScript: Sendable {
         stacks: [Stack] = [],
         scrolls: [Scroll] = [],
         instances: [Instance] = [],
+        propertyDeclarations: [PropertyDeclaration] = [],
+        initialStates: [String: InitialState] = [:],
         sidebar: Sidebar? = nil,
         menus: [Menu] = [],
         settings: [String: Setting] = [:],
@@ -216,6 +227,8 @@ public struct UIScript: Sendable {
         self.stacks = stacks
         self.scrolls = scrolls
         self.instances = instances
+        self.propertyDeclarations = propertyDeclarations
+        self.initialStates = initialStates
         self.sidebar = sidebar
         self.menus = menus
         self.settings = settings
@@ -311,6 +324,7 @@ public struct UIScript: Sendable {
             stacks: stacks,
             scrolls: self.scrolls,
             instances: instances,
+            propertyDeclarations: propertyDeclarations,
             sidebar: sidebar,
             menus: menus,
             settings: settings,
@@ -1762,11 +1776,18 @@ public struct UIScript: Sendable {
         /// in it run past its edges.
         public internal(set) var minSize: Size?
 
+        /// What the scene lets a game or document change, in the scene's order. Every instance can be given
+        /// `shown` and `enabled` too, which aren't listed.
+        public internal(set) var properties: [Property] = []
+
         /// The names of what the scene holds, apart from what's in containers of the scene's.
         public internal(set) var contents: [String] = []
 
         // How many controls come before it in the document, which is where it's drawn.
         var place: Int
+
+        // The values its document gives the scene's properties.
+        let assignments: [PropertyAssignment]
 
         // The line it's on in the document that places it.
         let line: Int
@@ -2094,6 +2115,25 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
     /// A name has a `/`, which is kept for what's in an instance.
     case nameWithSlash(String, line: Int)
 
+    /// A `<Property>` is in a document that isn't a scene, so nothing could set it.
+    case propertyOutsideScene(line: Int)
+
+    /// A property has a name with a `.`, or `shown` or `enabled`, which every instance has already.
+    case invalidPropertyName(String, line: Int)
+
+    /// A property's `sets` names nothing in its scene, or a part that it doesn't have.
+    case invalidPropertyTarget(property: String, sets: String, line: Int)
+
+    /// A document sets a property that the scene it places doesn't have.
+    case unknownProperty(String, scene: String, line: Int)
+
+    /// A document sets the same property of an instance twice.
+    case propertySetTwice(String, instance: String, line: Int)
+
+    /// A document gives a property something other than what it takes, such as words for a slider's value, or
+    /// the name of an image the document doesn't have.
+    case invalidPropertyValue(property: String, value: String, kind: UIScript.Property.Kind, line: Int)
+
     /// A scene that the document places is refused, for the reason given. The path is the scene's.
     indirect case inScene(String, UIScriptError)
 
@@ -2348,6 +2388,18 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
             "UIScript line \(line): '\(instance)' is in a '\(element)', which can't hold another, and '\(scene)' has one."
         case let .nameWithSlash(name, line):
             "UIScript line \(line): the name '\(name)' has a '/', which is kept for what's in an instance."
+        case let .propertyOutsideScene(line):
+            "UIScript line \(line): only a document with a 'Scene' can have a 'Property'."
+        case let .invalidPropertyName(name, line):
+            "UIScript line \(line): a property can't be named '\(name)'. Every instance has 'shown' and 'enabled', and a name can't have a '.'."
+        case let .invalidPropertyTarget(property, sets, line):
+            "UIScript line \(line): the property '\(property)' sets '\(sets)', which isn't something in the scene that can be set."
+        case let .unknownProperty(property, scene, line):
+            "UIScript line \(line): '\(scene)' has no property '\(property)'."
+        case let .propertySetTwice(property, instance, line):
+            "UIScript line \(line): '\(instance)' sets '\(property)' twice."
+        case let .invalidPropertyValue(property, value, kind, line):
+            "UIScript line \(line): '\(property)' can't be '\(value)'. It takes \(kind.valueDescription)."
         case let .inScene(scene, error):
             "In the scene '\(scene)': \(error.localizedDescription)"
         case let .formKeyInScene(form, attribute):

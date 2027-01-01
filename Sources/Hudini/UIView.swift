@@ -64,7 +64,7 @@ public final class UIView {
     // The styles ``setStyle(_:named:)`` gave controls, in place of the document's.
     private var givenStyles: [String: String] = [:]
 
-    private func styleName(of control: UIScript.Control) -> String? {
+    func styleName(of control: UIScript.Control) -> String? {
         givenStyles[control.name] ?? control.style
     }
 
@@ -80,7 +80,13 @@ public final class UIView {
     /// - Returns: Whether the view has both the control and the style. When it doesn't, nothing changes.
     @discardableResult
     public func setStyle(_ style: String?, named name: String) -> Bool {
-        guard !isOutOfReach(name), let control = script.control(named: name), style.map({ script.styles[$0] != nil }) ?? true else {
+        !isOutOfReach(name) && changeStyle(style, of: name)
+    }
+
+    // The calls a game makes by name leave what's inside an instance alone, and its properties reach it
+    // through these.
+    func changeStyle(_ style: String?, of name: String) -> Bool {
+        guard let control = script.control(named: name), style.map({ script.styles[$0] != nil }) ?? true else {
             return false
         }
         // A game may set this every frame, and measuring text again isn't free.
@@ -283,7 +289,7 @@ public final class UIView {
     private(set) var pendingTooltip: String?
     // What the host hid, and separately what the selected tab and pane leave out, so switching
     // tabs never shows what the host hid.
-    private var hiddenNames: Set<String> = []
+    private(set) var hiddenNames: Set<String> = []
     private var switchedOffNames: Set<String> = []
 
     /// The name of the selected pane, or `nil` when the document has no sidebar or no row is
@@ -294,7 +300,7 @@ public final class UIView {
     /// The name of the selected tab, or `nil` when the document has none. The first tab starts
     /// selected, and one always is. Select another with ``setSelected(_:named:)`` on its toolbar item.
     public private(set) var selectedTab: String?
-    private var disabledNames: Set<String> = []
+    private(set) var disabledNames: Set<String> = []
     private(set) var selectedNames: Set<String> = []
 
     /// The names of image resources the host could not supply, in sorted order.
@@ -603,6 +609,20 @@ public final class UIView {
         if let first = script.tabs.first {
             selectTab(first.name)
         }
+        for (name, state) in script.initialStates {
+            if let isShown = state.isShown {
+                changeHidden(!isShown, of: name)
+            }
+            if let isEnabled = state.isEnabled {
+                changeDisabled(!isEnabled, of: name)
+            }
+            if let isSelected = state.isSelected {
+                changeSelected(isSelected, of: name)
+            }
+            if let value = state.value {
+                changeValue(value, of: name)
+            }
+        }
     }
 
     private static func placing(in script: UIScript, _ layers: Layers) -> [Placing] {
@@ -644,7 +664,7 @@ public final class UIView {
 
     // Whether something is inside an instance, where the game reaches nothing by name. What the scene has is its
     // own business, so it can change without the games that place it.
-    private func isOutOfReach(_ name: String) -> Bool {
+    func isOutOfReach(_ name: String) -> Bool {
         layers.inInstances.contains(name)
     }
 
@@ -892,7 +912,13 @@ public final class UIView {
     ///   - texture: The picture, or `nil` for what the document says.
     ///   - name: The button's or visual's name.
     public func setImage(_ texture: Texture2D?, named name: String) {
-        guard !isOutOfReach(name), script.control(named: name)?.type == .button || script.visual(named: name) != nil else {
+        if !isOutOfReach(name) {
+            changePicture(texture, of: name)
+        }
+    }
+
+    func changePicture(_ texture: Texture2D?, of name: String) {
+        guard script.control(named: name)?.type == .button || script.visual(named: name) != nil else {
             return
         }
         pictures[name] = texture
@@ -969,9 +995,12 @@ public final class UIView {
     ///   - text: The new text.
     ///   - name: The control's name.
     public func setText(_ text: String, named name: String) {
-        guard !isOutOfReach(name) else {
-            return
+        if !isOutOfReach(name) {
+            changeText(text, of: name)
         }
+    }
+
+    func changeText(_ text: String, of name: String) {
         if let field = textFields[name] {
             field.text = text
             return
@@ -1256,7 +1285,13 @@ public final class UIView {
     ///   - value: The new value.
     ///   - name: The slider's or progress bar's name.
     public func setValue(_ value: Float, named name: String) {
-        guard !isOutOfReach(name), values[name] != nil, value.isFinite, let control = script.control(named: name) else {
+        if !isOutOfReach(name) {
+            changeValue(value, of: name)
+        }
+    }
+
+    func changeValue(_ value: Float, of name: String) {
+        guard values[name] != nil, value.isFinite, let control = script.control(named: name) else {
             return
         }
         values[name] = Self.snapped(value, for: control)
@@ -1408,7 +1443,13 @@ public final class UIView {
     ///   - isHidden: Whether to hide it.
     ///   - name: The name of a control, visual, box, stack, instance, scrolling page, tab, pane, or form.
     public func setHidden(_ isHidden: Bool, named name: String) {
-        guard !isOutOfReach(name), isHidden != hiddenNames.contains(name) else {
+        if !isOutOfReach(name) {
+            changeHidden(isHidden, of: name)
+        }
+    }
+
+    func changeHidden(_ isHidden: Bool, of name: String) {
+        guard isHidden != hiddenNames.contains(name) else {
             return
         }
         // In a stack, what's after it moves.
@@ -1929,9 +1970,12 @@ public final class UIView {
     ///   - isDisabled: Whether to disable it.
     ///   - name: The control's name.
     public func setDisabled(_ isDisabled: Bool, named name: String) {
-        guard !isOutOfReach(name) else {
-            return
+        if !isOutOfReach(name) {
+            changeDisabled(isDisabled, of: name)
         }
+    }
+
+    func changeDisabled(_ isDisabled: Bool, of name: String) {
         if isDisabled {
             disabledNames.insert(name)
             closeUnusablePopup()
@@ -1992,6 +2036,10 @@ public final class UIView {
             }
             return
         }
+        changeSelected(isSelected, of: name)
+    }
+
+    func changeSelected(_ isSelected: Bool, of name: String) {
         if isSelected {
             selectedNames.insert(name)
         } else {

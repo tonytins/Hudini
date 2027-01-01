@@ -813,7 +813,7 @@ An instance goes wherever a control does:
 
 A scene is private. What's in it has a name that begins with the instance's, such as `mail/icon`, or `card/badge/icon` for an
 instance in a scene that's placed too. Events carry those names, so a host knows what was pressed and where, but it can't
-change what's inside by them. A scene can then be rearranged without breaking what uses it. Hiding, disabling, or placing
+change what's inside by them, apart from the scene's [properties](#properties). A scene can then be rearranged without breaking what uses it. Hiding, disabling, or placing
 the instance does so for everything in it.
 
 A scene's images, strings, and styles are its own too. A document and the scenes in it may use the same name for different
@@ -827,9 +827,78 @@ Rules:
   with more than 10,000 parts once its scenes are in it.
 - A page on a page, and a form in a form, refuse the document through an instance too.
 - A scene that's missing, or breaks a rule of its own, refuses the document that places it. The error names the scene's file.
-- An instance holds nothing, and takes no `tab` or `pane`, which refuse the document: put it in the `<Tab>` or `<Pane>`.
+- An instance holds [`<Set>`](#properties)s and nothing else. It takes no `tab` or `pane`, which refuse the document: put it
+  in the `<Tab>` or `<Pane>`.
 
 A reader from before refuses `<Instance>` as an unknown element. That's deliberate: ignoring it would leave a hole.
+
+### Properties
+
+A scene says what can be changed from outside with `<Property>`, and whatever places it gives each a value with `<Set>`:
+
+```xml
+<!-- parts/dock-icon.uix -->
+<UIScript version="1">
+  <Scene width="92" height="60"/>
+  <Property name="title" sets="caption.text"/>
+  <Property name="picture" sets="icon.image"/>
+  <Image name="blank" path="art/blank.png"/>
+  <Button name="icon" x="26" y="0" width="40" height="40" image="blank"/>
+  <Text name="caption" x="0" y="45" width="92" height="14" alignment="center" text="Untitled"/>
+</UIScript>
+
+<!-- in another document -->
+<Image name="mail" path="art/mail.png"/>
+<Instance name="mail" scene="parts/dock-icon.uix" x="8" y="8">
+  <Set property="title" value="Mail"/>
+  <Set property="picture" value="mail"/>
+</Instance>
+```
+
+`<Property>` sits in `<UIScript>`, in a document with a `<Scene>`:
+
+| Attribute | Required | Value |
+| --- | --- | --- |
+| `name` | Yes | What it's set by. |
+| `sets` | Yes | What it changes: the name of something in the scene, a `.`, and one of these. |
+
+| `sets` ends in | On | Takes |
+| --- | --- | --- |
+| `text` | A text, formatted text, button, checkbox, text field, or text area | Words |
+| `image` | A button or visual | The name of an `<Image>` |
+| `style` | A control, apart from a grid or region | The name of a `<Style>` |
+| `value` | A slider or progress bar | A number, kept in its range and on its step |
+| `shown` | A control, visual, box, stack, scrolling page, form, or instance | `true` or `false` |
+| `enabled` | A button, checkbox, popup, slider, or instance | `true` or `false` |
+| `selected` | A button or checkbox | `true` or `false`; a selected checkbox is checked |
+
+For an instance in the scene, it can end in one of that one's properties, such as `badge.title`. That's how a value gets
+to a scene inside a scene.
+
+`<Set>` sits in an `<Instance>`:
+
+| Attribute | Required | Value |
+| --- | --- | --- |
+| `property` | Yes | The property's name. |
+| `value`, `string` | One of these | The value, or for words, the name of a `<String>`. |
+
+- A `<Set>` names the images, styles, and strings of the document it's in, or its appearance's. It can't see the scene's.
+- A property with no `<Set>` leaves what the scene has.
+- Every instance has `shown` and `enabled` without its scene declaring them. They hide and disable all of it.
+- A host sets and reads properties while it runs, by the instance's name and the property's. It supplies pictures itself.
+- An instance's properties are for what places it. A host can't set those of an instance inside another, unless the outer
+  one has a property for it.
+
+These refuse the document:
+
+- A `<Property>` in a document that isn't a scene, or whose `sets` names something that isn't there or doesn't have that
+  part.
+- Two properties with one name, or one named `shown` or `enabled`, or with a `.` in it.
+- A `<Set>` for a property the scene doesn't have, two for the same one, or a value it doesn't take.
+
+A list's items and a popup's rows aren't properties yet, so a host can't fill one inside a scene.
+
+A reader from before refuses `<Property>` and `<Set>` as unknown.
 
 ## Scrolling pages
 
@@ -1362,6 +1431,8 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
+- **2027-01-01:** `<Property>`, for what a scene lets whatever places it change, and `<Set>`, which an `<Instance>` holds to
+  give one a value. A reader from before refuses them; `version` stays `1`.
 - **2027-01-01:** `<Instance>`, which places a scene from a document of its own. A reader from before refuses it as an
   unknown element; `version` stays `1`. A `/` in a name refuses the document, where it was allowed before.
 - **2027-01-01:** `<Scene>`, a root in place of `<Window>`, for a size and what's in it with no place on the screen. A

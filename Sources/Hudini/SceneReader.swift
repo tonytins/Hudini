@@ -16,9 +16,6 @@ struct SceneReader {
         var reader = SceneReader(appearance: appearance, loadScene: loadScene)
         let document = try UIScriptParser.parse(data).inheriting(appearance)
         try document.validate()
-        guard !document.instances.isEmpty else {
-            return document
-        }
         reader.ignoredAttributes = document.ignoredAttributes
         return try reader.place(in: document, from: [])
     }
@@ -109,7 +106,7 @@ struct SceneReader {
     private mutating func place(in document: UIScript, from chain: [String]) throws -> UIScript {
         let scrollsAround = document.scrollsAround
         let inForms = Set(document.forms.flatMap { $0.controlNames(in: document) })
-        var parts = Parts(of: document)
+        var parts = Parts(of: document, appearance: appearance)
         for instance in document.instances {
             let path = Self.resolve(instance.scene, from: chain.last)
             let scene = try scene(at: path, line: instance.line, from: chain)
@@ -119,18 +116,21 @@ struct SceneReader {
             ] where isNested {
                 throw UIScriptError.nestedByInstance(element, instance: instance.name, scene: path, line: instance.line)
             }
-            parts.add(scene, at: path, as: instance)
+            try parts.add(scene, at: path, as: instance)
             guard parts.count <= UIScript.Instance.maximumParts else {
                 throw UIScriptError.tooManyParts(line: instance.line)
             }
         }
-        return parts.document(ignoredAttributes: ignoredAttributes)
+        var whole = parts.document(ignoredAttributes: ignoredAttributes)
+        whole.properties = try whole.findProperties()
+        return whole
     }
 }
 
 /// What a document and the scenes in it hold, as they're put together.
 private struct Parts {
     private let original: UIScript
+    private let appearance: Appearance?
     private var images: [String: UIScript.ImageResource]
     private var strings: [String: UIScript.StringResource]
     private var fonts: [String: UIScript.FontResource]
@@ -142,13 +142,15 @@ private struct Parts {
     private var stacks: [UIScript.Stack]
     private var scrolls: [UIScript.Scroll]
     private var instances: [UIScript.Instance] = []
+    private var initialStates: [String: UIScript.InitialState] = [:]
     private var scrollBar: Appearance.ScrollBar?
     // How many of the document's own controls have been added, each in its place among the scenes'.
     private var ownControls = 0
     private var addedScenes: Set<String> = []
 
-    init(of document: UIScript) {
+    init(of document: UIScript, appearance: Appearance?) {
         original = document
+        self.appearance = appearance
         images = document.resources.images
         strings = document.resources.strings
         fonts = document.resources.fonts
@@ -165,8 +167,9 @@ private struct Parts {
         controls.count + visuals.count + boxes.count + forms.count + stacks.count + scrolls.count + instances.count
     }
 
-    /// Adds what's in a scene, in the place of one of the document's own instances. They come in document order.
-    mutating func add(_ scene: UIScript, at path: String, as instance: UIScript.Instance) {
+    /// Adds what's in a scene, in the place of one of the document's own instances, with the values the
+    /// document gives its properties. They come in document order.
+    mutating func add(_ scene: UIScript, at path: String, as instance: UIScript.Instance) throws {
         addOwnControls(upTo: instance.place)
         // A resource of a scene inside this one is already under that one's path.
         func resource(_ name: String) -> String {
@@ -184,15 +187,22 @@ private struct Parts {
         placed.size = scene.window.size
         placed.minSize = scene.window.minSize
         placed.contents = scene.outermostNames.map(part)
+        placed.properties = scene.properties.map { $0.renamingTarget(part) }
         placed.place = controls.count
         instances.append(placed)
         instances += scene.instances.map { inner in
             var inner = inner
             inner.name = part(inner.name)
             inner.contents = inner.contents.map(part)
+            inner.properties = inner.properties.map { $0.renamingTarget(part) }
             inner.place += controls.count
             return inner
         }
+        for (name, state) in scene.initialStates {
+            initialStates[part(name)] = state
+        }
+        let firstControl = controls.count
+        let firstVisual = visuals.count
         controls += scene.controls.map { control in
             var control = control
             control.name = part(control.name)
@@ -240,6 +250,79 @@ private struct Parts {
             scroll.contents = scroll.contents.map(part)
             return scroll
         }
+
+        for assignment in instance.assignments {
+            guard let property = placed.property(named: assignment.property) else {
+                throw UIScriptError.unknownProperty(assignment.property, scene: path, line: assignment.line)
+            }
+            // Found by its place in the scene, rather than by searching the whole document for each.
+            let place: UIScript.Place? = switch scene.places[String(property.target.dropFirst(instance.name.count + 1))] {
+            case let .control(index)?: .control(firstControl + index)
+            case let .visual(index)?: .visual(firstVisual + index)
+            default: nil
+            }
+            try give(assignment, to: property, at: place)
+        }
+    }
+
+    // What a document gives is in its own terms, so a string, image, or style is one of its own.
+    private mutating func give(
+        _ assignment: UIScript.PropertyAssignment,
+        to property: UIScript.Property,
+        at place: UIScript.Place?
+    ) throws {
+        if property.kind == .text, case let .control(index)? = place {
+            if case let .string(name) = assignment.value, strings[name] == nil {
+                throw UIScriptError.unknownReference(owner: property.target, property: property.name, reference: name)
+            }
+            controls[index].text = assignment.value
+            return
+        }
+        let written = switch assignment.value {
+        case let .literal(value), let .string(value): value
+        }
+        let invalid = UIScriptError.invalidPropertyValue(
+            property: property.name, value: written, kind: property.kind, line: assignment.line
+        )
+        guard case let .literal(value) = assignment.value else {
+            throw invalid
+        }
+        func flag() throws -> Bool {
+            guard let flag = Bool(value) else {
+                throw invalid
+            }
+            return flag
+        }
+        switch (property.kind, place) {
+        case let (.image, place?):
+            guard let image = images[value] ?? appearance?.images[value] else {
+                throw invalid
+            }
+            images[value] = image
+            switch place {
+            case let .control(index): controls[index].image = value
+            case let .visual(index): visuals[index].image = value
+            default: break
+            }
+        case let (.style, .control(index)?):
+            guard styles[value] != nil else {
+                throw invalid
+            }
+            controls[index].style = value
+        case (.value, _):
+            guard let number = Float(value), number.isFinite else {
+                throw invalid
+            }
+            initialStates[property.target, default: .init()].value = number
+        case (.shown, _):
+            initialStates[property.target, default: .init()].isShown = try flag()
+        case (.enabled, _):
+            initialStates[property.target, default: .init()].isEnabled = try flag()
+        case (.selected, _):
+            initialStates[property.target, default: .init()].isSelected = try flag()
+        case (.text, _), (.image, _), (.style, _):
+            throw invalid
+        }
     }
 
     private mutating func addResources(of scene: UIScript, as resource: (String) -> String) {
@@ -282,6 +365,8 @@ private struct Parts {
             stacks: stacks,
             scrolls: scrolls,
             instances: instances,
+            propertyDeclarations: original.propertyDeclarations,
+            initialStates: initialStates,
             sidebar: original.sidebar,
             menus: original.menus,
             settings: original.settings,
@@ -304,6 +389,12 @@ private extension UIScript {
         let names = boxes.map(\.name) + visuals.map(\.name) + controls.map(\.name) + stacks.map(\.name)
             + forms.map(\.name) + scrolls.map(\.name) + instances.map(\.name)
         return names.filter { !contained.contains($0) }
+    }
+}
+
+private extension UIScript.Property {
+    func renamingTarget(_ rename: (String) -> String) -> UIScript.Property {
+        UIScript.Property(name: name, kind: kind, target: rename(target))
     }
 }
 

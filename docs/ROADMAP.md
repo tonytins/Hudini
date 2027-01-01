@@ -452,7 +452,8 @@ worlds and sprites are the game's.
   Linux.
 - [x] Place scenes in documents with `<Instance>`, with names and insides of their own. Checked by tests, and on Linux in
   stacks, grids, pages, and another scene, with clicks, typing, and Tab.
-- [ ] Let a scene say what can be set from outside with `<Property>`, and set it in the document or while the game runs.
+- [x] Let a scene say what can be set from outside with `<Property>`, and set it in the document or while the game runs.
+  Checked by tests, and on Linux with one scene shown with different words, pictures, and styles, then changed as it ran.
 - [ ] Repeat an instance for each row the game gives it.
 - [ ] Show them in the demo, write their guide, and hand off to Depot and CityLimits.
 

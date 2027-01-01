@@ -55,6 +55,10 @@ Any other unknown attribute, such as a misspelled one, is listed in `ignoredAttr
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2027-01-01:** `<Property>` and `<Set>`. `UIView.setProperty(_:of:to:)` gives a property of a placed scene a
+  `PropertyValue`, and `property(_:of:)` reads it back. `UIScript.properties` and `Instance.properties` list what can be set.
+  `UIScriptError` gains `propertyOutsideScene`, `invalidPropertyName`, `invalidPropertyTarget`, `unknownProperty`,
+  `propertySetTwice`, and `invalidPropertyValue`.
 - **2027-01-01:** `<Instance>` places a scene. `UIScript(contentsOf:)` finds scenes beside the file, and
   `UIScript(data:appearance:loadScene:)` asks the game for them. `UIScript.instances` and `instance(named:)` list them,
   `IgnoredAttribute.scene` says which scene an attribute was in, and `UIView` leaves what's inside one alone when it's asked

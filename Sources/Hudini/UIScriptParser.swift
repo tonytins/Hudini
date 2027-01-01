@@ -230,6 +230,7 @@ enum UIScriptParser {
         var stacks: [UIScript.Stack] = []
         var scrolls: [UIScript.Scroll] = []
         var instances: [UIScript.Instance] = []
+        var propertyDeclarations: [UIScript.PropertyDeclaration] = []
         var sidebarElement: Element?
         var sidebarName = ""
         var sidebarWidth: Float = 0
@@ -369,12 +370,22 @@ enum UIScriptParser {
                 }
             }
             if element.name == "Instance" {
-                let instance = try makeInstance(
-                    reader, cellSize: cellSize, isStacked: isInStack, place: controls.count, line: element.line
-                )
-                if let child = element.children.first {
-                    throw UIScriptError.unexpectedNesting(child.name, line: child.line)
+                var assignments: [UIScript.PropertyAssignment] = []
+                for child in element.children {
+                    let childReader = AttributeReader(child)
+                    let assignment = try makeAssignment(child, childReader)
+                    guard !assignments.contains(where: { $0.property == assignment.property }) else {
+                        throw UIScriptError.propertySetTwice(
+                            assignment.property, instance: try reader.requiredString("name"), line: child.line
+                        )
+                    }
+                    assignments.append(assignment)
+                    ignoredAttributes += childReader.unusedAttributes()
                 }
+                let instance = try makeInstance(
+                    reader, cellSize: cellSize, isStacked: isInStack, assignments: assignments, place: controls.count,
+                    line: element.line
+                )
                 instances.append(instance)
                 return instance.name
             }
@@ -477,6 +488,10 @@ enum UIScriptParser {
                     throw UIScriptError.duplicateName(name)
                 }
                 styles[name] = try makeStyle(reader)
+            case "Property":
+                propertyDeclarations.append(UIScript.PropertyDeclaration(
+                    name: try reader.requiredString("name"), sets: try reader.requiredString("sets"), line: element.line
+                ))
             case "ToolbarItem":
                 firstWindowOnlyElement = firstWindowOnlyElement ?? element
                 toolbarItems.append(UIScript.ToolbarItem(
@@ -552,6 +567,9 @@ enum UIScriptParser {
         guard let window else {
             throw UIScriptError.missingElement("Window")
         }
+        if role != .scene, let property = propertyDeclarations.first {
+            throw UIScriptError.propertyOutsideScene(line: property.line)
+        }
         switch role {
         case .window:
             break
@@ -609,6 +627,7 @@ enum UIScriptParser {
             stacks: stacks,
             scrolls: scrolls,
             instances: instances,
+            propertyDeclarations: propertyDeclarations,
             sidebar: sidebar,
             menus: withStringTitles(menus.map(\.menu), from: strings),
             ignoredAttributes: ignoredAttributes
@@ -926,6 +945,7 @@ enum UIScriptParser {
         _ reader: AttributeReader,
         cellSize: UIScript.Size?,
         isStacked: Bool,
+        assignments: [UIScript.PropertyAssignment],
         place: Int,
         line: Int
     ) throws -> UIScript.Instance {
@@ -943,8 +963,24 @@ enum UIScriptParser {
         }
         let cell = cellSize.map { UIScript.Frame(x: 0, y: 0, width: $0.width, height: $0.height, edgeOffsets: nil) }
         return UIScript.Instance(
-            name: name, scene: scene, frame: try cell ?? makeFrame(reader, isStacked: isStacked), place: place, line: line
+            name: name, scene: scene, frame: try cell ?? makeFrame(reader, isStacked: isStacked), place: place,
+            assignments: assignments, line: line
         )
+    }
+
+    /// Reads a value for a property of an instance's scene, which says what it takes once it's read.
+    private static func makeAssignment(_ element: Element, _ reader: AttributeReader) throws -> UIScript.PropertyAssignment {
+        guard element.name == "Set" else {
+            throw UIScriptError.invalidChild(element.name, parent: "Instance", line: element.line)
+        }
+        if let child = element.children.first {
+            throw UIScriptError.unexpectedNesting(child.name, line: child.line)
+        }
+        let property = try reader.requiredString("property")
+        guard let value = try reader.text(literal: "value", reference: "string") else {
+            throw reader.missing("value")
+        }
+        return UIScript.PropertyAssignment(property: property, value: value, line: element.line)
     }
 
     private static let stackAxes: [String: UIScript.Stack.Axis] = ["VStack": .vertical, "HStack": .horizontal]

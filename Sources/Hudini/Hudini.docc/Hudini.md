@@ -139,6 +139,7 @@ of its own, with every element, attribute, and rule.
 - ``TextArea``
 - ``TextList``
 - ``PopupRow``
+- ``PropertyValue``
 - ``ButtonRow``
 - ``IconToolbar``
 

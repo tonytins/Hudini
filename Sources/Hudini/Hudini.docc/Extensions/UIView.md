@@ -34,6 +34,11 @@ Most views go in a window, and answer by name. This is the whole of a small one:
 - ``setStyle(_:named:)``
 - ``drawButton``
 
+### Changing a Placed Scene
+
+- ``setProperty(_:of:to:)``
+- ``property(_:of:)``
+
 ### Controls With More to Them
 
 - ``textField(named:)``
