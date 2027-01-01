@@ -55,6 +55,11 @@ Any other unknown attribute, such as a misspelled one, is listed in `ignoredAttr
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2027-01-01:** `repeats` on an `<Instance>`. `UIView.setRows(_:of:)` gives it `SceneRow`s, and a property that passes rows on
+  takes `PropertyValue.rows`. `UIScript.repeaters` and `repeater(named:)` list them, and `Property.rowProperties` what each row can
+  set. `Property.Kind` gains `rows`, and `UIScriptError` gains `repeatsOutsideStackOrGrid`.
+- **2027-01-01:** A view spends less time each frame on a long page: it finds where only lists and text fields are as it reads
+  input, and skips lines of text above or below what shows.
 - **2027-01-01:** `<Property>` and `<Set>`. `UIView.setProperty(_:of:to:)` gives a property of a placed scene a
   `PropertyValue`, and `property(_:of:)` reads it back. `UIScript.properties` and `Instance.properties` list what can be set.
   `UIScriptError` gains `propertyOutsideScene`, `invalidPropertyName`, `invalidPropertyTarget`, `unknownProperty`,

@@ -140,6 +140,7 @@ of its own, with every element, attribute, and rule.
 - ``TextList``
 - ``PopupRow``
 - ``PropertyValue``
+- ``SceneRow``
 - ``ButtonRow``
 - ``IconToolbar``
 

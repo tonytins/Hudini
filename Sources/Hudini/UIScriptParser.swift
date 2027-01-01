@@ -961,10 +961,14 @@ enum UIScriptParser {
         guard SceneReader.isRelative(scene) else {
             throw reader.invalid("scene", scene)
         }
+        let repeats = try reader.boolean("repeats") ?? false
+        guard !repeats || isStacked || cellSize != nil else {
+            throw UIScriptError.repeatsOutsideStackOrGrid(name, line: line)
+        }
         let cell = cellSize.map { UIScript.Frame(x: 0, y: 0, width: $0.width, height: $0.height, edgeOffsets: nil) }
         return UIScript.Instance(
             name: name, scene: scene, frame: try cell ?? makeFrame(reader, isStacked: isStacked), place: place,
-            assignments: assignments, line: line
+            assignments: assignments, repeats: repeats, line: line
         )
     }
 

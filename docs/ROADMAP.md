@@ -454,7 +454,8 @@ worlds and sprites are the game's.
   stacks, grids, pages, and another scene, with clicks, typing, and Tab.
 - [x] Let a scene say what can be set from outside with `<Property>`, and set it in the document or while the game runs.
   Checked by tests, and on Linux with one scene shown with different words, pictures, and styles, then changed as it ran.
-- [ ] Repeat an instance for each row the game gives it.
+- [x] Repeat an instance for each row the game gives it, in a stack or grid. Checked by tests, and on Linux with a scrolling
+  list whose rows moved and went while one was typed in, a grid, and rows within rows. 64 rows take about as long to draw as 9.
 - [ ] Show them in the demo, write their guide, and hand off to Depot and CityLimits.
 
 ## Later

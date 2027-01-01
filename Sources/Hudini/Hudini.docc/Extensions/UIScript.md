@@ -41,6 +41,7 @@ A view brings the document to life. See ``UIView``.
 - ``stacks``
 - ``scrolls``
 - ``instances``
+- ``repeaters``
 - ``properties``
 - ``containers``
 - ``resources``
@@ -56,6 +57,7 @@ A view brings the document to life. See ``UIView``.
 - ``stack(named:)``
 - ``scroll(named:)``
 - ``instance(named:)``
+- ``repeater(named:)``
 - ``setting(named:)``
 - ``style(for:)``
 
@@ -101,6 +103,7 @@ A view brings the document to life. See ``UIView``.
 - ``Grid``
 - ``Scroll``
 - ``Instance``
+- ``Repeater``
 - ``Property``
 
 ### Styles

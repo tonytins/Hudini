@@ -20,6 +20,8 @@ extension UIScript {
             case enabled
             /// Whether a button is selected or a checkbox is checked.
             case selected
+            /// The rows of an instance that repeats.
+            case rows
         }
 
         /// The name whoever places the scene uses.
@@ -27,6 +29,9 @@ extension UIScript {
 
         /// What it changes.
         public let kind: Kind
+
+        /// What each row can set, for a property that changes rows, and nothing for any other.
+        public internal(set) var rowProperties: [Property] = []
 
         // What it changes it on, by its name in the document that was read.
         var target: String
@@ -70,24 +75,27 @@ extension UIScript {
             guard let found = property(at: declaration.sets) else {
                 throw UIScriptError.invalidPropertyTarget(property: name, sets: declaration.sets, line: declaration.line)
             }
-            return Property(name: name, kind: found.kind, target: found.target)
+            return Property(name: name, kind: found.kind, rowProperties: found.rowProperties, target: found.target)
         }
     }
 
     // What `caption.text` is, or `badge.title` for a property of an instance.
-    private func property(at path: String) -> (kind: Property.Kind, target: String)? {
+    private func property(at path: String) -> Property? {
         // A name with a `/` is inside an instance, where only its own properties reach.
         guard let dot = path.lastIndex(of: "."), !path.contains("/") else {
             return nil
         }
         let (owner, part) = (String(path[..<dot]), String(path[path.index(after: dot)...]))
         if let instance = instance(named: owner) {
-            return instance.property(named: part).map { ($0.kind, $0.target) }
+            return instance.property(named: part)
+        }
+        if let repeater = repeater(named: owner) {
+            return repeater.property(named: part)
         }
         guard let kind = Property.Kind(rawValue: part), has(kind, on: owner) else {
             return nil
         }
-        return (kind, owner)
+        return Property(name: part, kind: kind, target: owner)
     }
 
     private func has(_ kind: Property.Kind, on name: String) -> Bool {
@@ -100,6 +108,7 @@ extension UIScript {
         case .shown: frame(named: name) != nil || forms.contains { $0.name == name }
         case .enabled: type.map { [.button, .checkbox, .popup, .slider].contains($0) } ?? false
         case .selected: type == .button || type == .checkbox
+        case .rows: false
         }
     }
 }
@@ -115,6 +124,20 @@ extension UIScript.Instance {
     }
 }
 
+extension UIScript.Repeater {
+    /// Its rows, or `shown` or `enabled`, which are for all of them at once. What its scene has is each row's.
+    func property(named name: String) -> UIScript.Property? {
+        guard let kind = UIScript.Property.Kind(rawValue: name) else {
+            return nil
+        }
+        return switch kind {
+        case .rows: UIScript.Property(name: name, kind: kind, rowProperties: properties, target: self.name)
+        case .shown, .enabled: UIScript.Property(name: name, kind: kind, target: self.name)
+        default: nil
+        }
+    }
+}
+
 extension UIScript.Property.Kind {
     /// What a `<Set>` gives one, for an error.
     var valueDescription: String {
@@ -124,6 +147,7 @@ extension UIScript.Property.Kind {
         case .style: "the name of a style in this document or its appearance"
         case .value: "a number"
         case .shown, .enabled, .selected: "'true' or 'false'"
+        case .rows: "rows, which only a game can give"
         }
     }
 }

@@ -38,6 +38,7 @@ Most views go in a window, and answer by name. This is the whole of a small one:
 
 - ``setProperty(_:of:to:)``
 - ``property(_:of:)``
+- ``setRows(_:of:)``
 
 ### Controls With More to Them
 

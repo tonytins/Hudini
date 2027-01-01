@@ -799,6 +799,7 @@ to work on alone, is written once:
 | `width`, `height` | No | Its size. Each defaults to the scene's. |
 | `edgeOffsetLeft`, `edgeOffsetRight`, `edgeOffsetTop`, `edgeOffsetBottom` | No | As for [any control](#position-and-size). |
 | `centerOffsetX`, `centerOffsetY` | No | As for [any control](#position-and-size). |
+| `repeats` | No | `true` for one that's placed once for each [row](#repeating) a host gives it, which defaults to `false`. |
 
 Positions and offsets in the scene are measured from the instance's corner and size, as a window's are from the window, and
 never from less than the scene's `minWidth` and `minHeight`. An instance draws nothing of its own, and doesn't cut off or
@@ -871,6 +872,7 @@ A scene says what can be changed from outside with `<Property>`, and whatever pl
 | `shown` | A control, visual, box, stack, scrolling page, form, or instance | `true` or `false` |
 | `enabled` | A button, checkbox, popup, slider, or instance | `true` or `false` |
 | `selected` | A button or checkbox | `true` or `false`; a selected checkbox is checked |
+| `rows` | An instance that [repeats](#repeating) | Rows, which only a host gives, so a `<Set>` can't |
 
 For an instance in the scene, it can end in one of that one's properties, such as `badge.title`. That's how a value gets
 to a scene inside a scene.
@@ -896,7 +898,47 @@ These refuse the document:
 - Two properties with one name, or one named `shown` or `enabled`, or with a `.` in it.
 - A `<Set>` for a property the scene doesn't have, two for the same one, or a value it doesn't take.
 
-A list's items and a popup's rows aren't properties yet, so a host can't fill one inside a scene.
+A list's items and a popup's rows aren't properties, so a host can't fill one inside a scene.
+
+### Repeating
+
+An instance with `repeats="true"` is placed once for each row a host gives it, such as a list of saved games or the icons on
+a desktop:
+
+```xml
+<Scroll name="page" x="12" y="12" width="340" height="300">
+  <VStack name="list" x="0" y="0" width="320" spacing="4">
+    <Instance name="saves" scene="parts/save.uix" repeats="true">
+      <Set property="picture" value="blank"/>
+    </Instance>
+    <Button name="new" height="28" text="New Save"/>
+  </VStack>
+</Scroll>
+```
+
+It sits in a [stack](#stacks) or a [grid](#grid), which gives each row a place. The rows go where the instance is, in the host's
+order, and what's after them moves along. Until a host gives it any, there are none.
+
+- **Names:** a host names each row, such as `tuesday`. What's in it is then `saves/tuesday/load`, in events too. A name isn't
+  empty, has no `/`, and is the only one like it in the list.
+- **Values:** a row gives values to the scene's [properties](#properties), and to `shown` and `enabled`. One it leaves out starts
+  as the `<Set>` or the scene has it, and then stays as it is.
+- **Changing them:** a row is the same one as long as its name is. It keeps what's typed, chosen, and focused in it wherever
+  it moves to. One that goes is forgotten, and starts afresh if it comes back.
+- **All at once:** hiding or disabling `saves` does so to every row, those that come later too, and so does a `<Set>` for `shown` or
+  `enabled`. A host can also hide, disable, or change one by its name, `saves/tuesday`.
+- **Inside a scene:** a repeating instance is as private as the rest. A `<Property>` whose `sets` ends in `rows`, such as
+  `saves.rows`, lets whatever places the scene give it rows. That works for a row's own rows too.
+
+A grid with a `height` shows the rows that have a cell in it, and no more. A list that could be long goes in a stack, or a grid
+without a `height` in one, on a [scrolling page](#scrolling-pages). A stack or grid that's waiting for rows takes no room in
+the stack it's in.
+
+`repeats` outside a stack or grid refuses the document. Everything else about the scene is checked as the document is read,
+rows or not. Rows that can't be shown, such as two with one name, a value a property doesn't take, or more than the document
+has room for, change nothing, and the host is told.
+
+A reader that has `<Instance>` but not `repeats` shows one row, with the scene's own values. No release was like that.
 
 A reader from before refuses `<Property>` and `<Set>` as unknown.
 
@@ -1407,6 +1449,7 @@ The format leaves to the host everything about live data and drawing. A host:
 - Shows and hides controls, disables buttons, checkboxes, popups, and items, and marks toggles or choices, by name.
 - Sets text at runtime, the value of a progress bar, a list's items and selection, and a popup's rows and pick. A host's own items
   are the source of what a selection's index means, and setting a selection reports no event.
+- Gives an instance that [repeats](#repeating) its rows, and names them so each stays itself as the list changes.
 - Gives the view a new size when the space around anchored controls changes, and never below the document's
   minimum on either axis.
 - Places what the document leaves to it, such as a region's contents.
@@ -1431,6 +1474,8 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
+- **2027-01-01:** `repeats` on an `<Instance>`, which places it once for each row a host gives, and `rows`, for a `<Property>`
+  that passes them on. `version` stays `1`.
 - **2027-01-01:** `<Property>`, for what a scene lets whatever places it change, and `<Set>`, which an `<Instance>` holds to
   give one a value. A reader from before refuses them; `version` stays `1`.
 - **2027-01-01:** `<Instance>`, which places a scene from a document of its own. A reader from before refuses it as an

@@ -30,8 +30,8 @@ public final class UIView {
     private static let tooltipPadding: Float = 4
     private static let tooltipGap: Float = 4
 
-    /// The document the view was made from.
-    let script: UIScript
+    /// The document the view was made from, with the rows a game has given its repeating instances.
+    private(set) var script: UIScript
     /// The look the view draws with, including its lists and text fields. Setting it takes effect
     /// from the next draw, and keeps every control's text, value, focus, and selection. A document's
     /// styles still win over it.
@@ -112,7 +112,7 @@ public final class UIView {
         )
         styled?.theme = theme(for: control.name)
     }
-    private var labels: [String: String]
+    private var labels: [String: String] = [:]
 
     /// Loads the fonts the document's styles name again, such as larger ones for a new
     /// ``InterfaceScale``.
@@ -155,16 +155,23 @@ public final class UIView {
         let lines: [String]
     }
     private var shownTexts: [String: ShownText] = [:]
-    let lists: [String: TextList]
+    private(set) var lists: [String: TextList] = [:]
     // The document's containers by name, and each control or visual they hold, with its
     // container and its place in it.
-    private let containers: [String: any Container]
-    private let containedIn: [String: (container: String, index: Int)]
+    private var containers: [String: any Container] = [:]
+    private var containedIn: [String: (container: String, index: Int)] = [:]
+    // The instances that repeat, by name, and the one each row belongs to, by the row's.
+    private var repeaters: [String: UIScript.Repeater] = [:]
+    private var repeatersOfRows: [String: String] = [:]
+    // The grids and stacks that hold an instance that repeats.
+    private var holdersOfRows: Set<String> = []
+    /// The names of each repeating instance's rows, by its own, in order.
+    private(set) var rowNames: [String: [String]] = [:]
     // Where every grid and stack puts what it holds, by name, worked out when it's next needed
     // after something that could move them changes.
     private var layouts: [String: ContainerLayout]?
     // What draws together, and the instance or scrolling page everything is in.
-    private let layers: Layers
+    private var layers: Layers
     // What places others, and the scrolling pages, by how many instances they're in, since where one is can
     // depend on those around it.
     private struct Placing {
@@ -172,10 +179,10 @@ public final class UIView {
         var stacks: [UIScript.Stack] = []
         var grids: [(control: UIScript.Control, grid: UIScript.Grid)] = []
     }
-    private let placingByDepth: [Placing]
+    private var placingByDepth: [Placing] = []
     // The scrolling page each control or visual on one is on, and everything on each page.
-    private let scrollsAround: [String: String]
-    private let scrollContents: [String: [String]]
+    private var scrollsAround: [String: String] = [:]
+    private var scrollContents: [String: [String]] = [:]
     // Each page's size, worked out with the layouts. It gives up the scroll bar's width once it's
     // longer than its room.
     private struct Page {
@@ -194,26 +201,28 @@ public final class UIView {
     // a list that slides under the pointer take it from one.
     private var wheelHold: (name: String, time: Double)?
     // The form each control in one belongs to, by the control's name.
-    private let formsByControl: [String: UIScript.Form]
-    let textFields: [String: TextField]
-    private let textAreas: [String: TextArea]
+    private var formsByControl: [String: UIScript.Form] = [:]
+    private(set) var textFields: [String: TextField] = [:]
+    private var textAreas: [String: TextArea] = [:]
     // The appearance fonts styles name, by name, for those that loaded.
     private var namedFonts: [String: Font]
+    // The document's images and the text of its strings, by name, for those the host could supply.
     private let textures: [String: Texture2D]
+    private let strings: [String: String]
     // The pictures the host supplies, which draw in place of the document's images.
     private var pictures: [String: Texture2D] = [:]
     // Each popup's rows and pick, by name, and what it shows while nothing's picked.
     private(set) var popups: [String: PopupList] = [:]
-    private let popupPlaceholders: [String: String]
+    private var popupPlaceholders: [String: String] = [:]
     // The open list's width with its words whole, kept until its rows or the theme change.
     private var openPopupWidth: Float?
     // The open list's scroll bar, and where the pointer was last frame, so only one that moves takes
     // the highlight from the keys.
     private var popupScrollBar = ScrollBar()
     private var lastPopupPointer: Vector2?
-    private let sizes: [String: Vector2]
-    private let tooltips: [String: String]
-    private(set) var values: [String: Float]
+    private var sizes: [String: Vector2] = [:]
+    private var tooltips: [String: String] = [:]
+    private(set) var values: [String: Float] = [:]
     private var boundsOverrides: [String: Rectangle] = [:]
     private var draggedSlider: (name: String, grab: Float)?
 
@@ -254,7 +263,7 @@ public final class UIView {
 
     // The document's tabs, panes, and controls in order, each scrolling page ahead of its first control, which
     // is where Tab goes. Of a row's names, only the page that shows is a stop.
-    private let tabOrder: [String]
+    private var tabOrder: [String] = []
 
     // The last control Tab reached, until a press or ``clearFocus()``, so Tab carries on from there
     // when that control was hidden, such as by the button it pressed.
@@ -380,6 +389,8 @@ public final class UIView {
         self.theme = theme
         resolvedStyles = Self.resolve(script.styles, in: theme)
         windowSize = Vector2(x: script.window.size.width, y: script.window.size.height)
+        layers = Layers(of: script)
+        (namedFonts, missingFonts) = Self.loadFonts(of: script, with: loadFont)
 
         var strings: [String: String] = [:]
         var missingStrings: [String] = []
@@ -390,79 +401,8 @@ public final class UIView {
                 missingStrings.append(name)
             }
         }
-
-        func resolved(_ text: UIScript.Text?) -> String? {
-            switch text {
-            case nil:
-                nil
-            case let .literal(value):
-                value
-            case let .string(name):
-                strings[name] ?? script.resources.strings[name].map { "\($0.table)#\($0.index)" }
-            }
-        }
-
-        var labels: [String: String] = [:]
-        var popups: [String: PopupList] = [:]
-        var popupPlaceholders: [String: String] = [:]
-        var lists: [String: TextList] = [:]
-        var textFields: [String: TextField] = [:]
-        var textAreas: [String: TextArea] = [:]
-        let (namedFonts, missingFonts) = Self.loadFonts(of: script, with: loadFont)
-
-        let resolvedStyles = self.resolvedStyles
-        for control in script.controls {
-            let style = control.style.flatMap { resolvedStyles[$0] }
-            let text = resolved(control.text)
-            let theme = Self.theme(theme, for: script.style(for: control), namedFonts: namedFonts)
-            switch control.type {
-            case .text, .formattedText, .button, .checkbox:
-                labels[control.name] = text
-            case .list:
-                lists[control.name] = TextList(
-                    items: text.map { [$0] } ?? [],
-                    fontSize: style?.fontSize,
-                    theme: theme,
-                    textColor: style?.textColor,
-                    backgroundColor: style?.backgroundColor,
-                    borderColor: style?.borderColor,
-                    isSelectable: control.isSelectable
-                )
-            case .textField:
-                textFields[control.name] = TextField(
-                    text: text ?? "",
-                    maximumLength: control.maximumLength ?? Self.defaultMaximumLength,
-                    fontSize: style?.fontSize,
-                    themeSize: \.body,
-                    theme: theme,
-                    placeholder: resolved(control.placeholder),
-                    textColor: style?.textColor,
-                    backgroundColor: style?.backgroundColor,
-                    borderColor: style?.borderColor,
-                    isReadOnly: control.isReadOnly,
-                    isSecure: control.isSecure
-                )
-            case .textArea:
-                textAreas[control.name] = TextArea(
-                    text: text ?? "",
-                    maximumLength: control.maximumLength ?? Self.defaultTextAreaMaximumLength,
-                    fontSize: style?.fontSize,
-                    themeSize: \.body,
-                    theme: theme,
-                    placeholder: resolved(control.placeholder),
-                    textColor: style?.textColor,
-                    backgroundColor: style?.backgroundColor,
-                    borderColor: style?.borderColor,
-                    isReadOnly: control.isReadOnly,
-                    follows: control.follows
-                )
-            case .popup:
-                popups[control.name] = PopupList()
-                popupPlaceholders[control.name] = resolved(control.placeholder)
-            case .slider, .progressBar, .region, .grid:
-                break
-            }
-        }
+        self.strings = strings
+        self.missingStrings = missingStrings.sorted()
 
         var textures: [String: Texture2D] = [:]
         var missingImages: [String] = []
@@ -473,19 +413,110 @@ public final class UIView {
                 missingImages.append(name)
             }
         }
+        self.textures = textures
+        self.missingImages = missingImages.sorted()
 
-        func size(of frame: UIScript.Frame, image: String?) -> Vector2 {
-            var imageWidth = Self.missingImageSize
-            var imageHeight = Self.missingImageSize
-            if let image, let texture = textures[image], let resource = script.resources.images[image] {
-                imageWidth = Float(texture.width) / Float(resource.stateCount)
-                imageHeight = Float(texture.height)
+        menus = script.menus.map { menu in
+            var menu = menu
+            menu.title = menu.titleString.flatMap { Self.resolved(.string($0), in: script, strings) } ?? menu.title
+            menu.entries = menu.entries.map { entry in
+                guard case var .item(item) = entry else {
+                    return entry
+                }
+                item.title = item.titleString.flatMap { Self.resolved(.string($0), in: script, strings) } ?? item.title
+                return .item(item)
             }
-            // Only something in a stack has neither, and the stack gives it a size.
-            return Vector2(x: frame.width ?? (image == nil ? 0 : imageWidth), y: frame.height ?? (image == nil ? 0 : imageHeight))
+            return menu
+        }
+        if let titleField = script.titleField {
+            labels[titleField.name] = ""
         }
 
-        var sizes: [String: Vector2] = [:]
+        if let (width, art) = scrollBarLook() {
+            popupScrollBar.width = width
+            popupScrollBar.art = art
+            pageScrollBar.width = width
+            pageScrollBar.art = art
+        }
+        arrange()
+        let names = Set(script.placedNames)
+        addControls(named: names)
+        selectedPane = script.sidebar?.panes.first?.name
+        updateSwitchedOffNames()
+        if let first = script.tabs.first {
+            selectTab(first.name)
+        }
+        start(named: names.union(script.initialStates.keys))
+    }
+
+    private static func resolved(_ text: UIScript.Text?, in script: UIScript, _ strings: [String: String]) -> String? {
+        switch text {
+        case nil:
+            nil
+        case let .literal(value):
+            value
+        case let .string(name):
+            strings[name] ?? script.resources.strings[name].map { "\($0.table)#\($0.index)" }
+        }
+    }
+
+    // The appearance's scroll bar art, from the same textures as any image. A part whose image couldn't be
+    // loaded is drawn from the theme, and the image is in ``missingImages``.
+    private func scrollBarLook() -> (width: Float, art: ScrollBar.Art)? {
+        guard let bar = script.scrollBar else {
+            return nil
+        }
+        func image(_ name: String?) -> ScrollBar.Art.Image? {
+            guard let name, let texture = textures[name], let resource = script.resources.images[name] else {
+                return nil
+            }
+            return ScrollBar.Art.Image(texture: texture, resource: resource)
+        }
+        let art = ScrollBar.Art(
+            up: image(bar.up),
+            down: image(bar.down),
+            thumb: image(bar.thumb),
+            track: image(bar.track),
+            thumbCap: bar.thumbCap,
+            isPacked: bar.slider != nil,
+            slider: image(bar.slider)
+        )
+        // Packed art sets the bar's width itself, from the images that loaded.
+        return (art.isPacked ? art.packedWidth : bar.width, art)
+    }
+
+    // Works out what holds what, and the sizes of everything, from the document.
+    private func arrange() {
+        containers = script.containers
+        containedIn = containers.reduce(into: [:]) { result, entry in
+            for (index, name) in entry.value.contents.enumerated() {
+                result[name] = (entry.key, index)
+            }
+        }
+        repeaters = Dictionary(script.repeaters.map { ($0.name, $0) }) { first, _ in first }
+        holdersOfRows = Set(script.repeaters.map(\.container))
+        repeatersOfRows = rowNames.reduce(into: [:]) { result, entry in
+            for row in entry.value {
+                result["\(entry.key)/\(row)"] = entry.key
+            }
+        }
+        layers = Layers(of: script)
+        placingByDepth = Self.placing(in: script, layers)
+        scrollsAround = script.scrollsAround
+        scrollContents = Dictionary(grouping: scrollsAround.keys) { scrollsAround[$0] ?? "" }
+        let controlOrder = script.scrolls.reduce(into: script.controls.map(\.name)) { order, scroll in
+            let first = order.firstIndex { scrollsAround[$0] == scroll.name }
+            order.insert(scroll.name, at: first ?? order.count)
+        }
+        let tabItems = script.toolbarItems.filter { $0.tab != nil }.map(\.name)
+        tabOrder = tabItems + (script.sidebar?.panes.map(\.name) ?? []) + controlOrder
+        formsByControl = script.forms.reduce(into: [:]) { result, form in
+            for name in form.controlNames(in: script) {
+                result[name] = form
+            }
+        }
+
+        sizes = [:]
         for visual in script.visuals {
             sizes[visual.name] = size(of: visual.frame, image: visual.image)
         }
@@ -503,113 +534,97 @@ public final class UIView {
         for control in script.controls {
             sizes[control.name] = size(of: control.frame, image: control.image)
         }
+        layouts = nil
+    }
 
-        for control in script.controls {
-            textFields[control.name]?.alignment = control.alignment
-            textAreas[control.name]?.alignment = control.alignment
+    private func size(of frame: UIScript.Frame, image: String?) -> Vector2 {
+        var imageWidth = Self.missingImageSize
+        var imageHeight = Self.missingImageSize
+        if let image, let texture = textures[image], let resource = script.resources.images[image] {
+            imageWidth = Float(texture.width) / Float(resource.stateCount)
+            imageHeight = Float(texture.height)
         }
+        // Only something in a stack has neither, and the stack gives it a size.
+        return Vector2(x: frame.width ?? (image == nil ? 0 : imageWidth), y: frame.height ?? (image == nil ? 0 : imageHeight))
+    }
 
-        if let titleField = script.titleField {
-            labels[titleField.name] = ""
-        }
-        self.labels = labels
-        menus = script.menus.map { menu in
-            var menu = menu
-            menu.title = menu.titleString.flatMap { resolved(.string($0)) } ?? menu.title
-            menu.entries = menu.entries.map { entry in
-                guard case var .item(item) = entry else {
-                    return entry
+    // Makes what the document's controls with these names keep: their text, lists, fields, and values.
+    private func addControls(named names: Set<String>) {
+        let bar = scrollBarLook()
+        for control in script.controls where names.contains(control.name) {
+            let style = control.style.flatMap { resolvedStyles[$0] }
+            let text = Self.resolved(control.text, in: script, strings)
+            let placeholder = Self.resolved(control.placeholder, in: script, strings)
+            let theme = Self.theme(theme, for: script.style(for: control), namedFonts: namedFonts)
+            tooltips[control.name] = control.tooltip.flatMap { strings[$0] }
+            switch control.type {
+            case .text, .formattedText, .button, .checkbox:
+                labels[control.name] = text
+            case .list:
+                let list = TextList(
+                    items: text.map { [$0] } ?? [],
+                    fontSize: style?.fontSize,
+                    theme: theme,
+                    textColor: style?.textColor,
+                    backgroundColor: style?.backgroundColor,
+                    borderColor: style?.borderColor,
+                    isSelectable: control.isSelectable
+                )
+                if let bar {
+                    list.useScrollBar(width: bar.width, art: bar.art)
                 }
-                item.title = item.titleString.flatMap { resolved(.string($0)) } ?? item.title
-                return .item(item)
-            }
-            return menu
-        }
-        self.lists = lists
-        self.popups = popups
-        self.popupPlaceholders = popupPlaceholders
-        containers = script.containers
-        containedIn = containers.reduce(into: [:]) { result, entry in
-            for (index, name) in entry.value.contents.enumerated() {
-                result[name] = (entry.key, index)
-            }
-        }
-        let layers = Layers(of: script)
-        self.layers = layers
-        placingByDepth = Self.placing(in: script, layers)
-        let scrollsAround = script.scrollsAround
-        self.scrollsAround = scrollsAround
-        let controlOrder = script.scrolls.reduce(into: script.controls.map(\.name)) { order, scroll in
-            let first = order.firstIndex { scrollsAround[$0] == scroll.name }
-            order.insert(scroll.name, at: first ?? order.count)
-        }
-        let tabItems = script.toolbarItems.filter { $0.tab != nil }.map(\.name)
-        tabOrder = tabItems + (script.sidebar?.panes.map(\.name) ?? []) + controlOrder
-        scrollContents = Dictionary(grouping: scrollsAround.keys) { scrollsAround[$0] ?? "" }
-        formsByControl = script.forms.reduce(into: [:]) { result, form in
-            for name in form.controlNames(in: script) {
-                result[name] = form
-            }
-        }
-        self.textFields = textFields
-        self.textAreas = textAreas
-        self.namedFonts = namedFonts
-        self.missingFonts = missingFonts
-        self.textures = textures
-        self.sizes = sizes
-        // The appearance's scroll bar art, from the same textures as any image. A part whose
-        // image couldn't be loaded is drawn from the theme, and the image is in missingImages.
-        if let bar = script.scrollBar {
-            func image(_ name: String?) -> ScrollBar.Art.Image? {
-                guard let name, let texture = textures[name], let resource = script.resources.images[name] else {
-                    return nil
+                lists[control.name] = list
+            case .textField:
+                let field = TextField(
+                    text: text ?? "",
+                    maximumLength: control.maximumLength ?? Self.defaultMaximumLength,
+                    fontSize: style?.fontSize,
+                    themeSize: \.body,
+                    theme: theme,
+                    placeholder: placeholder,
+                    textColor: style?.textColor,
+                    backgroundColor: style?.backgroundColor,
+                    borderColor: style?.borderColor,
+                    isReadOnly: control.isReadOnly,
+                    isSecure: control.isSecure
+                )
+                field.alignment = control.alignment
+                textFields[control.name] = field
+            case .textArea:
+                let area = TextArea(
+                    text: text ?? "",
+                    maximumLength: control.maximumLength ?? Self.defaultTextAreaMaximumLength,
+                    fontSize: style?.fontSize,
+                    themeSize: \.body,
+                    theme: theme,
+                    placeholder: placeholder,
+                    textColor: style?.textColor,
+                    backgroundColor: style?.backgroundColor,
+                    borderColor: style?.borderColor,
+                    isReadOnly: control.isReadOnly,
+                    follows: control.follows
+                )
+                area.alignment = control.alignment
+                if let bar {
+                    area.useScrollBar(width: bar.width, art: bar.art)
                 }
-                return ScrollBar.Art.Image(texture: texture, resource: resource)
-            }
-            let art = ScrollBar.Art(
-                up: image(bar.up),
-                down: image(bar.down),
-                thumb: image(bar.thumb),
-                track: image(bar.track),
-                thumbCap: bar.thumbCap,
-                isPacked: bar.slider != nil,
-                slider: image(bar.slider)
-            )
-            // Packed art sets the bar's width itself, from the images that loaded.
-            let width = art.isPacked ? art.packedWidth : bar.width
-            popupScrollBar.width = width
-            popupScrollBar.art = art
-            pageScrollBar.width = width
-            pageScrollBar.art = art
-            for list in lists.values {
-                list.useScrollBar(width: width, art: art)
-            }
-            for area in textAreas.values {
-                area.useScrollBar(width: width, art: art)
+                textAreas[control.name] = area
+            case .popup:
+                popups[control.name] = PopupList()
+                popupPlaceholders[control.name] = placeholder
+            case .slider, .progressBar:
+                values[control.name] = control.valueRange?.lowerBound ?? 0
+            case .region, .grid:
+                break
             }
         }
-        tooltips = script.controls.reduce(into: [:]) { result, control in
-            if let name = control.tooltip, let text = strings[name] {
-                result[control.name] = text
-            }
-        }
-        values = script.controls.reduce(into: [:]) { result, control in
-            if control.type == .slider || control.type == .progressBar {
-                result[control.name] = control.valueRange?.lowerBound ?? 0
-            }
-        }
-        hiddenNames = Set(
-            script.visuals.filter(\.isInitiallyHidden).map(\.name)
-                + script.controls.filter(\.isInitiallyHidden).map(\.name)
-        )
-        selectedPane = script.sidebar?.panes.first?.name
-        self.missingImages = missingImages.sorted()
-        self.missingStrings = missingStrings.sorted()
-        updateSwitchedOffNames()
-        if let first = script.tabs.first {
-            selectTab(first.name)
-        }
-        for (name, state) in script.initialStates {
+    }
+
+    // Puts what has these names in the state the document starts it in.
+    private func start(named names: Set<String>) {
+        hiddenNames.formUnion(script.visuals.filter { $0.isInitiallyHidden && names.contains($0.name) }.map(\.name))
+        hiddenNames.formUnion(script.controls.filter { $0.isInitiallyHidden && names.contains($0.name) }.map(\.name))
+        for (name, state) in script.initialStates where names.contains(name) {
             if let isShown = state.isShown {
                 changeHidden(!isShown, of: name)
             }
@@ -623,6 +638,91 @@ public final class UIView {
                 changeValue(value, of: name)
             }
         }
+    }
+
+    /// Shows these rows of the document's repeating instances in place of those it has.
+    ///
+    /// A row that stays keeps everything about it, wherever it moves to: its text, focus, selection, and how
+    /// far it's scrolled.
+    ///
+    /// - Parameter names: The rows' names, by each repeating instance's.
+    /// - Returns: Whether the document can hold them all. When it can't, nothing changes.
+    func showRows(_ names: [String: [String]]) -> Bool {
+        let names = names.filter { !$0.value.isEmpty }
+        guard names != rowNames else {
+            return true
+        }
+        guard let changed = try? script.source?.assembled(rows: names) else {
+            return false
+        }
+        let before = Set(script.placedNames)
+        let after = Set(changed.placedNames)
+        let oldOrder = tabOrder
+        // Asked now, since it's looked for among the document's controls.
+        let reached = tabPlace == nil ? nil : focusedControl ?? tabPlace
+        rowNames = names
+        script = changed
+        arrange()
+        let removed = before.subtracting(after)
+        if !removed.isEmpty {
+            forget(removed, reached: reached, tabOrder: oldOrder)
+        }
+        let added = after.subtracting(before)
+        addControls(named: added)
+        start(named: added)
+        // A row can be pushed out of its grid by others.
+        unfocusUnshownFields()
+        return true
+    }
+
+    // Lets go of everything kept about what's gone, so a later row with the same name starts afresh.
+    private func forget(_ names: Set<String>, reached: String?, tabOrder order: [String]) {
+        // Tab carries on from what was before it.
+        func place(before name: String?) -> String? {
+            guard let name, names.contains(name) else {
+                return name
+            }
+            return order.firstIndex(of: name).flatMap { order[..<$0].last { !names.contains($0) } }
+        }
+        tabPlace = place(before: reached)
+        asidePlace = place(before: asidePlace)
+
+        func isGone(_ name: String?) -> Bool {
+            name.map(names.contains) ?? false
+        }
+        if isGone(openPopup) { closePopup() }
+        if isGone(focusedSlider) { focusedSlider = nil }
+        if isGone(focusedCheckbox) { focusedCheckbox = nil }
+        if isGone(focusedPopup) { focusedPopup = nil }
+        if isGone(focusedButton) { focusedButton = nil }
+        if isGone(focusedList) { focusedList = nil }
+        if isGone(focusedScroller) { focusedScroller = nil }
+        if isGone(draggedSlider?.name) { draggedSlider = nil }
+        if isGone(heldPage) { heldPage = nil }
+        if isGone(wheelHold?.name) { wheelHold = nil }
+        if isGone(hovered) { hovered = nil }
+        if isGone(pendingTooltip) { pendingTooltip = nil }
+
+        for name in names {
+            textFields[name]?.setFocused(false)
+            textAreas[name]?.setFocused(false)
+            textFields[name] = nil
+            textAreas[name] = nil
+            lists[name] = nil
+            labels[name] = nil
+            shownTexts[name] = nil
+            tooltips[name] = nil
+            popups[name] = nil
+            popupPlaceholders[name] = nil
+            values[name] = nil
+            pictures[name] = nil
+            givenStyles[name] = nil
+            scrollOffsets[name] = nil
+            boundsOverrides[name] = nil
+        }
+        hiddenNames.subtract(names)
+        disabledNames.subtract(names)
+        selectedNames.subtract(names)
     }
 
     private static func placing(in script: UIScript, _ layers: Layers) -> [Placing] {
@@ -665,7 +765,8 @@ public final class UIView {
     // Whether something is inside an instance, where the game reaches nothing by name. What the scene has is its
     // own business, so it can change without the games that place it.
     func isOutOfReach(_ name: String) -> Bool {
-        layers.inInstances.contains(name)
+        // A repeating instance has no place of its own, so it's as private as the grid or stack it's in.
+        layers.inInstances.contains(repeaters[name]?.container ?? name)
     }
 
     /// Where anything in the view is, inside an instance too.
@@ -1482,7 +1583,7 @@ public final class UIView {
     // Whether something shows, or whether it does on its scrolling `page`, even while the page itself
     // isn't shown.
     private func isShown(_ name: String, on page: String?) -> Bool {
-        guard !hiddenNames.contains(name), !switchedOffNames.contains(name) else {
+        guard !isHiddenItself(name), !switchedOffNames.contains(name) else {
             return false
         }
         if boundsOverrides[name] == nil, let around = script.box(named: name)?.around {
@@ -1492,6 +1593,11 @@ public final class UIView {
             return true
         }
         return placement != .hidden && (containerName == page || isShown(containerName, on: page))
+    }
+
+    // Whether something was hidden, or all the rows it's one of were.
+    private func isHiddenItself(_ name: String) -> Bool {
+        hiddenNames.contains(name) || repeatersOfRows[name].map(hiddenNames.contains) ?? false
     }
 
     // Where something's container puts it, or `nil` for something in no container.
@@ -1856,9 +1962,9 @@ public final class UIView {
     }
 
     // Whether something needs room in its container. A grid or stack with everything in it hidden
-    // doesn't, but one that holds nothing does: an empty stack is a spacer.
+    // doesn't, nor does one still waiting for rows, but one that holds nothing does: an empty stack is a spacer.
     private func takesRoom(_ name: String, in container: any Container) -> Bool {
-        guard !hiddenNames.contains(name) else {
+        guard !isHiddenItself(name) else {
             return false
         }
         guard container is UIScript.Stack else {
@@ -1867,7 +1973,8 @@ public final class UIView {
         guard boundsOverrides[name] == nil else {
             return false
         }
-        guard isPlacing(name), let inner = containers[name], !inner.contents.isEmpty else {
+        guard isPlacing(name), let inner = containers[name],
+              !inner.contents.isEmpty || holdersOfRows.contains(name) else {
             return true
         }
         return inner.contents.contains { takesRoom($0, in: inner) }
@@ -1994,7 +2101,7 @@ public final class UIView {
     func isOff(_ name: String) -> Bool {
         var next: String? = name
         while let current = next {
-            if disabledNames.contains(current) {
+            if disabledNames.contains(current) || repeatersOfRows[current].map(disabledNames.contains) ?? false {
                 return true
             }
             next = layers.around[current]
@@ -2189,7 +2296,8 @@ public final class UIView {
         if let wheelTarget, wheelTarget == pageUnderPointer {
             scroll(page: wheelTarget, byWheelMovement: wheel)
         }
-        for control in script.controls where isShown(control.name) {
+        // The rest were handled above, and finding where each is isn't free in a long list.
+        for control in script.controls where [.list, .textField, .textArea].contains(control.type) && isShown(control.name) {
             let bounds = screenRectangle(for: control.frame, named: control.name, at: origin)
             // A press was handled above, so it reaches only the topmost control. A press on a
             // scroll bar goes only to its own control, so no other one takes or drops focus.
@@ -2869,20 +2977,22 @@ public final class UIView {
         drawShell(at: origin)
         // A button with the keyboard has the ring, and Enter presses it in place of the default.
         let isButtonFocused = focusedButton != nil && focusedButton == focusedControl
-        let marks = ButtonMarks(default: isButtonFocused ? nil : button(for: .enter), keys: shownKeys())
+        let marks = Marks(default: isButtonFocused ? nil : button(for: .enter), keys: shownKeys(), ringed: ringedControl)
         drawLayer(nil, at: origin, marks: marks, drawRegion: drawRegion)
     }
 
-    // What shows on buttons besides their own look: the one Enter presses, and the keys that press them.
-    private struct ButtonMarks {
+    // What shows besides the controls' own look: on buttons, the one Enter presses and the keys that press them,
+    // and what has the ring around it. They're the same for a whole frame, so they're found once.
+    private struct Marks {
         let `default`: String?
         let keys: [String: String]
+        let ringed: String?
     }
 
     private func drawPage(
         _ page: String,
         at origin: Vector2,
-        marks: ButtonMarks,
+        marks: Marks,
         drawRegion: (_ name: String, _ bounds: Rectangle) -> Void
     ) {
         guard isShown(page), let room = rectangle(of: page, at: origin) else {
@@ -2896,7 +3006,7 @@ public final class UIView {
             bar.draw(geometry, position: position, theme: theme)
         }
         // Just inside its room, which may reach the window's edges.
-        if ringedControl == page {
+        if marks.ringed == page {
             theme.outlineRectangle(room, theme.accent, thickness: Self.focusRingThickness)
         }
     }
@@ -2905,7 +3015,7 @@ public final class UIView {
     private func drawLayer(
         _ name: String?,
         at origin: Vector2,
-        marks: ButtonMarks,
+        marks: Marks,
         drawRegion: (_ name: String, _ bounds: Rectangle) -> Void
     ) {
         let layer = layers[name]
@@ -2940,8 +3050,8 @@ public final class UIView {
         }
         // Outside the control and over its neighbors, so it shows whatever the control looks like. One in an
         // instance has neighbors outside it too.
-        if let ringedControl, script.scroll(named: ringedControl) == nil, scrollsAround[ringedControl] == name,
-           let bounds = rectangle(of: ringedControl, at: origin) {
+        if let ringed = marks.ringed, script.scroll(named: ringed) == nil, scrollsAround[ringed] == name,
+           let bounds = rectangle(of: ringed, at: origin) {
             theme.outlineRectangle(Self.focusRing(around: bounds), theme.accent, thickness: Self.focusRingThickness)
         }
         for scroll in layer.scrolls {
@@ -2952,7 +3062,7 @@ public final class UIView {
     private func draw(
         _ control: UIScript.Control,
         at origin: Vector2,
-        marks: ButtonMarks,
+        marks: Marks,
         drawRegion: (_ name: String, _ bounds: Rectangle) -> Void
     ) {
         let bounds = screenRectangle(for: control.frame, named: control.name, at: origin)
@@ -3175,9 +3285,13 @@ public final class UIView {
         var y = Int(clamping: bounds.y) + inset
         let lines = shownLines(of: control, label: label, in: room, fontSize: fontSize) { theme.textWidth(of: $0, size: fontSize) }
         for line in lines {
+            defer { y += fontSize + Self.textLineGap }
+            // A line can run past its frame sideways, but not far above or below it.
+            if let shown = Clip.room, Float(y + (fontSize * 2)) < shown.y || Float(y - fontSize) > shown.y + shown.height {
+                continue
+            }
             let x = left + control.alignment.offset(ofWidth: theme.textWidth(of: line, size: fontSize), in: room)
             theme.drawText(line, x: x, y: y, size: fontSize, color: style?.textColor ?? theme.text)
-            y += fontSize + Self.textLineGap
         }
     }
 

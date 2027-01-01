@@ -1,15 +1,15 @@
 import Foundation
 
-/// Reads a document and the scenes its instances place, and puts what's in them in the document.
+/// Reads a document and the scenes its instances place.
 ///
-/// Each document is checked by itself first, so an error is about the file it's in. What's in an instance then
-/// takes names that begin with the instance's, and a scene's images, strings, and styles are kept under its path,
-/// so nothing in one is mistaken for something in another.
+/// Each document is checked by itself, so an error is about the file it's in. ``SceneSource`` then puts them
+/// together.
 struct SceneReader {
     private let appearance: Appearance?
     private let loadScene: ((String) throws -> Data)?
-    // Each scene read so far, by path, with what its own instances place.
     private var scenes: [String: UIScript] = [:]
+    // How many scenes are inside each of those read so far, at the deepest.
+    private var depths: [String: Int] = [:]
     private var ignoredAttributes: [UIScript.IgnoredAttribute] = []
 
     static func read(_ data: Data, appearance: Appearance?, loadScene: ((String) throws -> Data)?) throws -> UIScript {
@@ -17,7 +17,10 @@ struct SceneReader {
         let document = try UIScriptParser.parse(data).inheriting(appearance)
         try document.validate()
         reader.ignoredAttributes = document.ignoredAttributes
-        return try reader.place(in: document, from: [])
+        _ = try reader.readScenes(of: document, from: [])
+        return try SceneSource(
+            document: document, scenes: reader.scenes, appearance: appearance, ignoredAttributes: reader.ignoredAttributes
+        ).assembled(rows: [:])
     }
 
     private init(appearance: Appearance?, loadScene: ((String) throws -> Data)?) {
@@ -47,20 +50,27 @@ struct SceneReader {
 
     // MARK: Reading
 
-    // The scene at `path`, placed by the last document in `chain`, which goes from the outermost scene inward.
-    private mutating func scene(at path: String, line: Int, from chain: [String]) throws -> UIScript {
+    // Reads what a document places, and returns how deep that goes. It's the last in `chain`, which goes from
+    // the outermost scene inward, or the first document when that's empty.
+    private mutating func readScenes(of document: UIScript, from chain: [String]) throws -> Int {
+        var depth = 0
+        for instance in document.instances {
+            let path = Self.resolve(instance.scene, from: chain.last)
+            depth = max(depth, try readScene(at: path, line: instance.line, from: chain) + 1)
+        }
+        return depth
+    }
+
+    private mutating func readScene(at path: String, line: Int, from chain: [String]) throws -> Int {
         if let start = chain.firstIndex(of: path) {
             throw UIScriptError.recursiveScene(chain[start...] + [path], line: line)
         }
-        guard chain.count < UIScript.Instance.maximumDepth else {
+        // One that was read before may have been nearer the document then, and has scenes of its own.
+        guard chain.count + (depths[path] ?? 0) < UIScript.Instance.maximumDepth else {
             throw UIScriptError.scenesTooDeep(path, line: line)
         }
-        if let scene = scenes[path] {
-            // It was first read from nearer the document, maybe, and has scenes of its own.
-            guard chain.count + scene.sceneDepth < UIScript.Instance.maximumDepth else {
-                throw UIScriptError.scenesTooDeep(path, line: line)
-            }
-            return scene
+        if let depth = depths[path] {
+            return depth
         }
         guard let loadScene else {
             throw UIScriptError.noSceneLoader(scene: path, line: line)
@@ -71,59 +81,148 @@ struct SceneReader {
         } catch {
             throw UIScriptError.unreadableScene(path, reason: error.localizedDescription, line: line)
         }
-        let scene: UIScript
-        do {
+        let depth = try UIScriptError.located(in: path) {
             var document = try UIScriptParser.parse(data)
             guard document.role == .scene else {
                 throw UIScriptError.notAScene(path, line: line)
             }
             // An appearance's images are measured from wherever the game keeps it, so only the scene's own move.
             document.resources.images = document.resources.images.mapValues { $0.from(path) }
-            let whole = document.inheriting(appearance)
-            try whole.validate()
-            ignoredAttributes += whole.ignoredAttributes.map { attribute in
+            let scene = document.inheriting(appearance)
+            try scene.validate()
+            ignoredAttributes += scene.ignoredAttributes.map { attribute in
                 var attribute = attribute
                 attribute.scene = path
                 return attribute
             }
-            scene = try place(in: whole, from: chain + [path])
+            scenes[path] = scene
+            return try readScenes(of: scene, from: chain + [path])
+        }
+        depths[path] = depth
+        return depth
+    }
+}
+
+private extension UIScriptError {
+    /// Says which scene an error is in, unless it's already about one inside it, or about placing this one.
+    static func located<Result>(in scene: String, _ read: () throws -> Result) throws -> Result {
+        do {
+            return try read()
         } catch let error as UIScriptError {
             switch error {
-            case .notAScene(path, line: _), .inScene:
+            case .notAScene(scene, line: _), .inScene:
                 throw error
             default:
-                throw UIScriptError.inScene(path, error)
+                throw UIScriptError.inScene(scene, error)
             }
         }
-        scenes[path] = scene
-        return scene
+    }
+}
+
+extension UIScript {
+    /// The names of everything in it that an instance can bring: the parts a row adds and takes away.
+    var placedNames: [String] {
+        controls.map(\.name) + visuals.map(\.name) + boxes.map(\.name) + stacks.map(\.name)
+            + scrolls.map(\.name) + forms.map(\.name) + instances.map(\.name) + repeaters.map(\.name)
+    }
+}
+
+/// A document and the scenes in it as they were read, which are put together again when a game changes the rows
+/// of an instance that repeats.
+///
+/// What's in an instance takes names that begin with the instance's, and a scene's images, strings, and styles are
+/// kept under its path, so nothing in one is mistaken for something in another.
+final class SceneSource: Sendable {
+    private let document: UIScript
+    fileprivate let scenes: [String: UIScript]
+    fileprivate let appearance: Appearance?
+    fileprivate let ignoredAttributes: [UIScript.IgnoredAttribute]
+
+    fileprivate init(
+        document: UIScript,
+        scenes: [String: UIScript],
+        appearance: Appearance?,
+        ignoredAttributes: [UIScript.IgnoredAttribute]
+    ) {
+        self.document = document
+        self.scenes = scenes
+        self.appearance = appearance
+        self.ignoredAttributes = ignoredAttributes
     }
 
-    // MARK: Placing
+    /// The document with everything its instances place.
+    ///
+    /// - Parameter rows: The names of the rows of each instance that repeats, by its whole name.
+    /// - Throws: ``UIScriptError``. With rows, only when they make the document too large.
+    func assembled(rows: [String: [String]]) throws -> UIScript {
+        var assembly = Assembly(source: self, rows: rows)
+        var whole = try assembly.assemble(document, at: nil, named: "")
+        whole.source = whole.repeaters.isEmpty ? nil : self
+        return whole
+    }
+}
 
-    // `document` with everything its instances place. It's the last in `chain`, or the first document when
-    // that's empty.
-    private mutating func place(in document: UIScript, from chain: [String]) throws -> UIScript {
+/// One time through putting a document together.
+private struct Assembly {
+    let source: SceneSource
+    let rows: [String: [String]]
+    // Each scene with no rows in it, which is the same wherever it's placed.
+    private var plainScenes: [String: UIScript] = [:]
+
+    init(source: SceneSource, rows: [String: [String]]) {
+        self.source = source
+        self.rows = rows
+    }
+
+    // `document` with everything its instances place. `path` is the scene's, and `prefix` is what the names in it
+    // begin with in the whole document.
+    mutating func assemble(_ document: UIScript, at path: String?, named prefix: String) throws -> UIScript {
         let scrollsAround = document.scrollsAround
         let inForms = Set(document.forms.flatMap { $0.controlNames(in: document) })
-        var parts = Parts(of: document, appearance: appearance)
+        var parts = Parts(of: document, appearance: source.appearance)
         for instance in document.instances {
-            let path = Self.resolve(instance.scene, from: chain.last)
-            let scene = try scene(at: path, line: instance.line, from: chain)
+            let scenePath = SceneReader.resolve(instance.scene, from: path)
+            let plain = try scene(at: scenePath, named: nil)
             for (element, isNested) in [
-                ("Form", inForms.contains(instance.name) && !scene.forms.isEmpty),
-                ("Scroll", scrollsAround[instance.name] != nil && !scene.scrolls.isEmpty),
+                ("Form", inForms.contains(instance.name) && plain.mayHaveForms),
+                ("Scroll", scrollsAround[instance.name] != nil && plain.mayHaveScrolls),
             ] where isNested {
-                throw UIScriptError.nestedByInstance(element, instance: instance.name, scene: path, line: instance.line)
+                throw UIScriptError.nestedByInstance(element, instance: instance.name, scene: scenePath, line: instance.line)
             }
-            try parts.add(scene, at: path, as: instance)
-            guard parts.count <= UIScript.Instance.maximumParts else {
-                throw UIScriptError.tooManyParts(line: instance.line)
+            let name = prefix + instance.name
+            guard instance.repeats else {
+                try parts.add(try scene(at: scenePath, named: "\(name)/"), at: scenePath, as: instance)
+                continue
+            }
+            try parts.addRepeater(instance, of: plain, at: scenePath)
+            for row in rows[name] ?? [] {
+                try parts.addRow(row, of: instance, with: try scene(at: scenePath, named: "\(name)/\(row)/"), at: scenePath)
             }
         }
-        var whole = parts.document(ignoredAttributes: ignoredAttributes)
+        var whole = parts.document(ignoredAttributes: source.ignoredAttributes)
         whole.properties = try whole.findProperties()
         return whole
+    }
+
+    // A scene with everything in it, and the rows it has where it's placed.
+    private mutating func scene(at path: String, named prefix: String?) throws -> UIScript {
+        let hasRows = prefix.map { prefix in rows.contains { !$0.value.isEmpty && $0.key.hasPrefix(prefix) } } ?? false
+        if !hasRows, let scene = plainScenes[path] {
+            return scene
+        }
+        guard let document = source.scenes[path] else {
+            // Every one was read before this.
+            return UIScript(
+                version: 1, requiredFeatures: [], window: UIScript.Window(size: UIScript.Size(width: 1, height: 1), minSize: nil, isResizable: false),
+                resources: UIScript.Resources(images: [:], strings: [:]), styles: [:], visuals: [], controls: [], ignoredAttributes: []
+            )
+        }
+        // No instance has a name like this, so it finds no rows.
+        let scene = try UIScriptError.located(in: path) { try assemble(document, at: path, named: prefix ?? "//") }
+        if !hasRows {
+            plainScenes[path] = scene
+        }
+        return scene
     }
 }
 
@@ -142,6 +241,9 @@ private struct Parts {
     private var stacks: [UIScript.Stack]
     private var scrolls: [UIScript.Scroll]
     private var instances: [UIScript.Instance] = []
+    private var repeaters: [UIScript.Repeater] = []
+    // What takes the place of each instance that repeats, in the stack or grid it's in.
+    private var rows: [String: [String]] = [:]
     private var initialStates: [String: UIScript.InitialState] = [:]
     private var scrollBar: Appearance.ScrollBar?
     // How many of the document's own controls have been added, each in its place among the scenes'.
@@ -188,6 +290,12 @@ private struct Parts {
         placed.minSize = scene.window.minSize
         placed.contents = scene.outermostNames.map(part)
         placed.properties = scene.properties.map { $0.renamingTarget(part) }
+        repeaters += scene.repeaters.map { inner in
+            var inner = inner
+            inner.name = part(inner.name)
+            inner.container = part(inner.container)
+            return inner
+        }
         placed.place = controls.count
         instances.append(placed)
         instances += scene.instances.map { inner in
@@ -263,6 +371,47 @@ private struct Parts {
             }
             try give(assignment, to: property, at: place)
         }
+        guard count <= UIScript.Instance.maximumParts else {
+            throw UIScriptError.tooManyParts(line: instance.line)
+        }
+    }
+
+    /// Adds an instance that repeats, whose rows follow with ``addRow(_:of:with:at:)``.
+    mutating func addRepeater(_ instance: UIScript.Instance, of scene: UIScript, at path: String) throws {
+        // Tried out with a row that's thrown away, so a mistake shows before there are any, and every image is
+        // loaded with the rest.
+        var trial = self
+        try trial.addRow("row", of: instance, with: scene, at: path)
+        (images, strings, fonts, styles) = (trial.images, trial.strings, trial.fonts, trial.styles)
+        (scrollBar, addedScenes) = (trial.scrollBar, trial.addedScenes)
+
+        rows[instance.name] = []
+        repeaters.append(UIScript.Repeater(
+            name: instance.name, scene: path, properties: scene.properties, container: container(of: instance.name),
+            mayHaveForms: scene.mayHaveForms, mayHaveScrolls: scene.mayHaveScrolls
+        ))
+        for assignment in instance.assignments {
+            if let property = repeaters.last?.property(named: assignment.property) {
+                try give(assignment, to: property, at: nil)
+            }
+        }
+    }
+
+    /// Adds a row of an instance that repeats.
+    mutating func addRow(_ row: String, of instance: UIScript.Instance, with scene: UIScript, at path: String) throws {
+        var placed = instance
+        placed.name = "\(instance.name)/\(row)"
+        // Whether they're shown or enabled is the repeating instance's, for all of its rows at once.
+        placed.assignments.removeAll { assignment in
+            UIScript.Instance.ownPropertyKinds.contains { $0.rawValue == assignment.property }
+        }
+        rows[instance.name, default: []].append(placed.name)
+        try add(scene, at: path, as: placed)
+    }
+
+    private func container(of name: String) -> String {
+        original.stacks.first { $0.contents.contains(name) }?.name
+            ?? original.controls.first { $0.grid?.contents.contains(name) == true }?.name ?? ""
     }
 
     // What a document gives is in its own terms, so a string, image, or style is one of its own.
@@ -320,7 +469,7 @@ private struct Parts {
             initialStates[property.target, default: .init()].isEnabled = try flag()
         case (.selected, _):
             initialStates[property.target, default: .init()].isSelected = try flag()
-        case (.text, _), (.image, _), (.style, _):
+        case (.text, _), (.image, _), (.style, _), (.rows, _):
             throw invalid
         }
     }
@@ -348,6 +497,20 @@ private struct Parts {
     /// The document with everything added to it.
     mutating func document(ignoredAttributes: [UIScript.IgnoredAttribute]) -> UIScript {
         addOwnControls(upTo: original.controls.count)
+        if !rows.isEmpty {
+            func withRows(_ contents: [String]) -> [String] {
+                contents.flatMap { rows[$0] ?? [$0] }
+            }
+            for index in stacks.indices {
+                stacks[index].contents = withRows(stacks[index].contents)
+            }
+            for index in controls.indices {
+                if var grid = controls[index].grid {
+                    grid.contents = withRows(grid.contents)
+                    controls[index].grid = grid
+                }
+            }
+        }
         return UIScript(
             version: original.version,
             requiredFeatures: original.requiredFeatures,
@@ -365,6 +528,7 @@ private struct Parts {
             stacks: stacks,
             scrolls: scrolls,
             instances: instances,
+            repeaters: repeaters,
             propertyDeclarations: original.propertyDeclarations,
             initialStates: initialStates,
             sidebar: original.sidebar,
@@ -378,9 +542,14 @@ private struct Parts {
 }
 
 private extension UIScript {
-    /// How many scenes are inside this one, at the deepest.
-    var sceneDepth: Int {
-        instances.map { $0.name.count { $0 == "/" } + 1 }.max() ?? 0
+    /// Whether there's a form in it, or would be with rows.
+    var mayHaveForms: Bool {
+        !forms.isEmpty || repeaters.contains(where: \.mayHaveForms)
+    }
+
+    /// Whether there's a scrolling page in it, or would be with rows.
+    var mayHaveScrolls: Bool {
+        !scrolls.isEmpty || repeaters.contains(where: \.mayHaveScrolls)
     }
 
     /// The names of everything that's in no container.
@@ -394,7 +563,9 @@ private extension UIScript {
 
 private extension UIScript.Property {
     func renamingTarget(_ rename: (String) -> String) -> UIScript.Property {
-        UIScript.Property(name: name, kind: kind, target: rename(target))
+        var property = self
+        property.target = rename(target)
+        return property
     }
 }
 

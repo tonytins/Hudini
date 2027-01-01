@@ -87,6 +87,13 @@ public struct UIScript: Sendable {
     /// instance's, such as `mail/icon`.
     public let instances: [Instance]
 
+    /// The instances that repeat, in document order, with those inside instances after each. Their rows are in
+    /// ``instances``, once a game gives them any.
+    public let repeaters: [Repeater]
+
+    // The documents it came from, for putting it together again with other rows, when something in it repeats.
+    var source: SceneSource?
+
     /// What a scene lets whoever places it change, in document order. Only a scene has any.
     public internal(set) var properties: [Property] = []
 
@@ -202,6 +209,7 @@ public struct UIScript: Sendable {
         stacks: [Stack] = [],
         scrolls: [Scroll] = [],
         instances: [Instance] = [],
+        repeaters: [Repeater] = [],
         propertyDeclarations: [PropertyDeclaration] = [],
         initialStates: [String: InitialState] = [:],
         sidebar: Sidebar? = nil,
@@ -227,6 +235,7 @@ public struct UIScript: Sendable {
         self.stacks = stacks
         self.scrolls = scrolls
         self.instances = instances
+        self.repeaters = repeaters
         self.propertyDeclarations = propertyDeclarations
         self.initialStates = initialStates
         self.sidebar = sidebar
@@ -377,6 +386,11 @@ public struct UIScript: Sendable {
             return nil
         }
         return scrolls[index]
+    }
+
+    /// Returns the instance that repeats with this name, or `nil` when there is none.
+    public func repeater(named name: String) -> Repeater? {
+        repeaters.first { $0.name == name }
     }
 
     /// Returns the placed scene with this name, or `nil` when there is none.
@@ -1787,7 +1801,10 @@ public struct UIScript: Sendable {
         var place: Int
 
         // The values its document gives the scene's properties.
-        let assignments: [PropertyAssignment]
+        var assignments: [PropertyAssignment]
+
+        // Whether the game gives it rows, and it's placed once for each.
+        let repeats: Bool
 
         // The line it's on in the document that places it.
         let line: Int
@@ -1797,6 +1814,30 @@ public struct UIScript: Sendable {
 
         /// How many controls, visuals, and other parts a document may have with every scene in it.
         public static let maximumParts = 10_000
+    }
+
+    /// An `<Instance>` that repeats: its scene is placed once for each row a game gives it, in its place in a
+    /// stack or grid.
+    ///
+    /// Give it rows with ``UIView/setRows(_:of:)``. Each is an ``Instance``, named after this and the row, such as
+    /// `apps/mail`.
+    public struct Repeater: Sendable {
+        /// The stable document-local name.
+        public internal(set) var name: String
+
+        /// The scene's path, from the document that was read, with `/` between folders.
+        public let scene: String
+
+        /// What each row can set, in the scene's order. Every row can be given `shown` and `enabled` too, which
+        /// aren't listed.
+        public let properties: [Property]
+
+        // The stack or grid it's in.
+        var container: String
+
+        // Whether its scene has a form or scrolling page, which it can't bring into another.
+        let mayHaveForms: Bool
+        let mayHaveScrolls: Bool
     }
 
     /// A page longer than the room it has, which scrolls up and down under it.
@@ -2112,6 +2153,9 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
     /// An instance in a `Form` or on a `Scroll` places a scene that has one too, and neither holds another.
     case nestedByInstance(String, instance: String, scene: String, line: Int)
 
+    /// An instance that repeats isn't in a stack or grid, so its rows would have nowhere to go.
+    case repeatsOutsideStackOrGrid(String, line: Int)
+
     /// A name has a `/`, which is kept for what's in an instance.
     case nameWithSlash(String, line: Int)
 
@@ -2386,6 +2430,8 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
             "UIScript line \(line): with this scene, the document has more than \(UIScript.Instance.maximumParts) parts."
         case let .nestedByInstance(element, instance, scene, line):
             "UIScript line \(line): '\(instance)' is in a '\(element)', which can't hold another, and '\(scene)' has one."
+        case let .repeatsOutsideStackOrGrid(name, line):
+            "UIScript line \(line): '\(name)' repeats, so it has to be in a stack or grid, which gives each row a place."
         case let .nameWithSlash(name, line):
             "UIScript line \(line): the name '\(name)' has a '/', which is kept for what's in an instance."
         case let .propertyOutsideScene(line):
