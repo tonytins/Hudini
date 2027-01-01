@@ -450,7 +450,8 @@ worlds and sprites are the game's.
 
 - [x] Read `<Scene>`, a size and what's in it, and say what every document is with one value. Checked by tests, and drawn on
   Linux.
-- [ ] Place scenes in documents with `<Instance>`, with names and insides of their own.
+- [x] Place scenes in documents with `<Instance>`, with names and insides of their own. Checked by tests, and on Linux in
+  stacks, grids, pages, and another scene, with clicks, typing, and Tab.
 - [ ] Let a scene say what can be set from outside with `<Property>`, and set it in the document or while the game runs.
 - [ ] Repeat an instance for each row the game gives it.
 - [ ] Show them in the demo, write their guide, and hand off to Depot and CityLimits.

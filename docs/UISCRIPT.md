@@ -55,6 +55,11 @@ Any other unknown attribute, such as a misspelled one, is listed in `ignoredAttr
 The spec's change log is in [UIScript Extended](uiscript/UIX.md#change-log),
 including the changes made while VentureOS kept it. Changes to Hudini's reader:
 
+- **2027-01-01:** `<Instance>` places a scene. `UIScript(contentsOf:)` finds scenes beside the file, and
+  `UIScript(data:appearance:loadScene:)` asks the game for them. `UIScript.instances` and `instance(named:)` list them,
+  `IgnoredAttribute.scene` says which scene an attribute was in, and `UIView` leaves what's inside one alone when it's asked
+  for by name. `UIScriptError` gains `noSceneLoader`, `unreadableScene`, `notAScene`, `recursiveScene`, `scenesTooDeep`,
+  `tooManyParts`, `nestedByInstance`, `nameWithSlash`, and `inScene`.
 - **2027-01-01:** `<Scene>` documents. `UIScript.role` says what a document is on the screen, and `panelEdge`, `panelStyle`,
   `drawer`, `shell`, and `statusItem` read from it, as they did. `UIScriptError` gains `notAllowedInScene` and
   `formKeyInScene`.

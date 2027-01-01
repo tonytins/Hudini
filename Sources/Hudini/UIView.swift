@@ -80,7 +80,7 @@ public final class UIView {
     /// - Returns: Whether the view has both the control and the style. When it doesn't, nothing changes.
     @discardableResult
     public func setStyle(_ style: String?, named name: String) -> Bool {
-        guard let control = script.control(named: name), style.map({ script.styles[$0] != nil }) ?? true else {
+        guard !isOutOfReach(name), let control = script.control(named: name), style.map({ script.styles[$0] != nil }) ?? true else {
             return false
         }
         // A game may set this every frame, and measuring text again isn't free.
@@ -149,7 +149,7 @@ public final class UIView {
         let lines: [String]
     }
     private var shownTexts: [String: ShownText] = [:]
-    private let lists: [String: TextList]
+    let lists: [String: TextList]
     // The document's containers by name, and each control or visual they hold, with its
     // container and its place in it.
     private let containers: [String: any Container]
@@ -157,6 +157,16 @@ public final class UIView {
     // Where every grid and stack puts what it holds, by name, worked out when it's next needed
     // after something that could move them changes.
     private var layouts: [String: ContainerLayout]?
+    // What draws together, and the instance or scrolling page everything is in.
+    private let layers: Layers
+    // What places others, and the scrolling pages, by how many instances they're in, since where one is can
+    // depend on those around it.
+    private struct Placing {
+        var scrolls: [String] = []
+        var stacks: [UIScript.Stack] = []
+        var grids: [(control: UIScript.Control, grid: UIScript.Grid)] = []
+    }
+    private let placingByDepth: [Placing]
     // The scrolling page each control or visual on one is on, and everything on each page.
     private let scrollsAround: [String: String]
     private let scrollContents: [String: [String]]
@@ -179,7 +189,7 @@ public final class UIView {
     private var wheelHold: (name: String, time: Double)?
     // The form each control in one belongs to, by the control's name.
     private let formsByControl: [String: UIScript.Form]
-    private let textFields: [String: TextField]
+    let textFields: [String: TextField]
     private let textAreas: [String: TextArea]
     // The appearance fonts styles name, by name, for those that loaded.
     private var namedFonts: [String: Font]
@@ -187,7 +197,7 @@ public final class UIView {
     // The pictures the host supplies, which draw in place of the document's images.
     private var pictures: [String: Texture2D] = [:]
     // Each popup's rows and pick, by name, and what it shows while nothing's picked.
-    private var popups: [String: PopupList] = [:]
+    private(set) var popups: [String: PopupList] = [:]
     private let popupPlaceholders: [String: String]
     // The open list's width with its words whole, kept until its rows or the theme change.
     private var openPopupWidth: Float?
@@ -197,7 +207,7 @@ public final class UIView {
     private var lastPopupPointer: Vector2?
     private let sizes: [String: Vector2]
     private let tooltips: [String: String]
-    private var values: [String: Float]
+    private(set) var values: [String: Float]
     private var boundsOverrides: [String: Rectangle] = [:]
     private var draggedSlider: (name: String, grab: Float)?
 
@@ -285,7 +295,7 @@ public final class UIView {
     /// selected, and one always is. Select another with ``setSelected(_:named:)`` on its toolbar item.
     public private(set) var selectedTab: String?
     private var disabledNames: Set<String> = []
-    private var selectedNames: Set<String> = []
+    private(set) var selectedNames: Set<String> = []
 
     /// The names of image resources the host could not supply, in sorted order.
     ///
@@ -479,6 +489,11 @@ public final class UIView {
         for scroll in script.scrolls {
             sizes[scroll.name] = size(of: scroll.frame, image: nil)
         }
+        for instance in script.instances {
+            sizes[instance.name] = Vector2(
+                x: instance.frame.width ?? instance.size.width, y: instance.frame.height ?? instance.size.height
+            )
+        }
         for control in script.controls {
             sizes[control.name] = size(of: control.frame, image: control.image)
         }
@@ -513,6 +528,9 @@ public final class UIView {
                 result[name] = (entry.key, index)
             }
         }
+        let layers = Layers(of: script)
+        self.layers = layers
+        placingByDepth = Self.placing(in: script, layers)
         let scrollsAround = script.scrollsAround
         self.scrollsAround = scrollsAround
         let controlOrder = script.scrolls.reduce(into: script.controls.map(\.name)) { order, scroll in
@@ -587,22 +605,56 @@ public final class UIView {
         }
     }
 
-    /// Returns where a control, visual, box, stack, or scrolling page's room is on the screen, including
+    private static func placing(in script: UIScript, _ layers: Layers) -> [Placing] {
+        var result: [Placing] = []
+        func change(_ name: String, _ change: (inout Placing) -> Void) {
+            let depth = layers.depth(of: name)
+            while result.count <= depth {
+                result.append(Placing())
+            }
+            change(&result[depth])
+        }
+        for scroll in script.scrolls {
+            change(scroll.name) { $0.scrolls.append(scroll.name) }
+        }
+        for stack in script.stacks {
+            change(stack.name) { $0.stacks.append(stack) }
+        }
+        for control in script.controls {
+            if let grid = control.grid {
+                change(control.name) { $0.grids.append((control, grid)) }
+            }
+        }
+        return result
+    }
+
+    /// Returns where a control, visual, box, stack, instance, or scrolling page's room is on the screen, including
     /// any size taken from an image.
     ///
     /// A host can use it to handle input in a region. Something on a scrolling page is where the page
     /// has it now, which may be outside the page's room.
     ///
     /// - Parameters:
-    ///   - name: The control's, visual's, box's, stack's, or scrolling page's name.
+    ///   - name: The control's, visual's, box's, stack's, instance's, or scrolling page's name.
     ///   - origin: The view's top-left corner.
-    /// - Returns: Its screen bounds, or `nil` when nothing has this name.
+    /// - Returns: Its screen bounds, or `nil` when nothing has this name or it's inside an instance.
     public func bounds(named name: String, at origin: Vector2) -> Rectangle? {
+        isOutOfReach(name) ? nil : rectangle(of: name, at: origin)
+    }
+
+    // Whether something is inside an instance, where the game reaches nothing by name. What the scene has is its
+    // own business, so it can change without the games that place it.
+    private func isOutOfReach(_ name: String) -> Bool {
+        layers.inInstances.contains(name)
+    }
+
+    /// Where anything in the view is, inside an instance too.
+    func rectangle(of name: String, at origin: Vector2) -> Rectangle? {
         guard let frame = script.frame(named: name) else {
             return nil
         }
         if boundsOverrides[name] == nil, let box = script.box(named: name), let around = box.around,
-           let stack = bounds(named: around, at: origin) {
+           let stack = rectangle(of: around, at: origin) {
             return Rectangle(
                 x: stack.x - box.padding,
                 y: stack.y - box.padding,
@@ -618,7 +670,6 @@ public final class UIView {
         named name: String,
         at origin: Vector2
     ) -> Rectangle {
-        // What's on a scrolling page is measured from the page, wherever that's scrolled to.
         let area = area(around: name, at: origin)
         // A stack in no other, or placed by the host, is as tall as its contents need.
         let isStack = containers[name] is UIScript.Stack
@@ -631,7 +682,7 @@ public final class UIView {
             )
         }
         if let (containerName, placement) = placement(of: name), case let .at(place) = placement,
-           let container = bounds(named: containerName, at: origin) {
+           let container = rectangle(of: containerName, at: origin) {
             return Rectangle(x: container.x + place.x, y: container.y + place.y, width: place.width, height: place.height)
         }
         if isStack {
@@ -669,12 +720,20 @@ public final class UIView {
         return Rectangle(x: area.corner.x + x, y: area.corner.y + y, width: width, height: height)
     }
 
-    // What a position and edge offsets are measured from: the scrolling page something is on, or else
-    // the window.
+    // What a position and edge offsets are measured from: the scrolling page something is on, wherever that's
+    // scrolled to, or the instance it's in, or else the window.
     private func area(around name: String, at origin: Vector2) -> (corner: Vector2, size: Vector2) {
-        guard let scroll = scrollsAround[name], let room = bounds(named: scroll, at: origin) else {
+        guard let layer = layers.around[name], let room = rectangle(of: layer, at: origin) else {
             return (origin, windowSize)
         }
+        if let instance = script.instance(named: layer) {
+            let minimum = instance.minSize
+            return (
+                Vector2(x: room.x, y: room.y),
+                Vector2(x: max(room.width, minimum?.width ?? 0), y: max(room.height, minimum?.height ?? 0))
+            )
+        }
+        let scroll = layer
         let offset = scrollOffset(of: scroll)
         return (
             Vector2(x: room.x, y: room.y - offset),
@@ -747,9 +806,9 @@ public final class UIView {
     /// - Parameter margin: The room to leave at the bottom, in pixels.
     public func fittingHeight(margin: Float = 0) -> Float {
         let names = script.controls.map(\.name) + script.visuals.map(\.name) + script.boxes.map(\.name)
-            + script.scrolls.map(\.name)
+            + script.scrolls.map(\.name) + script.instances.map(\.name)
         let bottoms = names.filter { scrollsAround[$0] == nil && isShown($0) && !movesWithHeight($0) }
-            .compactMap { bounds(named: $0, at: .zero) }
+            .compactMap { rectangle(of: $0, at: .zero) }
             .map { $0.y + $0.height }
         return max(0, bottoms.max() ?? 0) + margin
     }
@@ -759,6 +818,10 @@ public final class UIView {
     private func movesWithHeight(_ name: String) -> Bool {
         guard boundsOverrides[name] == nil else {
             return false
+        }
+        // What's in an instance is measured from it, so only the instance can move with the window.
+        if let layer = layers.around[name], script.instance(named: layer) != nil {
+            return movesWithHeight(layer)
         }
         if let frame = script.frame(named: name), frame.edgeOffsets?.bottom != nil || frame.centerOffsetY != nil {
             return true
@@ -802,9 +865,9 @@ public final class UIView {
     /// - Parameters:
     ///   - bounds: The new bounds, relative to the view's corner, or to the page's for something on a
     ///     scrolling page.
-    ///   - name: The control's, visual's, box's, stack's, or scrolling page's name.
+    ///   - name: The control's, visual's, box's, stack's, instance's, or scrolling page's name.
     public func setBounds(_ bounds: Rectangle, named name: String) {
-        if boundsOverrides[name] != bounds {
+        if !isOutOfReach(name), boundsOverrides[name] != bounds {
             boundsOverrides[name] = bounds
             layouts = nil
             closeUnusablePopup()
@@ -829,7 +892,7 @@ public final class UIView {
     ///   - texture: The picture, or `nil` for what the document says.
     ///   - name: The button's or visual's name.
     public func setImage(_ texture: Texture2D?, named name: String) {
-        guard script.control(named: name)?.type == .button || script.visual(named: name) != nil else {
+        guard !isOutOfReach(name), script.control(named: name)?.type == .button || script.visual(named: name) != nil else {
             return
         }
         pictures[name] = texture
@@ -865,17 +928,17 @@ public final class UIView {
     /// Documents load at runtime, so look up the controls a host depends on at
     /// startup and report any that are missing.
     public func list(named name: String) -> TextList? {
-        lists[name]
+        isOutOfReach(name) ? nil : lists[name]
     }
 
     /// Returns the text field with this name, or `nil` when no text field has it.
     public func textField(named name: String) -> TextField? {
-        textFields[name]
+        isOutOfReach(name) ? nil : textFields[name]
     }
 
     /// Returns the text area with this name, or `nil` when no text area has it.
     public func textArea(named name: String) -> TextArea? {
-        textAreas[name]
+        isOutOfReach(name) ? nil : textAreas[name]
     }
 
     /// Returns the text of a text, formatted text, button, checkbox, text field, or text area control, or of
@@ -885,6 +948,11 @@ public final class UIView {
     /// Typing in a text area reports no event, so read its text here when the host needs it. While
     /// the title field is being edited, this is what has been typed so far.
     public func text(named name: String) -> String? {
+        isOutOfReach(name) ? nil : shownText(of: name)
+    }
+
+    /// The text of anything in the view, inside an instance too.
+    func shownText(of name: String) -> String? {
         if let popup = popups[name] {
             return popup.pickedIndex.map { popup.rows[$0].title } ?? popupPlaceholders[name]
         }
@@ -901,6 +969,9 @@ public final class UIView {
     ///   - text: The new text.
     ///   - name: The control's name.
     public func setText(_ text: String, named name: String) {
+        guard !isOutOfReach(name) else {
+            return
+        }
         if let field = textFields[name] {
             field.text = text
             return
@@ -940,7 +1011,7 @@ public final class UIView {
 
     /// Returns a popup's rows, or `nil` when no popup has this name.
     public func rows(named name: String) -> [PopupRow]? {
-        popups[name]?.rows
+        isOutOfReach(name) ? nil : popups[name]?.rows
     }
 
     /// Fills a popup's list. This is cheap enough to call every frame, and reports no event.
@@ -953,7 +1024,7 @@ public final class UIView {
     ///   - rows: The rows, top to bottom. When two have the same name, a pick shows the first.
     ///   - name: The popup's name.
     public func setRows(_ rows: [PopupRow], named name: String) {
-        guard let popup = popups[name], popup.rows != rows else {
+        guard !isOutOfReach(name), let popup = popups[name], popup.rows != rows else {
             return
         }
         popups[name]?.rows = rows
@@ -966,7 +1037,7 @@ public final class UIView {
     /// Returns the name of a popup's picked row, or `nil` when nothing's picked or no popup has this
     /// name.
     public func picked(named name: String) -> String? {
-        popups[name]?.pickedName
+        isOutOfReach(name) ? nil : popups[name]?.pickedName
     }
 
     /// Picks a popup's row, which its button then shows, and reports no event.
@@ -977,7 +1048,9 @@ public final class UIView {
     ///   - row: The row's name, or `nil` to pick nothing.
     ///   - name: The popup's name.
     public func setPicked(_ row: String?, named name: String) {
-        popups[name]?.pickedName = row
+        if !isOutOfReach(name) {
+            popups[name]?.pickedName = row
+        }
     }
 
     /// Whether the last ``update(at:)``'s input was the view's alone: a popup's list had it, the frame it
@@ -1039,7 +1112,7 @@ public final class UIView {
     /// Applies a frame of input to the open list. A press on a row, or Enter or Space on the
     /// highlighted one, picks it; a press beside the list, Escape, and Tab close it.
     func updatePopup(_ input: PopupInput, at origin: Vector2) -> [Event] {
-        guard let name = openPopup, let layout = openPopupLayout(at: origin), let button = bounds(named: name, at: origin) else {
+        guard let name = openPopup, let layout = openPopupLayout(at: origin), let button = rectangle(of: name, at: origin) else {
             closePopup()
             return []
         }
@@ -1131,7 +1204,7 @@ public final class UIView {
     }
 
     private func canOpen(_ name: String) -> Bool {
-        popups[name]?.rows.isEmpty == false && isShown(name) && !disabledNames.contains(name)
+        popups[name]?.rows.isEmpty == false && isShown(name) && !isOff(name)
     }
 
     // Closes the open list once its button can't be used.
@@ -1143,7 +1216,7 @@ public final class UIView {
 
     /// Where the open list is for a view whose corner is at `origin`, or `nil` when none is open.
     func openPopupLayout(at origin: Vector2) -> PopupList.Layout? {
-        guard let name = openPopup, let popup = popups[name], let button = bounds(named: name, at: origin) else {
+        guard let name = openPopup, let popup = popups[name], let button = rectangle(of: name, at: origin) else {
             return nil
         }
         let theme = self.theme(for: name)
@@ -1172,7 +1245,7 @@ public final class UIView {
 
     /// Returns the value of a slider or progress bar, or `nil` when no such control has this name.
     public func value(named name: String) -> Float? {
-        values[name]
+        isOutOfReach(name) ? nil : values[name]
     }
 
     /// Sets the value of a slider or progress bar, kept within its range and, for a slider with a
@@ -1183,7 +1256,7 @@ public final class UIView {
     ///   - value: The new value.
     ///   - name: The slider's or progress bar's name.
     public func setValue(_ value: Float, named name: String) {
-        guard values[name] != nil, value.isFinite, let control = script.control(named: name) else {
+        guard !isOutOfReach(name), values[name] != nil, value.isFinite, let control = script.control(named: name) else {
             return
         }
         values[name] = Self.snapped(value, for: control)
@@ -1286,10 +1359,10 @@ public final class UIView {
     /// Where something is on the screen, or the part of it its scrolling page has in view, which has no
     /// size when it's scrolled away.
     func visibleBounds(named name: String, at origin: Vector2) -> Rectangle? {
-        guard let bounds = bounds(named: name, at: origin) else {
+        guard let bounds = rectangle(of: name, at: origin) else {
             return nil
         }
-        guard let scroll = scrollsAround[name], let room = self.bounds(named: scroll, at: origin) else {
+        guard let scroll = scrollsAround[name], let room = self.rectangle(of: scroll, at: origin) else {
             return bounds
         }
         return Clip.shared(by: bounds, room)
@@ -1297,30 +1370,45 @@ public final class UIView {
 
     // The scrolling page shown under a point, if any, the topmost first.
     private func page(at point: Vector2, origin: Vector2) -> String? {
-        script.scrolls.last { scroll in
-            isShown(scroll.name)
-                && bounds(named: scroll.name, at: origin).map { CheckCollisionPointRec(point, $0) } == true
-        }?.name
+        page(in: nil, at: point, origin: origin)
     }
 
-    // The scrolling page whose bar is under a point, if any.
-    private func pageBar(at point: Vector2, origin: Vector2) -> String? {
-        page(at: point, origin: origin).flatMap { name in
-            pageBar(of: name, at: origin).flatMap { CheckCollisionPointRec(point, $0.geometry.bar) ? name : nil }
+    private func page(in layer: String?, at point: Vector2, origin: Vector2) -> String? {
+        let layer = layers[layer]
+        if let scroll = layer.scrolls.last(where: { isHit($0.name, at: point, origin: origin) }) {
+            return scroll.name
         }
+        for case let .instance(instance) in layer.items.reversed() where isShown(instance.name) {
+            if let page = page(in: instance.name, at: point, origin: origin) {
+                return page
+            }
+        }
+        return nil
+    }
+
+    private func isHit(_ name: String, at point: Vector2, origin: Vector2) -> Bool {
+        isShown(name) && rectangle(of: name, at: origin).map { CheckCollisionPointRec(point, $0) } == true
+    }
+
+    // The scrolling page whose bar is under a point, if any, and not under something drawn over it.
+    private func pageBar(at point: Vector2, origin: Vector2) -> String? {
+        guard case let .bar(page)? = topmost(in: nil, at: point, origin: origin) else {
+            return nil
+        }
+        return page
     }
 
     /// Shows or hides a control, visual, or box. A hidden one takes no input and draws nothing.
     ///
     /// Hiding something in a stack closes up the room it had. Hiding a container, a grid, stack,
-    /// scrolling page, tab, pane, or form, hides everything it holds, though
+    /// instance, scrolling page, tab, pane, or form, hides everything it holds, though
     /// ``isHidden(named:)`` reports only what the host hid itself.
     ///
     /// - Parameters:
     ///   - isHidden: Whether to hide it.
-    ///   - name: The name of a control, visual, box, stack, scrolling page, tab, pane, or form.
+    ///   - name: The name of a control, visual, box, stack, instance, scrolling page, tab, pane, or form.
     public func setHidden(_ isHidden: Bool, named name: String) {
-        guard isHidden != hiddenNames.contains(name) else {
+        guard !isOutOfReach(name), isHidden != hiddenNames.contains(name) else {
             return
         }
         // In a stack, what's after it moves.
@@ -1336,7 +1424,7 @@ public final class UIView {
     /// Returns whether the host hid a control or visual. One outside the selected tab or pane
     /// isn't shown either, but isn't hidden by the host.
     public func isHidden(named name: String) -> Bool {
-        hiddenNames.contains(name)
+        !isOutOfReach(name) && hiddenNames.contains(name)
     }
 
     /// Whether a control or visual draws and takes input: the host hasn't hidden it, and it's in
@@ -1357,7 +1445,7 @@ public final class UIView {
             return false
         }
         if boundsOverrides[name] == nil, let around = script.box(named: name)?.around {
-            return isShown(around, on: page) && (bounds(named: around, at: .zero)?.height ?? 0) > 0
+            return isShown(around, on: page) && (rectangle(of: around, at: .zero)?.height ?? 0) > 0
         }
         guard let (containerName, placement) = placement(of: name) else {
             return true
@@ -1388,23 +1476,39 @@ public final class UIView {
         guard layouts == nil else {
             return
         }
-        // Measuring asks where things are, which finds these rather than starting again.
-        layouts = [:]
-        pages = script.scrolls.reduce(into: [:]) { result, scroll in
-            result[scroll.name] = Page(width: bounds(named: scroll.name, at: .zero)?.width ?? 0)
-        }
-        layouts = workOutLayouts()
-        measurePages()
+        workOutLayouts(tooLong: [])
         // A page that's too long makes room for its bar, which can make its words wrap and it longer.
-        let tooLong = script.scrolls.map(\.name).filter { pageOverflow(of: $0) > 0 }
-        guard !tooLong.isEmpty else {
-            return
+        let tooLong = Set(script.scrolls.map(\.name).filter { pageOverflow(of: $0) > 0 })
+        if !tooLong.isEmpty {
+            workOutLayouts(tooLong: tooLong)
         }
-        for name in tooLong {
-            let width = max(0, (pages[name]?.width ?? 0) - popupScrollBar.width)
-            pages[name] = Page(width: width, isTooLong: true)
+    }
+
+    // Lays out every grid and stack that isn't inside a stack, and each of those lays out what's in it as it
+    // asks for heights, so everything is laid out once. What's in an instance comes after everything that says
+    // where the instance is. The pages in `tooLong` leave room for a bar.
+    private func workOutLayouts(tooLong: Set<String>) {
+        // Measuring asks where things are, which finds what's worked out so far rather than starting again.
+        layouts = [:]
+        pages = [:]
+        for placing in placingByDepth {
+            for scroll in placing.scrolls {
+                let room = rectangle(of: scroll, at: .zero)?.width ?? 0
+                let isTooLong = tooLong.contains(scroll)
+                pages[scroll] = Page(width: max(0, room - (isTooLong ? popupScrollBar.width : 0)), isTooLong: isTooLong)
+            }
+            var result: [String: ContainerLayout] = [:]
+            for stack in placing.stacks where !isInStack(stack.name) {
+                let width = boundsOverrides[stack.name]?.width
+                    ?? Self.across(stack.frame, available: area(around: stack.name, at: .zero).size.x).width
+                lay(out: stack, named: stack.name, width: width, height: nil, into: &result)
+            }
+            for (control, grid) in placing.grids where !isInStack(control.name) {
+                let size = screenRectangle(for: control.frame, named: control.name, at: .zero)
+                lay(out: grid, named: control.name, width: size.width, height: size.height, into: &result)
+            }
+            layouts?.merge(result) { $1 }
         }
-        layouts = workOutLayouts()
         measurePages()
     }
 
@@ -1415,11 +1519,14 @@ public final class UIView {
             let corner = scroll.contents.first.map { area(around: $0, at: .zero).corner.y } ?? 0
             let contents = scrollContents[scroll.name] ?? []
             let top = contents.compactMap { name -> Float? in
+                guard layers.around[name] == scroll.name else {
+                    return nil
+                }
                 let isPlaced = placement(of: name).map { $0.placement == .own } ?? true
-                return isPlaced ? bounds(named: name, at: .zero).map { $0.y - corner } : nil
+                return isPlaced ? rectangle(of: name, at: .zero).map { $0.y - corner } : nil
             }.min() ?? 0
             let bottom = contents.filter { !(containers[$0] is UIScript.Stack) && isShown($0, on: scroll.name) }
-                .compactMap { bounds(named: $0, at: .zero).map { $0.y + $0.height - corner } }
+                .compactMap { rectangle(of: $0, at: .zero).map { $0.y + $0.height - corner } }
                 .max()
             pages[scroll.name]?.height = bottom.map { max(0, $0 + max(0, top)) } ?? 0
         }
@@ -1427,7 +1534,7 @@ public final class UIView {
 
     // How much of a page doesn't fit in its room, in whole pixels.
     private func pageOverflow(of scroll: String) -> Float {
-        guard let page = pages[scroll], let room = bounds(named: scroll, at: .zero) else {
+        guard let page = pages[scroll], let room = rectangle(of: scroll, at: .zero) else {
             return 0
         }
         return max(0, (page.height - room.height).rounded(.up))
@@ -1439,7 +1546,7 @@ public final class UIView {
     ///
     /// - Parameter name: The scrolling page's name.
     public func scrollOffset(named name: String) -> Float? {
-        script.scroll(named: name) == nil ? nil : scrollOffset(of: name)
+        isOutOfReach(name) || script.scroll(named: name) == nil ? nil : scrollOffset(of: name)
     }
 
     /// Scrolls a page to `offset` pixels down it, or as near as it goes.
@@ -1452,7 +1559,9 @@ public final class UIView {
     ///   - offset: How far down the page to go, where 0 is its top.
     ///   - name: The scrolling page's name.
     public func setScrollOffset(_ offset: Float, named name: String) {
-        scroll(name, to: offset)
+        if !isOutOfReach(name) {
+            scroll(name, to: offset)
+        }
     }
 
     /// How far down a scrolling page is, in pixels, never past its end.
@@ -1517,7 +1626,7 @@ public final class UIView {
         guard script.scroll(named: name) == nil else {
             return isTooLong(name)
         }
-        guard let bounds = bounds(named: name, at: .zero) else {
+        guard let bounds = rectangle(of: name, at: .zero) else {
             return false
         }
         return lists[name]?.canScroll(byWheelMovement: movement, in: bounds)
@@ -1560,7 +1669,7 @@ public final class UIView {
     func pressScrollKey(_ key: ScrollKey, on name: String) {
         if script.scroll(named: name) != nil {
             let line = Float(pageLine)
-            let screenful = max(line, (bounds(named: name, at: .zero)?.height ?? 0) - line)
+            let screenful = max(line, (rectangle(of: name, at: .zero)?.height ?? 0) - line)
             switch key {
             case .up: scroll(name, by: -line)
             case .down: scroll(name, by: line)
@@ -1609,12 +1718,12 @@ public final class UIView {
     /// Brings the control with the keyboard into view on its page, for a key that works it after the page
     /// was scrolled away from it. One that already fills the page's room stays put.
     func showFocusedControl() {
-        guard let name = focusedControl, let scroll = scrollsAround[name], let bounds = bounds(named: name, at: .zero),
-              let room = self.bounds(named: scroll, at: .zero) else {
+        guard let name = focusedControl, let scroll = scrollsAround[name], let bounds = rectangle(of: name, at: .zero),
+              let room = self.rectangle(of: scroll, at: .zero) else {
             return
         }
         if bounds.y > room.y || bounds.y + bounds.height < room.y + room.height {
-            scrollIntoView(name)
+            bringIntoView(name)
         }
     }
 
@@ -1625,16 +1734,22 @@ public final class UIView {
     ///
     /// - Parameter name: The scrolling page's name.
     public func scrollToTop(named name: String) {
-        scroll(name, to: 0)
+        setScrollOffset(0, named: name)
     }
 
     /// Scrolls the page something is on by as little as brings all of it into view, or its top when it's
     /// taller than the page's room. Something on no page is left alone.
     ///
-    /// - Parameter name: The name of a control, visual, box, or stack.
+    /// - Parameter name: The name of a control, visual, box, stack, or instance.
     public func scrollIntoView(_ name: String) {
-        guard let scroll = scrollsAround[name], let room = bounds(named: scroll, at: .zero),
-              let bounds = bounds(named: name, at: .zero) else {
+        if !isOutOfReach(name) {
+            bringIntoView(name)
+        }
+    }
+
+    private func bringIntoView(_ name: String) {
+        guard let scroll = scrollsAround[name], let room = rectangle(of: scroll, at: .zero),
+              let bounds = rectangle(of: name, at: .zero) else {
             return
         }
         let top = bounds.y - room.y - Self.scrollMargin
@@ -1650,24 +1765,6 @@ public final class UIView {
 
     private func isPlacing(_ name: String) -> Bool {
         containers[name] is UIScript.Stack || containers[name] is UIScript.Grid
-    }
-
-    // Lays out every grid and stack that isn't inside a stack, and each of those lays out what's in
-    // it as it asks for heights, so everything is laid out once.
-    private func workOutLayouts() -> [String: ContainerLayout] {
-        var result: [String: ContainerLayout] = [:]
-        for stack in script.stacks where !isInStack(stack.name) {
-            let width = boundsOverrides[stack.name]?.width
-                ?? Self.across(stack.frame, available: area(around: stack.name, at: .zero).size.x).width
-            lay(out: stack, named: stack.name, width: width, height: nil, into: &result)
-        }
-        for control in script.controls where !isInStack(control.name) {
-            if let grid = control.grid {
-                let size = screenRectangle(for: control.frame, named: control.name, at: .zero)
-                lay(out: grid, named: control.name, width: size.width, height: size.height, into: &result)
-            }
-        }
-        return result
     }
 
     // Whether a stack places something. The host may have placed it since.
@@ -1707,6 +1804,9 @@ public final class UIView {
     private func ownWidth(of name: String) -> Float? {
         if let stack = script.stack(named: name) {
             return stack.frame.width
+        }
+        if let instance = script.instance(named: name) {
+            return instance.frame.width
         }
         let control = script.control(named: name)
         let visual = script.visual(named: name)
@@ -1823,12 +1923,15 @@ public final class UIView {
     /// Enables or disables a button, checkbox, popup, slider, toolbar item, or title field. A disabled button
     /// or checkbox shows its disabled look and absorbs presses without reporting them. A disabled slider cannot be
     /// dragged. A disabled popup doesn't open. A disabled toolbar item dims and ignores clicks, and a disabled title field can't be
-    /// edited.
+    /// edited. Disabling an instance disables all of that in it.
     ///
     /// - Parameters:
     ///   - isDisabled: Whether to disable it.
     ///   - name: The control's name.
     public func setDisabled(_ isDisabled: Bool, named name: String) {
+        guard !isOutOfReach(name) else {
+            return
+        }
         if isDisabled {
             disabledNames.insert(name)
             closeUnusablePopup()
@@ -1837,9 +1940,22 @@ public final class UIView {
         }
     }
 
-    /// Returns whether a button, checkbox, popup, slider, toolbar item, or title field is disabled.
+    /// Returns whether the host disabled a button, checkbox, popup, slider, instance, toolbar item, or title
+    /// field.
     public func isDisabled(named name: String) -> Bool {
-        disabledNames.contains(name)
+        !isOutOfReach(name) && disabledNames.contains(name)
+    }
+
+    /// Whether something is disabled, itself or by an instance around it.
+    func isOff(_ name: String) -> Bool {
+        var next: String? = name
+        while let current = next {
+            if disabledNames.contains(current) {
+                return true
+            }
+            next = layers.around[current]
+        }
+        return false
     }
 
     /// Selects or deselects a button, checkbox, or toolbar item, for a toggle or a choice. A selected
@@ -1859,6 +1975,9 @@ public final class UIView {
     ///   - isSelected: Whether to select it.
     ///   - name: The button's, checkbox's, toolbar item's, or pane's name.
     public func setSelected(_ isSelected: Bool, named name: String) {
+        guard !isOutOfReach(name) else {
+            return
+        }
         if let tab = script.toolbarItems.first(where: { $0.name == name })?.tab {
             if isSelected {
                 selectTab(tab)
@@ -1882,7 +2001,7 @@ public final class UIView {
 
     /// Returns whether a button, toolbar item, or pane is selected, or a checkbox is checked.
     public func isSelected(named name: String) -> Bool {
-        selectedNames.contains(name) || (selectedPane != nil && selectedPane == name)
+        !isOutOfReach(name) && selectedNames.contains(name) || (selectedPane != nil && selectedPane == name)
     }
 
     /// Handles this frame's input for a view whose corner is at `origin`.
@@ -1946,7 +2065,7 @@ public final class UIView {
         )
         let pressedBar = isPressed ? (isOnPageBar ? heldPage : scrollBarControl(at: pointer, origin: origin)) : nil
         let typingIn = focusedTextControl
-        let typedText = typingIn.flatMap(text(named:))
+        let typedText = typingIn.flatMap(shownText)
         // Set when a key works the control with the keyboard, which comes back into view.
         var workedFocus = false
         if isPressed, pressedBar == nil {
@@ -2041,7 +2160,7 @@ public final class UIView {
             }
             _ = textAreas[control.name]?.update(in: bounds, wheel: ownWheel, isInReach: isInReach)
         }
-        if let typingIn, focusedControl == typingIn, text(named: typingIn) != typedText {
+        if let typingIn, focusedControl == typingIn, shownText(of: typingIn) != typedText {
             hasTyped = true
             workedFocus = true
         }
@@ -2116,7 +2235,7 @@ public final class UIView {
             return false
         }
         focus(next)
-        scrollIntoView(next)
+        bringIntoView(next)
         return true
     }
 
@@ -2131,11 +2250,11 @@ public final class UIView {
     ///   keyboard, a tab or pane that doesn't show, or a name the document doesn't have.
     @discardableResult
     public func focus(named name: String) -> Bool {
-        guard takesKeyboard(name) else {
+        guard !isOutOfReach(name), takesKeyboard(name) else {
             return false
         }
         focus(name)
-        scrollIntoView(name)
+        bringIntoView(name)
         return true
     }
 
@@ -2173,7 +2292,7 @@ public final class UIView {
         if let kind = rowKind(of: name) {
             return showsPageRows && name == pagePlace(on: kind) && pageRow(kind).hasOthers
         }
-        guard isShown(name), !disabledNames.contains(name) else {
+        guard isShown(name), !isOff(name) else {
             return false
         }
         guard let control = script.control(named: name) else {
@@ -2202,23 +2321,55 @@ public final class UIView {
         return true
     }
 
-    // The control drawn last under a point, of those `isWanted` picks. A scrolling page is over what isn't on
-    // one, its bar is over everything on it, and what it cuts off isn't there.
+    // What a press can land on.
+    private enum Hit {
+        case control(UIScript.Control)
+        // The bar of this scrolling page, which is over everything on it.
+        case bar(String)
+    }
+
+    // The control drawn last under a point, of those `isWanted` picks.
     private func topmostControl(
         at point: Vector2,
         origin: Vector2,
         where isWanted: (UIScript.Control) -> Bool = { _ in true }
     ) -> UIScript.Control? {
-        func topmost(on page: String?) -> UIScript.Control? {
-            script.controls.last { control in
-                scrollsAround[control.name] == page && isWanted(control) && isShown(control.name)
-                    && CheckCollisionPointRec(point, screenRectangle(for: control.frame, named: control.name, at: origin))
+        guard case let .control(control)? = topmost(in: nil, at: point, origin: origin, where: isWanted) else {
+            return nil
+        }
+        return control
+    }
+
+    // What's drawn last under a point in a layer. A scrolling page is over the rest of its layer, and what it
+    // cuts off isn't there.
+    private func topmost(
+        in layer: String?,
+        at point: Vector2,
+        origin: Vector2,
+        where isWanted: (UIScript.Control) -> Bool = { _ in true }
+    ) -> Hit? {
+        let layer = layers[layer]
+        if let page = layer.scrolls.last(where: { isHit($0.name, at: point, origin: origin) })?.name {
+            if let bar = pageBar(of: page, at: origin)?.geometry.bar, CheckCollisionPointRec(point, bar) {
+                return .bar(page)
+            }
+            if let hit = topmost(in: page, at: point, origin: origin, where: isWanted) {
+                return hit
             }
         }
-        guard let page = page(at: point, origin: origin) else {
-            return topmost(on: nil)
+        for item in layer.items.reversed() {
+            switch item {
+            case let .control(control):
+                if isWanted(control), isHit(control.name, at: point, origin: origin) {
+                    return .control(control)
+                }
+            case let .instance(instance):
+                if isShown(instance.name), let hit = topmost(in: instance.name, at: point, origin: origin, where: isWanted) {
+                    return hit
+                }
+            }
         }
-        return pageBar(at: point, origin: origin) == nil ? topmost(on: page) ?? topmost(on: nil) : nil
+        return nil
     }
 
     // This frame's keys for the list with the keyboard. Arrows repeat while held; Home and End don't.
@@ -2241,8 +2392,8 @@ public final class UIView {
 
     /// Moves the choice in the list with the keyboard, reporting `.selected` when it changes.
     func pressListKey(_ key: TextList.Key, origin: Vector2) -> Event? {
-        guard let name = focusedList, isShown(name), !disabledNames.contains(name),
-              let bounds = bounds(named: name, at: origin),
+        guard let name = focusedList, isShown(name), !isOff(name),
+              let bounds = rectangle(of: name, at: origin),
               case let .selected(index)? = lists[name]?.select(by: key, in: bounds) else {
             return nil
         }
@@ -2343,7 +2494,7 @@ public final class UIView {
     /// away from the thumb moves the thumb's center to the pointer.
     func beginSliderDrag(at point: Vector2, origin: Vector2) -> Bool {
         guard let control = topmostControl(at: point, origin: origin, where: { $0.type == .slider }),
-              !disabledNames.contains(control.name) else {
+              !isOff(control.name) else {
             return false
         }
         let track = screenRectangle(for: control.frame, named: control.name, at: origin)
@@ -2360,7 +2511,7 @@ public final class UIView {
     /// Moves the dragged slider toward `point`, reporting a change to a slider's value.
     func dragSlider(to point: Vector2, origin: Vector2) -> Event? {
         guard let dragged = draggedSlider, let control = script.control(named: dragged.name),
-              isShown(dragged.name), !disabledNames.contains(dragged.name) else {
+              isShown(dragged.name), !isOff(dragged.name) else {
             draggedSlider = nil
             return nil
         }
@@ -2412,7 +2563,7 @@ public final class UIView {
     /// Moves the focused slider by a key, reporting `.changed` then `.committed` when its value
     /// moves, and nothing when it can't, such as at an end, or while it's hidden or disabled.
     func pressSliderKey(_ key: SliderKey) -> [Event] {
-        guard let name = focusedSlider, isShown(name), !disabledNames.contains(name),
+        guard let name = focusedSlider, isShown(name), !isOff(name),
               let control = script.control(named: name), let current = values[name] else {
             return []
         }
@@ -2501,7 +2652,7 @@ public final class UIView {
     public func pressButton(at point: Vector2, origin: Vector2) -> Event? {
         let isPressable: (UIScript.Control) -> Bool = { [.button, .checkbox, .popup].contains($0.type) }
         guard let control = topmostControl(at: point, origin: origin, where: isPressable),
-              !disabledNames.contains(control.name) else {
+              !isOff(control.name) else {
             return nil
         }
         if control.type == .popup {
@@ -2526,7 +2677,7 @@ public final class UIView {
 
     /// Presses the button with the keyboard, as Space does, unless it's disabled.
     func pressFocusedButton() -> Event? {
-        guard let focusedButton, !disabledNames.contains(focusedButton) else {
+        guard let focusedButton, !isOff(focusedButton) else {
             return nil
         }
         return press(focusedButton)
@@ -2570,12 +2721,12 @@ public final class UIView {
             return (false, nil)
         }
         if key == .enter, let name = submittingList, let index = lists[name]?.selectedIndex {
-            return (true, disabledNames.contains(name) ? nil : submit(index, of: name))
+            return (true, isOff(name) ? nil : submit(index, of: name))
         }
         guard let button = button(for: key) else {
             return (false, nil)
         }
-        return (true, disabledNames.contains(button) ? nil : press(button))
+        return (true, isOff(button) ? nil : press(button))
     }
 
     /// Submits a text field's form, or the field by itself when it's in none, as Enter does.
@@ -2592,7 +2743,7 @@ public final class UIView {
     /// Reports a form with the text of its fields and areas, and then empties them when the form
     /// `clears`. A disabled `submit` button holds the form back, however the player tries.
     private func submitForm(_ form: UIScript.Form) -> Event? {
-        if let submit = form.submit, disabledNames.contains(submit) {
+        if let submit = form.submit, isOff(submit) {
             return nil
         }
         let names = form.controlNames(in: script)
@@ -2636,7 +2787,7 @@ public final class UIView {
     /// Toggles the checkbox with the keyboard, as Space does, unless it's hidden or disabled, or the
     /// host has given the keyboard to a text field or area since.
     func toggleFocusedCheckbox() -> Event? {
-        guard let name = focusedCheckbox, isShown(name), !disabledNames.contains(name),
+        guard let name = focusedCheckbox, isShown(name), !isOff(name),
               !textFields.values.contains(where: \.isFocused), !textAreas.values.contains(where: \.isFocused) else {
             return nil
         }
@@ -2644,13 +2795,16 @@ public final class UIView {
     }
 
     private func toggleCheckbox(_ name: String) -> Event {
-        let isOn = !isSelected(named: name)
-        setSelected(isOn, named: name)
+        let isOn = selectedNames.insert(name).inserted
+        if !isOn {
+            selectedNames.remove(name)
+        }
         return .toggled(control: name, isOn: isOn)
     }
 
     /// Draws a panel's or a shell's background when its document styles one, then the visible boxes, then the
-    /// visuals, then the controls, each in document order, later ones on top. Each scrolling page follows
+    /// visuals, then the controls, each in document order, later ones on top. An instance draws all of its
+    /// scene in its place among the controls. Each scrolling page follows
     /// in the same way, cut off at its room, with its bar when it's too long.
     ///
     /// - Parameters:
@@ -2665,41 +2819,57 @@ public final class UIView {
     ) {
         drawPanel(at: origin)
         drawShell(at: origin)
-        drawContents(of: nil, at: origin, drawRegion: drawRegion)
-        for scroll in script.scrolls where isShown(scroll.name) {
-            guard let room = bounds(named: scroll.name, at: origin) else {
-                continue
-            }
-            Clip.begin(room)
-            drawContents(of: scroll.name, at: origin, drawRegion: drawRegion)
-            Clip.end()
-            if let (geometry, position, _) = pageBar(of: scroll.name, at: origin) {
-                let bar = scroll.name == heldPage ? pageScrollBar : popupScrollBar
-                bar.draw(geometry, position: position, theme: theme)
-            }
-            // Just inside its room, which may reach the window's edges.
-            if ringedControl == scroll.name {
-                theme.outlineRectangle(room, theme.accent, thickness: Self.focusRingThickness)
-            }
+        // A button with the keyboard has the ring, and Enter presses it in place of the default.
+        let isButtonFocused = focusedButton != nil && focusedButton == focusedControl
+        let marks = ButtonMarks(default: isButtonFocused ? nil : button(for: .enter), keys: shownKeys())
+        drawLayer(nil, at: origin, marks: marks, drawRegion: drawRegion)
+    }
+
+    // What shows on buttons besides their own look: the one Enter presses, and the keys that press them.
+    private struct ButtonMarks {
+        let `default`: String?
+        let keys: [String: String]
+    }
+
+    private func drawPage(
+        _ page: String,
+        at origin: Vector2,
+        marks: ButtonMarks,
+        drawRegion: (_ name: String, _ bounds: Rectangle) -> Void
+    ) {
+        guard isShown(page), let room = rectangle(of: page, at: origin) else {
+            return
+        }
+        Clip.begin(room)
+        drawLayer(page, at: origin, marks: marks, drawRegion: drawRegion)
+        Clip.end()
+        if let (geometry, position, _) = pageBar(of: page, at: origin) {
+            let bar = page == heldPage ? pageScrollBar : popupScrollBar
+            bar.draw(geometry, position: position, theme: theme)
+        }
+        // Just inside its room, which may reach the window's edges.
+        if ringedControl == page {
+            theme.outlineRectangle(room, theme.accent, thickness: Self.focusRingThickness)
         }
     }
 
-    // Draws what's on a scrolling page, or what's on none, with the ring around the control that has the
-    // keyboard.
-    private func drawContents(
-        of page: String?,
+    // Draws what's in an instance, on a scrolling page, or in the document for `nil`, then the pages in it.
+    private func drawLayer(
+        _ name: String?,
         at origin: Vector2,
+        marks: ButtonMarks,
         drawRegion: (_ name: String, _ bounds: Rectangle) -> Void
     ) {
-        for box in script.boxes where scrollsAround[box.name] == page && isShown(box.name) {
-            guard let bounds = bounds(named: box.name, at: origin), !Self.isCutOff(bounds) else {
+        let layer = layers[name]
+        for box in layer.boxes where isShown(box.name) {
+            guard let bounds = rectangle(of: box.name, at: origin), !Self.isCutOff(bounds) else {
                 continue
             }
             let style = box.style.flatMap { resolvedStyles[$0] }
             theme.fillRectangle(bounds, style?.backgroundColor ?? theme.page)
             theme.outlineRectangle(bounds, style?.borderColor ?? theme.border)
         }
-        for visual in script.visuals where scrollsAround[visual.name] == page && isShown(visual.name) {
+        for visual in layer.visuals where isShown(visual.name) {
             let bounds = screenRectangle(for: visual.frame, named: visual.name, at: origin)
             guard !Self.isCutOff(bounds) else {
                 continue
@@ -2710,57 +2880,73 @@ public final class UIView {
                 drawImage(named: image, state: .normal, in: bounds)
             }
         }
-        // A button with the keyboard has the ring, and Enter presses it in place of the default.
-        let isButtonFocused = focusedButton != nil && focusedButton == focusedControl
-        let defaultButton = isButtonFocused ? nil : button(for: .enter)
-        let keys = shownKeys()
-        for control in script.controls where scrollsAround[control.name] == page && isShown(control.name) {
-            let bounds = screenRectangle(for: control.frame, named: control.name, at: origin)
-            // Text can run past its frame, so clipping alone cuts it off.
-            guard control.type == .text || control.type == .formattedText || !Self.isCutOff(bounds) else {
-                continue
-            }
-            switch control.type {
-            case .text:
-                drawText(of: control, in: bounds, inset: 0)
-            case .formattedText:
-                // On a window that fades, a flat fill would show as a patch.
-                if let fill = resolvedStyle(for: control)?.backgroundColor ?? (theme.panelBottom == nil ? theme.panel : nil) {
-                    theme.fillRectangle(bounds, fill)
-                }
-                drawText(of: control, in: bounds, inset: Self.textInset)
-            case .button:
-                drawButton(control, in: bounds, isDefault: control.name == defaultButton, key: keys[control.name])
-            case .checkbox:
-                drawCheckbox(control, in: bounds)
-            case .popup:
-                drawPopupButton(control, in: bounds)
-            case .textField:
-                textFields[control.name]?.draw(in: bounds)
-            case .textArea:
-                textAreas[control.name]?.draw(in: bounds)
-            case .list:
-                lists[control.name]?.draw(in: bounds)
-                if focusedControl == control.name {
-                    theme.outlineRectangle(bounds, theme.accent)
-                }
-            case .slider:
-                drawSlider(control, in: bounds)
-            case .progressBar:
-                drawProgressBar(control, in: bounds)
-            case .region:
-                drawRegion(control.name, bounds)
-                InterfaceScale.restore()
-                Clip.restore()
-            case .grid:
-                // A grid draws nothing of its own: its controls draw in their cells.
+        for item in layer.items {
+            switch item {
+            case let .control(control) where isShown(control.name):
+                draw(control, at: origin, marks: marks, drawRegion: drawRegion)
+            case let .instance(instance) where isShown(instance.name):
+                drawLayer(instance.name, at: origin, marks: marks, drawRegion: drawRegion)
+            case .control, .instance:
                 break
             }
         }
-        // Outside the control and over its neighbors, so it shows whatever the control looks like.
-        if let ringedControl, script.scroll(named: ringedControl) == nil, scrollsAround[ringedControl] == page,
-           let bounds = bounds(named: ringedControl, at: origin) {
+        // Outside the control and over its neighbors, so it shows whatever the control looks like. One in an
+        // instance has neighbors outside it too.
+        if let ringedControl, script.scroll(named: ringedControl) == nil, scrollsAround[ringedControl] == name,
+           let bounds = rectangle(of: ringedControl, at: origin) {
             theme.outlineRectangle(Self.focusRing(around: bounds), theme.accent, thickness: Self.focusRingThickness)
+        }
+        for scroll in layer.scrolls {
+            drawPage(scroll.name, at: origin, marks: marks, drawRegion: drawRegion)
+        }
+    }
+
+    private func draw(
+        _ control: UIScript.Control,
+        at origin: Vector2,
+        marks: ButtonMarks,
+        drawRegion: (_ name: String, _ bounds: Rectangle) -> Void
+    ) {
+        let bounds = screenRectangle(for: control.frame, named: control.name, at: origin)
+        // Text can run past its frame, so clipping alone cuts it off.
+        guard control.type == .text || control.type == .formattedText || !Self.isCutOff(bounds) else {
+            return
+        }
+        switch control.type {
+        case .text:
+            drawText(of: control, in: bounds, inset: 0)
+        case .formattedText:
+            // On a window that fades, a flat fill would show as a patch.
+            if let fill = resolvedStyle(for: control)?.backgroundColor ?? (theme.panelBottom == nil ? theme.panel : nil) {
+                theme.fillRectangle(bounds, fill)
+            }
+            drawText(of: control, in: bounds, inset: Self.textInset)
+        case .button:
+            drawButton(control, in: bounds, isDefault: control.name == marks.default, key: marks.keys[control.name])
+        case .checkbox:
+            drawCheckbox(control, in: bounds)
+        case .popup:
+            drawPopupButton(control, in: bounds)
+        case .textField:
+            textFields[control.name]?.draw(in: bounds)
+        case .textArea:
+            textAreas[control.name]?.draw(in: bounds)
+        case .list:
+            lists[control.name]?.draw(in: bounds)
+            if focusedControl == control.name {
+                theme.outlineRectangle(bounds, theme.accent)
+            }
+        case .slider:
+            drawSlider(control, in: bounds)
+        case .progressBar:
+            drawProgressBar(control, in: bounds)
+        case .region:
+            drawRegion(control.name, bounds)
+            InterfaceScale.restore()
+            Clip.restore()
+        case .grid:
+            // A grid draws nothing of its own: its controls draw in their cells.
+            break
         }
     }
 
@@ -2775,7 +2961,7 @@ public final class UIView {
         of scroll: String,
         at origin: Vector2
     ) -> (geometry: ScrollBar.Geometry, position: ScrollBar.Position, outline: Rectangle)? {
-        guard isTooLong(scroll), let room = bounds(named: scroll, at: origin) else {
+        guard isTooLong(scroll), let room = rectangle(of: scroll, at: origin) else {
             return nil
         }
         let position = ScrollBar.Position(
@@ -2974,7 +3160,7 @@ public final class UIView {
     }
 
     private func buttonState(of control: UIScript.Control, in bounds: Rectangle) -> UIScript.ButtonState {
-        if disabledNames.contains(control.name) {
+        if isOff(control.name) {
             return .disabled
         }
         if selectedNames.contains(control.name) {
@@ -3023,7 +3209,7 @@ public final class UIView {
         let fontSize = style?.fontSize ?? theme.textSizes.body
         let isOn = selectedNames.contains(control.name)
         let isFocused = focusedCheckbox == control.name
-        let state = disabledNames.contains(control.name) ? .disabled : Self.pointerState(in: bounds)
+        let state = isOff(control.name) ? .disabled : Self.pointerState(in: bounds)
         let image = isOn ? control.checkedImage : control.image
         let box = Self.checkboxBox(size: boxSize(image: image, fontSize: fontSize), in: bounds)
         if let image {
@@ -3072,7 +3258,7 @@ public final class UIView {
         let style = resolvedStyle(for: control)
         let fontSize = style?.fontSize ?? theme.textSizes.body
         let popup = popups[control.name]
-        let isUsable = popup?.rows.isEmpty == false && !disabledNames.contains(control.name)
+        let isUsable = popup?.rows.isEmpty == false && !isOff(control.name)
         let isOpen = openPopup == control.name
         let state = !isUsable ? .disabled : isOpen ? .pressed : Self.pointerState(in: bounds)
         let isLit = isUsable && (state != .normal || focusedPopup == control.name)
@@ -3089,7 +3275,7 @@ public final class UIView {
         }
         let left = bounds.x + PopupList.rowPadding
         let room = arrowLeft - PopupList.rowPadding - left
-        guard let label = text(named: control.name), room > 0 else {
+        guard let label = shownText(of: control.name), room > 0 else {
             return
         }
         theme.drawText(
@@ -3378,7 +3564,7 @@ public final class UIView {
     private func drawSlider(_ control: UIScript.Control, in bounds: Rectangle) {
         let style = resolvedStyle(for: control)
         let knob = sliderThumb(of: control, in: bounds)
-        let color = disabledNames.contains(control.name) ? theme.secondaryText : (style?.fillColor ?? theme.accent)
+        let color = isOff(control.name) ? theme.secondaryText : (style?.fillColor ?? theme.accent)
         let parts = Self.sliderTrack(in: bounds, knob: knob)
         Self.fillPill(parts.track, style?.backgroundColor ?? Fade(theme.border, 0.6))
         if let border = style?.borderColor {

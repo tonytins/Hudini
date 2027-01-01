@@ -59,9 +59,11 @@ Hudini's demo documents, in `Demo/Sources/hudini-demo/Resources`, are complete e
 - No element holds text. Text goes in attributes.
 - Controls draw in document order, with later controls on top, whether they sit in `<UIScript>`, in a pane, in a tab,
   in a form, in a grid, or in a stack. Visuals draw before all controls. What's on a
-  [scrolling page](#scrolling-pages) draws in the same order, after everything that isn't on one.
-- Names are unique among controls, visuals, title bar elements, menus and their items, panes, tabs, forms, scrolling pages, and stacks, and within
+  [scrolling page](#scrolling-pages) draws in the same order, after everything that isn't on one. An
+  [instance](#instances) draws all of its scene, visuals included, in its place among the controls.
+- Names are unique among controls, visuals, title bar elements, menus and their items, panes, tabs, forms, scrolling pages, stacks, and instances, and within
   each kind of resource. A control and an image may share a name.
+- No name has a `/`, which refuses the document. It's kept for what's in an [instance](#instances), such as `mail/icon`.
 
 ## Root
 
@@ -293,7 +295,8 @@ Rules:
 A reader from before refuses `<Scene>` as an unknown element. That's the right failure: a part of an interface in a window of
 its own isn't a working fallback.
 
-A host that shows a scene draws it where the host says, with nothing behind it or around it.
+A host that shows a scene draws it where the host says, with nothing behind it or around it. Another document places one
+with an [`<Instance>`](#instances).
 
 ## Status items
 
@@ -707,7 +710,7 @@ or a row of color swatches does.
 - **`cellWidth` and `cellHeight`:** required, above 0. Every cell is this size, and the control in it fills it.
 - **`spacing`:** the room between cells, across and down, 0 or more, which defaults to `8`.
 
-A grid holds controls, any but another grid, and nothing else: a `<Visual>` or a grid in a grid refuses the
+A grid holds controls, any but another grid, and [instances](#instances), and nothing else: a `<Visual>` or a grid in a grid refuses the
 document. The cells run from the grid's top-left corner, in as many columns as fit, row after row, in document
 order. A control in a grid takes its position and size from its cell, so it takes no `x`, `y`, `width`, `height`,
 or edge or center offset, and names no `tab` or `pane`: one that does refuses the document. A grid in a tab or pane takes its
@@ -767,7 +770,7 @@ Widths go from the outside in, and heights from the inside out:
 
 Rules:
 
-- A stack holds controls, visuals, and other stacks, up to 16 deep. It sits in `<UIScript>`, a tab, a pane, a form,
+- A stack holds controls, visuals, [instances](#instances), and other stacks, up to 16 deep. It sits in `<UIScript>`, a tab, a pane, a form,
   or a scrolling page. A form in a stack, a stack in a grid, or anything else in a stack refuses the document.
 - What's in a stack takes no `x`, `y`, or edge or center offset, and stacks only nest, so neither takes a `tab` or `pane`. Any of
   them refuses the document.
@@ -777,6 +780,56 @@ Rules:
   longer than the screen belongs in a `<TextArea>`, and a stack that could be on a [scrolling page](#scrolling-pages).
 
 A reader from before refuses a stack as an unknown element. That's deliberate: it couldn't know where anything goes.
+
+## Instances
+
+An `<Instance>` places a [scene](#scene) from a document of its own, so a part that's used more than once, or that's easier
+to work on alone, is written once:
+
+```xml
+<Instance name="mail" scene="parts/dock-icon.uix" x="8" y="8"/>
+<Instance name="news" scene="parts/dock-icon.uix" x="108" y="8"/>
+```
+
+| Attribute | Required | Value |
+| --- | --- | --- |
+| `name` | Yes | What a host shows, hides, disables, and places it by, and what its events begin with. |
+| `scene` | Yes | The scene's path, from the document it's written in, with `/` between folders. |
+| `x`, `y` | Yes | Its position. |
+| `width`, `height` | No | Its size. Each defaults to the scene's. |
+| `edgeOffsetLeft`, `edgeOffsetRight`, `edgeOffsetTop`, `edgeOffsetBottom` | No | As for [any control](#position-and-size). |
+| `centerOffsetX`, `centerOffsetY` | No | As for [any control](#position-and-size). |
+
+Positions and offsets in the scene are measured from the instance's corner and size, as a window's are from the window, and
+never from less than the scene's `minWidth` and `minHeight`. An instance draws nothing of its own, and doesn't cut off or
+shrink what's in it: something past its edge still shows.
+
+An instance goes wherever a control does:
+
+- In a [stack](#stacks) it takes no position. Without a `width`, it's as wide as the stack makes it, or shares a row, as a
+  button does. Without a `height`, it has the scene's, and doesn't grow with the words in it.
+- In a [grid](#grid) it takes its position and size from its cell.
+- On a [scrolling page](#scrolling-pages) it scrolls with the rest, and in a [form](#forms) its fields are the form's.
+
+A scene is private. What's in it has a name that begins with the instance's, such as `mail/icon`, or `card/badge/icon` for an
+instance in a scene that's placed too. Events carry those names, so a host knows what was pressed and where, but it can't
+change what's inside by them. A scene can then be rearranged without breaking what uses it. Hiding, disabling, or placing
+the instance does so for everything in it.
+
+A scene's images, strings, and styles are its own too. A document and the scenes in it may use the same name for different
+things, and neither sees the other's. The `path` of an image in a scene starts from the scene's own file.
+
+Rules:
+
+- The document at `scene` has a `<Scene>`. A window, or any other kind of document, can't be placed.
+- A path that starts with `/`, or has a `:` or a `\`, refuses the document, so a document works wherever its folder goes.
+- A scene that's inside itself, through others or not, refuses the document. So do scenes more than 16 deep, and a document
+  with more than 10,000 parts once its scenes are in it.
+- A page on a page, and a form in a form, refuse the document through an instance too.
+- A scene that's missing, or breaks a rule of its own, refuses the document that places it. The error names the scene's file.
+- An instance holds nothing, and takes no `tab` or `pane`, which refuse the document: put it in the `<Tab>` or `<Pane>`.
+
+A reader from before refuses `<Instance>` as an unknown element. That's deliberate: ignoring it would leave a hole.
 
 ## Scrolling pages
 
@@ -808,7 +861,7 @@ A `<Scroll>` is a page of controls that can be longer than the room it has, and 
 - The wheel scrolls a list or text area under the pointer while it has more to show that way, and the page otherwise.
   Page Up and Page Down scroll the page that the control with the keyboard is on, or the one under the pointer.
 - A control reached with Tab, or worked by a key after the page was scrolled away from it, is brought into view.
-- A page holds controls, visuals, boxes, stacks, and forms. It sits in `<UIScript>`, a tab, a pane, or a form, and one in
+- A page holds controls, visuals, boxes, stacks, [instances](#instances), and forms. It sits in `<UIScript>`, a tab, a pane, or a form, and one in
   a form can't hold another. A page on a page, in a stack, or in a grid refuses the document.
 - A box `around` a stack is on the same page as the stack, or both are on none.
 - It takes no `tab` or `pane`, and draws nothing of its own but its bar.
@@ -840,7 +893,7 @@ them all at once.
 
 Rules:
 
-- A form holds controls, visuals, stacks, and [scrolling pages](#scrolling-pages), and sits in `<UIScript>`, a tab, a
+- A form holds controls, visuals, stacks, [instances](#instances), and [scrolling pages](#scrolling-pages), and sits in `<UIScript>`, a tab, a
   pane, or a scrolling page. A form in a form, a grid, or a stack, or one that holds anything else, refuses the document.
 - `submit`, `default`, and `cancel` each name a button in the form, or in one of its grids, stacks, or scrolling pages.
   Anything else refuses the document. They can name the same one.
@@ -1280,6 +1333,7 @@ relates to one element. There is no partial result.
 
 The format leaves to the host everything about live data and drawing. A host:
 
+- Supplies the [scenes](#instances) a document places, by path.
 - Supplies images and strings, and reports which it couldn't. A missing string shows its table and index instead.
 - Shows and hides controls, disables buttons, checkboxes, popups, and items, and marks toggles or choices, by name.
 - Sets text at runtime, the value of a progress bar, a list's items and selection, and a popup's rows and pick. A host's own items
@@ -1308,6 +1362,8 @@ how a Swift host uses Hudini, and [UIS.md](UIS.md) how it reads `.uis` files int
 Newest first. Hudini kept the spec before 2026-11-20 and again since 2026-12-10, and VentureOS kept it in between.
 Changes before the draft are in Hudini's history.
 
+- **2027-01-01:** `<Instance>`, which places a scene from a document of its own. A reader from before refuses it as an
+  unknown element; `version` stays `1`. A `/` in a name refuses the document, where it was allowed before.
 - **2027-01-01:** `<Scene>`, a root in place of `<Window>`, for a size and what's in it with no place on the screen. A
   reader from before refuses it as an unknown element; `version` stays `1`.
 - **2026-12-26:** Tab stops at tabs and the sidebar, and the arrow keys switch them. Nothing in the format changed;

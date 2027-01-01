@@ -45,7 +45,7 @@ public struct UIScript: Sendable {
     public let role: Role
 
     /// Named image and localized-string references.
-    public let resources: Resources
+    public internal(set) var resources: Resources
 
     /// Named styles referenced by controls.
     public let styles: [String: Style]
@@ -81,6 +81,12 @@ public struct UIScript: Sendable {
     /// The document's scrolling pages, in document order.
     public let scrolls: [Scroll]
 
+    /// The scenes placed in the document, in document order, with those inside them after each.
+    ///
+    /// What's in them is in ``controls``, ``visuals``, and the rest too, under names that begin with the
+    /// instance's, such as `mail/icon`.
+    public let instances: [Instance]
+
     /// The sidebar the document gives its window, or `nil` when it has none. A view alone doesn't
     /// draw it.
     public let sidebar: Sidebar?
@@ -115,7 +121,7 @@ public struct UIScript: Sendable {
     // Where each thing the document places is, by name, so finding one doesn't search the document. No two
     // share a name: validation refuses that.
     private enum Place {
-        case control(Int), visual(Int), box(Int), stack(Int), scroll(Int)
+        case control(Int), visual(Int), box(Int), stack(Int), scroll(Int), instance(Int)
     }
     private let places: [String: Place]
 
@@ -130,24 +136,29 @@ public struct UIScript: Sendable {
     /// - Parameters:
     ///   - data: The document, in UTF-8.
     ///   - appearance: The shared images, styles, fonts, and scroll bar art the document may use, or
-    ///     `nil` for none.
+    ///     `nil` for none. The scenes it places use the same one.
+    ///   - loadScene: Gives the data of a scene an `<Instance>` places, by its path from this document, with
+    ///     `/` between folders. It's called once for each scene, and what it throws is reported. Without it, a
+    ///     document with an instance is refused.
     /// - Throws: ``UIScriptError`` when the document is malformed, uses something Hudini doesn't
-    ///   read, or breaks one of the format's rules.
-    public init(data: Data, appearance: Appearance? = nil) throws {
-        let document = try UIScriptParser.parse(data).inheriting(appearance)
-        try document.validate()
-        self = document
+    ///   read, or breaks one of the format's rules, or when a scene in it does.
+    public init(data: Data, appearance: Appearance? = nil, loadScene: ((String) throws -> Data)? = nil) throws {
+        self = try SceneReader.read(data, appearance: appearance, loadScene: loadScene)
     }
 
-    /// Loads and validates a UIScript XML document from a file.
+    /// Loads and validates a UIScript XML document from a file, with the scenes it places, whose paths are from
+    /// the file's folder.
     ///
     /// - Parameters:
     ///   - url: The document's file URL.
     ///   - appearance: The shared images, styles, fonts, and scroll bar art the document may use, as
-    ///     ``init(data:appearance:)`` describes, or `nil` for none.
+    ///     ``init(data:appearance:loadScene:)`` describes, or `nil` for none.
     /// - Throws: An error reading the file, or ``UIScriptError`` for the document.
     public init(contentsOf url: URL, appearance: Appearance? = nil) throws {
-        try self.init(data: Data(contentsOf: url), appearance: appearance)
+        let folder = url.deletingLastPathComponent()
+        try self.init(data: Data(contentsOf: url), appearance: appearance) { path in
+            try Data(contentsOf: folder.appendingPathComponent(path))
+        }
     }
 
     /// Reads a Maxis `.uis` file.
@@ -181,6 +192,7 @@ public struct UIScript: Sendable {
         forms: [Form] = [],
         stacks: [Stack] = [],
         scrolls: [Scroll] = [],
+        instances: [Instance] = [],
         sidebar: Sidebar? = nil,
         menus: [Menu] = [],
         settings: [String: Setting] = [:],
@@ -203,6 +215,7 @@ public struct UIScript: Sendable {
         self.forms = forms
         self.stacks = stacks
         self.scrolls = scrolls
+        self.instances = instances
         self.sidebar = sidebar
         self.menus = menus
         self.settings = settings
@@ -220,6 +233,7 @@ public struct UIScript: Sendable {
         add(boxes.map(\.name), as: Place.box)
         add(stacks.map(\.name), as: Place.stack)
         add(scrolls.map(\.name), as: Place.scroll)
+        add(instances.map(\.name), as: Place.instance)
         self.places = places
     }
 
@@ -296,6 +310,7 @@ public struct UIScript: Sendable {
             forms: forms,
             stacks: stacks,
             scrolls: self.scrolls,
+            instances: instances,
             sidebar: sidebar,
             menus: menus,
             settings: settings,
@@ -350,8 +365,16 @@ public struct UIScript: Sendable {
         return scrolls[index]
     }
 
-    /// The frame the document gives a control, visual, box, stack, or scrolling page, or `nil` when none has
-    /// this name.
+    /// Returns the placed scene with this name, or `nil` when there is none.
+    public func instance(named name: String) -> Instance? {
+        guard case let .instance(index)? = places[name] else {
+            return nil
+        }
+        return instances[index]
+    }
+
+    /// The frame the document gives a control, visual, box, stack, scrolling page, or instance, or `nil` when
+    /// none has this name.
     func frame(named name: String) -> Frame? {
         switch places[name] {
         case let .control(index)?: controls[index].frame
@@ -359,6 +382,7 @@ public struct UIScript: Sendable {
         case let .box(index)?: boxes[index].frame
         case let .stack(index)?: stacks[index].frame
         case let .scroll(index)?: scrolls[index].frame
+        case let .instance(index)?: instances[index].frame
         case nil: nil
         }
     }
@@ -384,7 +408,8 @@ public struct UIScript: Sendable {
         settings[name.lowercased()]
     }
 
-    private func validate() throws {
+    /// Checks the document by itself. What its instances place has been checked as documents of their own.
+    func validate() throws {
         if let statusItem {
             guard statusItem.title != nil || statusItem.image != nil else {
                 throw UIScriptError.statusItemWithoutTitleOrImage(statusItem.name)
@@ -402,12 +427,12 @@ public struct UIScript: Sendable {
             throw UIScriptError.invalidMinimumWindowSize
         }
         try Self.validate(images: resources.images, styles: styles)
-        try validateUniqueNames(
+        let names =
             visuals.map(\.name) + boxes.map(\.name) + controls.map(\.name) + toolbarItems.map(\.name)
                 + [titleField?.name, sidebar?.name].compactMap { $0 }
                 + tabs.map(\.name) + forms.map(\.name) + stacks.map(\.name) + scrolls.map(\.name) + (sidebar?.panes.map(\.name) ?? [])
-                + menus.flatMap { [$0.name] + $0.items.map(\.name) }
-        )
+                + instances.map(\.name) + menus.flatMap { [$0.name] + $0.items.map(\.name) }
+        try validateUniqueNames(names)
         try validateTabs()
         try validateForms()
         try validateMenus()
@@ -428,6 +453,9 @@ public struct UIScript: Sendable {
         }
         for scroll in scrolls {
             try validate(scroll: scroll)
+        }
+        for instance in instances {
+            try validate(frame: instance.frame, owner: instance.name)
         }
         let scrollsAround = scrollsAround
         for box in boxes {
@@ -724,6 +752,9 @@ public struct UIScript: Sendable {
 
         /// The line of the element in the document.
         public let line: Int
+
+        /// The path of the scene the element is in, or `nil` for the document that was read.
+        public internal(set) var scene: String?
     }
 
     /// Something in a `.uis` file the model could not represent faithfully.
@@ -967,7 +998,7 @@ public struct UIScript: Sendable {
     /// The named resources used by a document.
     public struct Resources: Sendable {
         /// Image resources keyed by their document-local names.
-        public let images: [String: ImageResource]
+        public internal(set) var images: [String: ImageResource]
 
         /// Localized strings keyed by their document-local names.
         public let strings: [String: StringResource]
@@ -1469,11 +1500,11 @@ public struct UIScript: Sendable {
     /// A decorative image positioned independently from a control.
     public struct Visual: Sendable {
         /// The stable document-local name.
-        public let name: String
+        public internal(set) var name: String
 
         /// The name of an image in `resources.images`, or `nil` for a picture the host supplies with
         /// ``UIView/setImage(_:named:)``.
-        public let image: String?
+        public internal(set) var image: String?
 
         /// The visual's position and optional size and resize offsets.
         public let frame: Frame
@@ -1487,18 +1518,18 @@ public struct UIScript: Sendable {
     /// It takes no input, so clicks and the wheel reach what's on it as if it weren't there.
     public struct Box: Sendable {
         /// The stable document-local name.
-        public let name: String
+        public internal(set) var name: String
 
         /// The name of a style in `styles`, whose background and border the box is drawn in, or `nil`
         /// for the theme's.
-        public let style: String?
+        public internal(set) var style: String?
 
         /// The box's position, size, and resize offsets. One that's around a stack has no size here.
         public let frame: Frame
 
         /// The name of the stack the box is drawn around and follows, or `nil` when it has a frame of
         /// its own.
-        public let around: String?
+        public internal(set) var around: String?
 
         /// The room between the stack and the box's edges, in pixels.
         public let padding: Float
@@ -1607,10 +1638,10 @@ public struct UIScript: Sendable {
     /// password. It has no place of its own: its controls keep theirs.
     public struct Form: Sendable, Equatable {
         /// The stable document-local name.
-        public let name: String
+        public internal(set) var name: String
 
         /// The name of the button in the form that submits it, or `nil` for none.
-        public let submit: String?
+        public internal(set) var submit: String?
 
         /// The name of the button in the form that Enter presses, or `nil` for none.
         public let defaultButton: String?
@@ -1624,7 +1655,7 @@ public struct UIScript: Sendable {
         /// The names of the controls and visuals the form holds, in document order. A grid's own
         /// controls are in its ``Grid/contents``, a stack's in its ``Stack/contents``, and a scrolling
         /// page's in its ``Scroll/contents``.
-        public let contents: [String]
+        public internal(set) var contents: [String]
 
         init(
             name: String,
@@ -1642,13 +1673,13 @@ public struct UIScript: Sendable {
             self.contents = contents
         }
 
-        /// The names of what the form holds, with what its grids, stacks, and scrolling pages hold after each
-        /// of them.
+        /// The names of what the form holds, with what its grids, stacks, scrolling pages, and instances hold
+        /// after each of them.
         func controlNames(in script: UIScript) -> [String] {
             func names(in contents: [String]) -> [String] {
                 contents.flatMap { name in
                     [name] + names(in: script.control(named: name)?.grid?.contents ?? script.stack(named: name)?.contents
-                        ?? script.scroll(named: name)?.contents ?? [])
+                        ?? script.scroll(named: name)?.contents ?? script.instance(named: name)?.contents ?? [])
                 }
             }
             return names(in: contents)
@@ -1684,7 +1715,7 @@ public struct UIScript: Sendable {
         }
 
         /// The stable document-local name.
-        public let name: String
+        public internal(set) var name: String
 
         /// Which way its contents run.
         public let axis: Axis
@@ -1700,7 +1731,7 @@ public struct UIScript: Sendable {
         public let frame: Frame
 
         /// The names of the controls, visuals, and stacks it holds, in document order.
-        public let contents: [String]
+        public internal(set) var contents: [String]
 
         /// The room between a stack's contents when a document leaves out `spacing`.
         public static let defaultSpacing: Float = 8
@@ -1709,19 +1740,57 @@ public struct UIScript: Sendable {
         public static let maximumDepth = 16
     }
 
+    /// A `<Scene>` from a document of its own, placed in this one.
+    ///
+    /// What's in it is measured from its corner, draws with it as one piece, and has names that begin with its
+    /// own, such as `mail/icon` for the `icon` of the instance `mail`. A ``UIView`` reports events under those
+    /// names, and leaves what's in an instance alone when a game asks for it by one.
+    public struct Instance: Sendable {
+        /// The stable document-local name.
+        public internal(set) var name: String
+
+        /// The scene's path, from the document that was read, with `/` between folders.
+        public internal(set) var scene: String
+
+        /// Its position, and its size and resize offsets where the document gives them.
+        public let frame: Frame
+
+        /// The size the scene was designed at, which the instance has where its frame gives none.
+        public internal(set) var size = Size(width: 0, height: 0)
+
+        /// The smallest size the scene lays out at, or `nil` for any. An instance smaller than that has what's
+        /// in it run past its edges.
+        public internal(set) var minSize: Size?
+
+        /// The names of what the scene holds, apart from what's in containers of the scene's.
+        public internal(set) var contents: [String] = []
+
+        // How many controls come before it in the document, which is where it's drawn.
+        var place: Int
+
+        // The line it's on in the document that places it.
+        let line: Int
+
+        /// How many scenes may sit inside one another.
+        public static let maximumDepth = 16
+
+        /// How many controls, visuals, and other parts a document may have with every scene in it.
+        public static let maximumParts = 10_000
+    }
+
     /// A page longer than the room it has, which scrolls up and down under it.
     ///
     /// Positions in it are the page's own, from the room's top-left corner while the page is at its
     /// top. The page ends as far below its lowest content as its highest is from the top.
     public struct Scroll: Sendable, Equatable {
         /// The stable document-local name.
-        public let name: String
+        public internal(set) var name: String
 
         /// The room it has: its position, size, and resize offsets.
         public let frame: Frame
 
         /// The names of the controls, visuals, boxes, stacks, and forms on the page, in document order.
-        public let contents: [String]
+        public internal(set) var contents: [String]
     }
 
     /// A list down the side of a window, beside its content.
@@ -1776,7 +1845,7 @@ public struct UIScript: Sendable {
 
         /// The names of the controls the grid holds, in document order, which is the order of
         /// their cells.
-        public let contents: [String]
+        public internal(set) var contents: [String]
 
         /// The room between cells when a document leaves out `spacing`.
         public static let defaultSpacing: Float = 8
@@ -1831,7 +1900,7 @@ public struct UIScript: Sendable {
     /// A control described by a UIScript document.
     public struct Control: Sendable {
         /// The stable document-local name.
-        public let name: String
+        public internal(set) var name: String
 
         /// The control category.
         public let type: ControlType
@@ -1843,25 +1912,25 @@ public struct UIScript: Sendable {
         public let frame: Frame
 
         /// The name of a style in the document's styles.
-        public let style: String?
+        public internal(set) var style: String?
 
         /// Literal or localized text displayed by the control.
-        public let text: Text?
+        public internal(set) var text: Text?
 
         /// Literal or localized guidance displayed while a text field or text area is empty, or a
         /// popup has nothing picked.
-        public let placeholder: Text?
+        public internal(set) var placeholder: Text?
 
         /// The name of an image in `resources.images`: a button's, or a checkbox's box while it's
         /// unchecked.
-        public let image: String?
+        public internal(set) var image: String?
 
         /// The name of the image a checkbox's box shows while it's checked, or `nil` for a drawn
         /// box. A checkbox has both images or neither.
-        public let checkedImage: String?
+        public internal(set) var checkedImage: String?
 
         /// The name of a localized string in `resources.strings`.
-        public let tooltip: String?
+        public internal(set) var tooltip: String?
 
         /// The most characters a text field or text area accepts.
         public let maximumLength: Int?
@@ -1894,7 +1963,7 @@ public struct UIScript: Sendable {
         public let follows: Bool
 
         /// A grid's cell size, spacing, and the controls it holds, or `nil` for every other control.
-        public let grid: Grid?
+        public internal(set) var grid: Grid?
 
         /// Whether the control stays hidden until the host shows it.
         public let isInitiallyHidden: Bool
@@ -1999,6 +2068,34 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
 
     /// A form's `default` or `cancel` doesn't name a button in the form.
     case invalidFormButton(form: String, attribute: String, button: String)
+
+    /// A document places a scene, and the game gave no way to read one, with the `loadScene` of
+    /// ``UIScript/init(data:appearance:loadScene:)``.
+    case noSceneLoader(scene: String, line: Int)
+
+    /// A scene that a document places couldn't be read.
+    case unreadableScene(String, reason: String, line: Int)
+
+    /// A document places one that describes something other than a scene, such as a window.
+    case notAScene(String, line: Int)
+
+    /// A scene places itself, or one that does. The paths go from it to itself.
+    case recursiveScene([String], line: Int)
+
+    /// A scene sits inside more scenes than ``UIScript/Instance/maximumDepth`` allows.
+    case scenesTooDeep(String, line: Int)
+
+    /// A document has more in it, with every scene, than ``UIScript/Instance/maximumParts`` allows.
+    case tooManyParts(line: Int)
+
+    /// An instance in a `Form` or on a `Scroll` places a scene that has one too, and neither holds another.
+    case nestedByInstance(String, instance: String, scene: String, line: Int)
+
+    /// A name has a `/`, which is kept for what's in an instance.
+    case nameWithSlash(String, line: Int)
+
+    /// A scene that the document places is refused, for the reason given. The path is the scene's.
+    indirect case inScene(String, UIScriptError)
 
     /// A form in a scene has a `default` or `cancel`. A scene can't know whether what it's placed in may take
     /// Enter or Escape.
@@ -2235,6 +2332,24 @@ public enum UIScriptError: Error, LocalizedError, Sendable, Equatable {
             "Form '\(form)' submits with '\(submit)', which isn't a button in the form."
         case let .invalidFormButton(form, attribute, button):
             "Form '\(form)' has '\(button)' as its \(attribute), which isn't a button in the form."
+        case let .noSceneLoader(scene, line):
+            "UIScript line \(line): '\(scene)' can't be placed, since the game gave no way to read scenes."
+        case let .unreadableScene(scene, reason, line):
+            "UIScript line \(line): couldn't read the scene '\(scene)': \(reason)"
+        case let .notAScene(scene, line):
+            "UIScript line \(line): '\(scene)' doesn't have a 'Scene', so it can't be placed."
+        case let .recursiveScene(scenes, line):
+            "UIScript line \(line): a scene can't be inside itself: \(scenes.map { "'\($0)'" }.joined(separator: " places "))."
+        case let .scenesTooDeep(scene, line):
+            "UIScript line \(line): '\(scene)' is inside more than \(UIScript.Instance.maximumDepth) scenes."
+        case let .tooManyParts(line):
+            "UIScript line \(line): with this scene, the document has more than \(UIScript.Instance.maximumParts) parts."
+        case let .nestedByInstance(element, instance, scene, line):
+            "UIScript line \(line): '\(instance)' is in a '\(element)', which can't hold another, and '\(scene)' has one."
+        case let .nameWithSlash(name, line):
+            "UIScript line \(line): the name '\(name)' has a '/', which is kept for what's in an instance."
+        case let .inScene(scene, error):
+            "In the scene '\(scene)': \(error.localizedDescription)"
         case let .formKeyInScene(form, attribute):
             "Form '\(form)' has a \(attribute), which only a window's form takes. A scene can't know what else wants the key."
         case let .formKeyInPanel(form, attribute):

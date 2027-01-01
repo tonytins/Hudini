@@ -9,7 +9,18 @@ import Raylib
 enum UIScriptParser {
     static func parse(_ data: Data) throws -> UIScript {
         let (root, elements) = try collect(data, kind: .uiScript)
+        try refuseSlashes(in: elements)
         return try buildScript(root: root, elements: elements)
+    }
+
+    // `mail/icon` is the `icon` in the instance `mail`, and a resource of a scene's is kept under its path.
+    private static func refuseSlashes(in elements: [Element]) throws {
+        for element in elements {
+            if let name = element.attributes["name"], name.contains("/") {
+                throw UIScriptError.nameWithSlash(name, line: element.line)
+            }
+            try refuseSlashes(in: element.children)
+        }
     }
 
     static func parseAppearance(_ data: Data) throws -> Appearance {
@@ -218,6 +229,7 @@ enum UIScriptParser {
         var forms: [UIScript.Form] = []
         var stacks: [UIScript.Stack] = []
         var scrolls: [UIScript.Scroll] = []
+        var instances: [UIScript.Instance] = []
         var sidebarElement: Element?
         var sidebarName = ""
         var sidebarWidth: Float = 0
@@ -233,7 +245,7 @@ enum UIScriptParser {
         var firstContentElement: Element?
         var ignoredAttributes = rootReader.unusedAttributes()
 
-        // Reads a visual, box, control, stack, form, or scroll, directly under the root or inside
+        // Reads a visual, box, control, stack, form, scroll, or instance, directly under the root or inside
         // `container`, a tab, pane, form, scroll, stack, or grid, and returns its name. A form or scroll
         // holds what a tab does, except another of its kind, however deep, which `isInForm` and
         // `isInScroll` say. A grid holds the controls in its cells, which follow it
@@ -350,17 +362,27 @@ enum UIScriptParser {
                 ))
                 return name
             }
+            if isInGrid, element.name == "Instance" || controlTypes[element.name] != nil {
+                let name = try reader.requiredString("name")
+                for attribute in Self.placementAttributes where reader.string(attribute) != nil {
+                    throw UIScriptError.placedGridControl(owner: name, attribute: attribute, line: element.line)
+                }
+            }
+            if element.name == "Instance" {
+                let instance = try makeInstance(
+                    reader, cellSize: cellSize, isStacked: isInStack, place: controls.count, line: element.line
+                )
+                if let child = element.children.first {
+                    throw UIScriptError.unexpectedNesting(child.name, line: child.line)
+                }
+                instances.append(instance)
+                return instance.name
+            }
             guard let type = controlTypes[element.name], !(isInGrid && type == .grid) else {
                 guard let container else {
                     throw UIScriptError.unknownElement(element.name, line: element.line)
                 }
                 throw UIScriptError.invalidChild(element.name, parent: container.name, line: element.line)
-            }
-            if isInGrid {
-                let name = try reader.requiredString("name")
-                for attribute in Self.placementAttributes where reader.string(attribute) != nil {
-                    throw UIScriptError.placedGridControl(owner: name, attribute: attribute, line: element.line)
-                }
             }
             if reader.string("tab") != nil {
                 throw UIScriptError.tabAttributeOnControl(owner: try reader.requiredString("name"), line: element.line)
@@ -368,6 +390,7 @@ enum UIScriptParser {
             let gridLayout = type == .grid ? try makeGridLayout(reader) : nil
             // A grid comes before its controls, so they're drawn over it and take input first.
             let index = controls.count
+            let firstInstance = instances.count
             let contents = try gridLayout.map { layout in
                 try element.children.map { try readContent($0, in: element, cellSize: layout.cellSize) }
             } ?? []
@@ -388,6 +411,9 @@ enum UIScriptParser {
                 flatPaneControls.append((control.name, pane))
             }
             controls.insert(control, at: index)
+            for index in instances[firstInstance...].indices {
+                instances[index].place += 1
+            }
             return control.name
         }
 
@@ -582,6 +608,7 @@ enum UIScriptParser {
             forms: forms,
             stacks: stacks,
             scrolls: scrolls,
+            instances: instances,
             sidebar: sidebar,
             menus: withStringTitles(menus.map(\.menu), from: strings),
             ignoredAttributes: ignoredAttributes
@@ -892,6 +919,32 @@ enum UIScriptParser {
         }
         let frame = UIScript.Frame(x: 0, y: 0, width: nil, height: nil, edgeOffsets: nil)
         return UIScript.Box(name: name, style: style, frame: frame, around: around, padding: padding)
+    }
+
+    /// Reads a scene's place in the document. ``SceneReader`` reads the scene.
+    private static func makeInstance(
+        _ reader: AttributeReader,
+        cellSize: UIScript.Size?,
+        isStacked: Bool,
+        place: Int,
+        line: Int
+    ) throws -> UIScript.Instance {
+        let name = try reader.requiredString("name")
+        // Refused rather than ignored: it would show on every tab or pane.
+        if reader.string("tab") != nil {
+            throw UIScriptError.tabAttributeOnControl(owner: name, line: line)
+        }
+        if reader.string("pane") != nil {
+            throw UIScriptError.paneAttributeOnForm(form: name, line: line)
+        }
+        let scene = try reader.requiredString("scene")
+        guard SceneReader.isRelative(scene) else {
+            throw reader.invalid("scene", scene)
+        }
+        let cell = cellSize.map { UIScript.Frame(x: 0, y: 0, width: $0.width, height: $0.height, edgeOffsets: nil) }
+        return UIScript.Instance(
+            name: name, scene: scene, frame: try cell ?? makeFrame(reader, isStacked: isStacked), place: place, line: line
+        )
     }
 
     private static let stackAxes: [String: UIScript.Stack.Axis] = ["VStack": .vertical, "HStack": .horizontal]

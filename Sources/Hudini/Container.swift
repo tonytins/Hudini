@@ -6,7 +6,7 @@ import Raylib
 /// A ``UIScript/Grid`` places its controls in cells, and a ``UIScript/Stack`` places its contents in
 /// a row or column. A ``UIScript/Tab`` or ``UIScript/Pane`` leaves them where the document puts them,
 /// and only switches whether they show, a ``UIScript/Form`` leaves them too, and only groups
-/// them, and a ``UIScript/Scroll`` moves them all together. ``UIView`` asks a container to lay out what it holds, so a new kind of container only has
+/// them, and a ``UIScript/Scroll`` moves them all together, as a ``UIScript/Instance`` does. ``UIView`` asks a container to lay out what it holds, so a new kind of container only has
 /// to answer that.
 public protocol Container: Sendable {
     /// The names of the controls, visuals, and other containers it holds, in document order.
@@ -114,6 +114,13 @@ extension UIScript.Scroll: Container {
     }
 }
 
+extension UIScript.Instance: Container {
+    /// A scene's contents keep their own frames, which the view measures from the instance's corner.
+    public func layout(_ items: [ContainerItem], width: Float, height: Float?) -> ContainerLayout {
+        ownLayout(items, width: width, height: height)
+    }
+}
+
 extension UIScript.Grid: Container {
     /// A grid's controls go in their cells, and one whose cell doesn't fit is hidden. A control the
     /// host hid keeps its cell, so the rest stay put. Without a height, the grid ends at the row of
@@ -201,7 +208,7 @@ extension UIScript.Stack: Container {
 
 extension UIScript {
     /// Every container in the document, by name: its grids, by their controls' names, its stacks,
-    /// its scrolling pages, its tabs, its forms, and its panes.
+    /// its scrolling pages, its tabs, its forms, its panes, and its instances.
     public var containers: [String: any Container] {
         var result: [String: any Container] = [:]
         for control in controls {
@@ -223,6 +230,9 @@ extension UIScript {
         }
         for pane in sidebar?.panes ?? [] {
             result[pane.name] = pane
+        }
+        for instance in instances {
+            result[instance.name] = instance
         }
         return result
     }

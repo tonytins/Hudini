@@ -14,7 +14,7 @@ A view brings the document to life. See ``UIView``.
 ### Reading a Document
 
 - ``init(contentsOf:appearance:)``
-- ``init(data:appearance:)``
+- ``init(data:appearance:loadScene:)``
 - ``init(uisContentsOf:)``
 - ``init(uisData:)``
 
@@ -40,6 +40,7 @@ A view brings the document to life. See ``UIView``.
 - ``forms``
 - ``stacks``
 - ``scrolls``
+- ``instances``
 - ``containers``
 - ``resources``
 - ``styles``
@@ -53,6 +54,7 @@ A view brings the document to life. See ``UIView``.
 - ``box(named:)``
 - ``stack(named:)``
 - ``scroll(named:)``
+- ``instance(named:)``
 - ``setting(named:)``
 - ``style(for:)``
 
@@ -97,6 +99,7 @@ A view brings the document to life. See ``UIView``.
 - ``Stack``
 - ``Grid``
 - ``Scroll``
+- ``Instance``
 
 ### Styles
 

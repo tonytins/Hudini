@@ -5,7 +5,7 @@ import Raylib
 /// A snapshot is for a tool that reads the screen, such as a script or an agent checking a game,
 /// that needs to know what's shown and where to click without reading pixels. It's made from the
 /// same reads a host uses, such as ``UIView/text(named:)`` and ``UIView/isDisabled(named:)``, so it
-/// never disagrees with them. Hudini only makes it: writing it anywhere is the game's choice.
+/// never disagrees with them. It also lists what's in an instance, which a host can't read by name. Hudini only makes it: writing it anywhere is the game's choice.
 ///
 /// Its places are in the screen's pixels, where a click goes, even with the interface drawn larger. Take
 /// it inside ``InterfaceScale/apply(_:)`` for that, and give one of your own
@@ -222,7 +222,8 @@ extension UIView {
     /// corner is at `origin`.
     ///
     /// Controls that aren't shown are listed too, with ``ControlSnapshot/isShown`` off. Visuals
-    /// aren't listed, since they take no input. The title field is the frame's, so a
+    /// aren't listed, since they take no input. What's in an instance has the name its events have, such as
+    /// `mail/icon`. The title field is the frame's, so a
     /// ``WindowFrame`` lists it.
     public func snapshot(at origin: Vector2) -> [ControlSnapshot] {
         controlSnapshots(at: origin).map(\.inPixels)
@@ -237,11 +238,11 @@ extension UIView {
 
     private func snapshot(of control: UIScript.Control, at origin: Vector2) -> ControlSnapshot {
         let name = control.name
-        let list = list(named: name)
-        let field = textField(named: name)
+        let list = lists[name]
+        let field = textFields[name]
         let isSecret = field?.isSecure == true
-        let place = bounds(named: name, at: origin) ?? Rectangle(x: origin.x, y: origin.y, width: 0, height: 0)
-        let popupRows = control.type == .popup ? rows(named: name) : nil
+        let place = rectangle(of: name, at: origin) ?? Rectangle(x: origin.x, y: origin.y, width: 0, height: 0)
+        let popupRows = control.type == .popup ? popups[name]?.rows : nil
         let openRows = popupRows == nil ? nil : openRowBounds(named: name, at: origin)
         let shownPart = visibleBounds(named: name, at: origin) ?? place
         // A list's rows are cut off with it on a scrolling page. A popup's open list isn't on the page.
@@ -255,17 +256,17 @@ extension UIView {
             kind: ControlSnapshot.Kind(control.type),
             bounds: place,
             visibleBounds: shownPart,
-            text: isSecret || list != nil ? nil : text(named: name),
-            value: value(named: name),
+            text: isSecret || list != nil ? nil : shownText(of: name),
+            value: values[name],
             rows: titles ?? [],
             visibleRows: visibleRows.map { row in
                 ControlSnapshot.Row(index: row.index, text: titles?[row.index] ?? "", bounds: row.bounds)
             },
             rowCount: titles?.count,
-            selectedRow: popupRows?.firstIndex { $0.name == picked(named: name) } ?? list?.selectedIndex,
+            selectedRow: popupRows?.firstIndex { $0.name == popups[name]?.pickedName } ?? list?.selectedIndex,
             isShown: isShown(name),
-            isDisabled: isDisabled(named: name) || popupRows?.isEmpty == true,
-            isSelected: isSelected(named: name),
+            isDisabled: isOff(name) || popupRows?.isEmpty == true,
+            isSelected: selectedNames.contains(name),
             isFocused: focusedControl == name
         )
     }
